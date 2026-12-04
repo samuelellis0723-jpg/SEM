@@ -1,0 +1,230 @@
+{
+  "marca": {
+    "nombre": "SEM",
+    "lema": "Your process, with purpose",
+    "subtitulo": "Intelligent biomechanical prescription and floor operations"
+  },
+  "accesibilidad": {
+    "saltarContenido": "Skip to main content",
+    "selectorIdioma": "Select interface language",
+    "idiomaEspanol": "Spanish",
+    "idiomaIngles": "English",
+    "selectorMoneda": "Select currency",
+    "cerrarModal": "Close dialog"
+  },
+  "inicio": {
+    "etiquetaSistema": "Core architecture · Verified environment",
+    "descripcion": "Wabi-Sabi editorial foundation ready for human-approved biomechanical prescription, real-time floor operations, and offline-first PWA workflows.",
+    "estadoSaludableTitulo": "Frontend core status",
+    "estadoSaludableBadge": "Healthy",
+    "estadoSaludableDetalle": "Wabi-Sabi tokens, ES / EN localization, PWA Service Worker, and IndexedDB ready for integration.",
+    "indicadores": {
+      "api": "API endpoint",
+      "idioma": "Active language",
+      "pwa": "PWA mode",
+      "pwaValor": "Service Worker + Web Push ready",
+      "sistemaVisual": "Visual system",
+      "sistemaVisualValor": "Official SEM Wabi-Sabi"
+    },
+    "pie": "SEM · Official platform"
+  },
+  "error404": {
+    "etiqueta": "Error 404",
+    "titulo": "This view does not exist in SEM",
+    "descripcion": "The requested path does not match any active module in the platform.",
+    "volverInicio": "Return to home"
+  },
+  "comun": {
+    "cargando": "Loading information...",
+    "vacioTitulo": "Nothing here yet",
+    "vacioDescripcion": "Available items will appear in this space.",
+    "errorTitulo": "We could not load this view",
+    "errorGenerico": "There was a problem connecting to SEM. Please try again.",
+    "reintentar": "Retry",
+    "cancelar": "Cancel",
+    "cerrar": "Close",
+    "guardar": "Save",
+    "confirmar": "Confirm",
+    "copiar": "Copy",
+    "copiado": "Copied to clipboard",
+    "poweredBySem": "Powered by SEM",
+    "sinPermisoTitulo": "Restricted access",
+    "sinPermisoDescripcion": "Your current role does not have permission to view this module.",
+    "verificandoSesion": "Verifying secure session..."
+  },
+  "anatomia": {
+    "sinAnimacionOficial": "No official animation",
+    "soloParaTi": "Private to you",
+    "solicitarAnimacion": "✦ Request animation from SEM",
+    "solicitudEnviada": "Request sent to the global SEM queue",
+    "solicitando": "Sending request...",
+    "musculoPrimario": "Primary muscle",
+    "porQueBiomecanica": "Why this exercise?",
+    "varianteEquivalente": "Equivalent alternative",
+    "reproducirAnimacion": "Play animation",
+    "pausarAnimacion": "Pause animation",
+    "enPausaFoco": "Paused to save battery",
+    "altAnimacion": "Biomechanical animation of {{nombre}} highlighting {{musculo}}"
+  },
+  "landing": {
+    "etiqueta": "SEM · Official biomechanical platform",
+    "titulo": "Biomechanical prescription with human judgment and calm floor operations.",
+    "subtitulo": "Built for gyms, multi-branch chains, and independent trainers who value sound technique, physical safety, and operational clarity.",
+    "ctaLogin": "Sign in",
+    "ctaSolicitar": "Request Concierge onboarding",
+    "avisoSinRegistroLibre": "SEM does not offer open self-signup for standalone clients. Every member joins via an official invitation from their gym or trainer.",
+    "pilares": {
+      "biomecanicaTitulo": "Biomechanics & human approval",
+      "biomecanicaDesc": "AI assists trainers while respecting levers, injuries, and locked slots; no plan reaches a client without human sign-off.",
+      "salaTitulo": "Calm floor operations",
+      "salaDesc": "FIFO floor queue, 4-digit PIN isolated reception kiosk, and 100% manual payment tracking without AI.",
+      "marcaTitulo": "Dedicated gym identity",
+      "marcaDesc": "Custom /g/:slug route with OKLCH math, verified WCAG AA contrast, and live-tinted anatomical animations."
+    },
+    "formulario": {
+      "titulo": "Concierge onboarding request",
+      "descripcion": "Tell us about your gym or independent practice. Our SEM team prepares your workspace and contacts you directly.",
+      "tipo": "Operation type",
+      "tipoGym": "Local gym",
+      "tipoChain": "Multi-branch chain",
+      "tipoIndependent": "Independent trainer",
+      "nombreNegocio": "Gym or personal brand name",
+      "nombreContacto": "Contact name",
+      "correo": "Email address",
+      "whatsapp": "Contact WhatsApp",
+      "sedes": "Estimated branches",
+      "clientes": "Estimated active clients",
+      "moneda": "Preferred currency",
+      "notas": "Additional notes (optional)",
+      "enviar": "Submit Concierge request",
+      "enviando": "Submitting request...",
+      "exitoTitulo": "Request received in Concierge Inbox",
+      "exitoDescripcion": "The SEM team will review your request in Pending status and reach out via WhatsApp or email.",
+      "errorCampos": "Please complete all required fields with a valid email before submitting."
+    }
+  },
+  "auth": {
+    "login": {
+      "etiqueta": "Unified SEM access",
+      "titulo": "Sign in to your workspace",
+      "subtitulo": "Use your email or @sem.fit username assigned by your gym or trainer.",
+      "identificador": "Email or @sem.fit username",
+      "contrasena": "Password",
+      "ingresar": "Enter SEM",
+      "ingresando": "Verifying credentials...",
+      "volverLanding": "Back to SEM home",
+      "errorCampos": "Please enter your identifier and password."
+    },
+    "activar": {
+      "etiqueta": "Account activation · 48h unique link",
+      "titulo": "Activate your SEM access",
+      "subtitulo": "Set your password to enter {{tenant}}.",
+      "nombreCompleto": "Full name",
+      "contrasena": "New password (at least 8 characters)",
+      "confirmarContrasena": "Confirm password",
+      "aceptarTerminos": "I accept the SEM terms of use and privacy policy",
+      "botonActivar": "Activate my account",
+      "activando": "Activating access...",
+      "avisoFusionMixta": "Existing SEM account detected. Confirming will attach «My personal client list» with the official Wabi-Sabi theme without duplicating your profile.",
+      "exitoTitulo": "Account activated successfully",
+      "exitoDescripcion": "Your access is now enabled. You can enter your workspace.",
+      "irLogin": "Go to sign in",
+      "errorContrasenas": "Passwords must match and be at least 8 characters long.",
+      "errorTerminos": "You must accept the terms to complete activation."
+    },
+    "selector": {
+      "etiqueta": "Workspaces",
+      "titulo": "Choose your active environment",
+      "subtitulo": "Switch between your assigned gym and your personal client list while keeping each environment isolated.",
+      "listaPersonal": "My personal client list",
+      "temaOficialNota": "Official SEM Wabi-Sabi theme",
+      "entrar": "Enter this workspace",
+      "cambiando": "Switching workspace...",
+      "sinEntornos": "You do not have associated workspaces yet."
+    }
+  },
+  "tenantPortada": {
+    "etiqueta": "Official space on SEM",
+    "bienvenidaDefecto": "Purposeful training, biomechanical precision, and real follow-up.",
+    "pwaTitulo": "Install the {{nombre}} app",
+    "pwaDescripcion": "Add this screen to your home screen to train offline with preloaded animations.",
+    "ctaIngresar": "Sign in to my account",
+    "ctaVolverSem": "Explore SEM platform",
+    "suspendidoTitulo": "Workspace temporarily paused",
+    "suspendidoDescripcion": "This gym is currently paused. Your biomechanical history remains 100% safe; please contact the SEM team."
+  },
+  "superAdmin": {
+    "sello": "SEM · PLATFORM CONSOLE (US)",
+    "badgeAislado": "PLATFORM_SUPER_ADMIN · Isolated from SEM Flagship Gym #1",
+    "cerrarSesion": "Sign out",
+    "nav": {
+      "bandeja": "Concierge Inbox",
+      "tenants": "Gyms & AI Quotas",
+      "marca": "Brand Studio",
+      "animaciones": "Animations Queue"
+    },
+    "bandeja": {
+      "titulo": "Landing Concierge Inbox",
+      "subtitulo": "Manage onboarding requests from gyms, chains, and independent trainers through activation.",
+      "filtroTodos": "All",
+      "estadoPendiente": "Pending",
+      "estadoEnContacto": "In Contact",
+      "estadoMarca": "Brand Setup",
+      "estadoActivo": "Active",
+      "estadoSuspendido": "Suspended",
+      "estadoRechazado": "Rejected",
+      "badgeEntrenadorMixto": "Existing account detected — approval will attach «My personal client list» with official Wabi-Sabi theme without duplicating account",
+      "avisoSuspension": "Pauses access with a SEM contact notice while preserving 100% of biomechanical history.",
+      "abrirEstudio": "Open in Brand Studio",
+      "avanzarEstado": "Change status",
+      "vacio": "No Concierge requests match this filter."
+    },
+    "tenants": {
+      "titulo": "Master List of Gyms & Trainers",
+      "subtitulo": "Multi-tenant oversight, monthly AI quotas, and Flagship Tenant isolation.",
+      "flagshipBadge": "Real Flagship Tenant — Isolated from Super-Admin",
+      "pagosSinIa": "Payments: $0 / No AI",
+      "cuotaIa": "Monthly AI quota",
+      "sedes": "Branches",
+      "entrenadores": "Trainers",
+      "clientes": "Clients",
+      "identidadOficial": "Official Wabi-Sabi",
+      "identidadPersonalizada": "Custom Brand 🔒",
+      "abrirEstudioMarca": "Brand Studio",
+      "suspender": "Suspend",
+      "reactivar": "Reactivate",
+      "vacio": "No registered workspaces found."
+    },
+    "marca": {
+      "titulo": "Brand Studio — OKLCH Engine ($0)",
+      "subtitulo": "Compute editorial palettes, verify WCAG 2.2 AA contrast in real time, and preview <feColorMatrix> muscle tinting.",
+      "slugEtiqueta": "Public route (/g/:slug)",
+      "colorAcento": "Primary brand color (Hex)",
+      "modoClaro": "Light Theme",
+      "modoOscuro": "Dark Theme",
+      "extraerPdf": "Extract from Brand Book PDF with Claude (Optional)",
+      "candadoDiseno": "🔒 Design locked for gym (Super-Admin only)",
+      "semaforoTitulo": "Automatic WCAG 2.2 AA Traffic Light",
+      "passAA": "PASS AA (≥ 4.5:1)",
+      "bloqueadoAA": "BLOCKED (< 4.5:1)",
+      "autoAjustar": "Auto-adjust OKLCH lightness",
+      "laboratorioTitulo": "Live <feColorMatrix> Laboratory",
+      "laboratorioDesc": "Only the active muscle adopts the brand color; neutral line art and the 3 semantic colors remain untouched.",
+      "previewTitulo": "Mobile preview /g/:slug",
+      "aprobarActivar": "Approve & Activate",
+      "bloqueoMensaje": "Cannot approve while any contrast pair is below 4.5:1.",
+      "enlaceGenerado": "Unique activation link (valid 48h)",
+      "copiarWhatsapp": "Copy for WhatsApp",
+      "semanticosIntocables": "Untouchable semantic colors"
+    },
+    "animaciones": {
+      "titulo": "Global Animations Request Queue",
+      "subtitulo": "Private exercises escalated by trainers via «✦ Request animation from SEM».",
+      "aprobarPublicar": "Approve & Publish to Global Catalog",
+      "rechazar": "Reject with reason",
+      "motivoRechazo": "Rejection reason",
+      "solicitudesSimilares": "Similar requests",
+      "vacio": "No pending animation requests in the queue."
+    }
+  }
+}

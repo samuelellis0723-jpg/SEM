@@ -1,0 +1,343 @@
+const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
+
+const { env } = require('../config/env');
+const { ErrorAplicacion, ERROR_CODES } = require('../utils/errors');
+
+const JWT_ALGORITHM = 'HS256';
+const ACCESS_TOKEN_TTL_SECONDS = 15 * 60; // 15 min
+const KIOSK_TOKEN_TTL_SECONDS = 8 * 60 * 60; // 8 h
+const KIOSK_SCOPE = 'kiosk:reception';
+const KIOSK_ROLE = 'reception_kiosk';
+
+const revokedKioskJtis = new Map();
+
+function getAccessSecret(config = env) {
+  if (config.JWT_ACCESS_SECRET && config.JWT_ACCESS_SECRET.length >= 16) {
+    return config.JWT_ACCESS_SECRET;
+  }
+  if (config.IS_PRODUCTION) {
+    throw new ErrorAplicacion({
+      statusCode: 500,
+      codigo: ERROR_CODES.ERROR_INTERNO,
+      mensaje: 'JWT_ACCESS_SECRET no configurado en producción.',
+    });
+  }
+  return 'sem-dev-access-secret-only-local-32bytes-min';
+}
+
+function signAccessToken(payload, { expiresIn = ACCESS_TOKEN_TTL_SECONDS, config = env } = {}) {
+  const jti = payload.jti || `jti_${crypto.randomUUID()}`;
+  const token = jwt.sign(
+    {
+      ...payload,
+      jti,
+    },
+    getAccessSecret(config),
+    {
+      algorithm: JWT_ALGORITHM,
+      expiresIn,
+    }
+  );
+  return { token, jti, expiresIn };
+}
+
+function signKioskToken({ tenantId, branchId, branchName }, { config = env } = {}) {
+  const jti = `kiosk_${crypto.randomUUID()}`;
+  const token = jwt.sign(
+    {
+      sub: `kiosk:${branchId}`,
+      tenantId,
+      branchId,
+      branchName: branchName || null,
+      role: KIOSK_ROLE,
+      scope: KIOSK_SCOPE,
+      isSuperAdmin: false,
+      jti,
+    },
+    getAccessSecret(config),
+    {
+      algorithm: JWT_ALGORITHM,
+      expiresIn: KIOSK_TOKEN_TTL_SECONDS,
+    }
+  );
+  return { token, jti, expiresIn: KIOSK_TOKEN_TTL_SECONDS };
+}
+
+function revokeKioskJti(jti, ttlMs = KIOSK_TOKEN_TTL_SECONDS * 1000) {
+  if (!jti) return;
+  revokedKioskJtis.set(jti, Date.now() + ttlMs);
+}
+
+function isKioskJtiRevoked(jti) {
+  if (!jti) return false;
+  const expiresAt = revokedKioskJtis.get(jti);
+  if (!expiresAt) return false;
+  if (Date.now() > expiresAt) {
+    revokedKioskJtis.delete(jti);
+    return false;
+  }
+  return true;
+}
+
+function clearRevokedKioskJtis() {
+  revokedKioskJtis.clear();
+}
+
+function extractBearerOrCookieToken(req) {
+  const authHeader = req.get('authorization') || '';
+  if (authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (token.length > 0) {
+      return token;
+    }
+  }
+  if (req.cookies && typeof req.cookies.sem_access === 'string' && req.cookies.sem_access.length > 0) {
+    return req.cookies.sem_access;
+  }
+  return null;
+}
+
+function authenticate(req, _res, next) {
+  const token = extractBearerOrCookieToken(req);
+  if (!token) {
+    return next(
+      new ErrorAplicacion({
+        statusCode: 401,
+        codigo: ERROR_CODES.NO_AUTENTICADO,
+        mensaje: 'Se requiere autenticación para acceder a este recurso.',
+      })
+    );
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, getAccessSecret(), {
+      algorithms: [JWT_ALGORITHM],
+    });
+  } catch (err) {
+    if (err && err.name === 'TokenExpiredError') {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 401,
+          codigo: ERROR_CODES.TOKEN_EXPIRADO,
+          mensaje: 'La sesión ha expirado. Renueva el token de acceso.',
+        })
+      );
+    }
+    return next(
+      new ErrorAplicacion({
+        statusCode: 401,
+        codigo: ERROR_CODES.NO_AUTENTICADO,
+        mensaje: 'Token de acceso inválido.',
+      })
+    );
+  }
+
+  if (decoded.scope === KIOSK_SCOPE && isKioskJtiRevoked(decoded.jti)) {
+    return next(
+      new ErrorAplicacion({
+        statusCode: 401,
+        codigo: ERROR_CODES.NO_AUTENTICADO,
+        mensaje: 'La sesión del Modo Recepción fue bloqueada.',
+      })
+    );
+  }
+
+  const tenantId = decoded.activeTenantId || decoded.tenantId || null;
+  const branchId = decoded.activeBranchId || decoded.branchId || null;
+  const headerTenantId = req.get('x-tenant-id');
+
+  // Zero Trust: si el cliente envía X-Tenant-Id, debe coincidir con el tenant autenticado del JWT.
+  if (
+    headerTenantId &&
+    tenantId &&
+    headerTenantId.trim() !== '' &&
+    headerTenantId.trim() !== tenantId &&
+    !decoded.isSuperAdmin
+  ) {
+    return next(
+      new ErrorAplicacion({
+        statusCode: 403,
+        codigo: ERROR_CODES.SIN_PERMISO,
+        mensaje: 'El encabezado X-Tenant-Id no coincide con el espacio de trabajo activo.',
+      })
+    );
+  }
+
+  req.auth = Object.freeze({
+    userId: decoded.sub,
+    email: decoded.email || null,
+    tenantId,
+    branchId,
+    role: decoded.role || null,
+    workspaceType: decoded.workspaceType || null,
+    scope: decoded.scope || 'user',
+    isSuperAdmin: decoded.isSuperAdmin === true && decoded.scope !== KIOSK_SCOPE,
+    jti: decoded.jti || null,
+  });
+
+  return next();
+}
+
+function requireSuperAdmin(req, _res, next) {
+  if (!req.auth) {
+    return next(
+      new ErrorAplicacion({
+        statusCode: 401,
+        codigo: ERROR_CODES.NO_AUTENTICADO,
+        mensaje: 'Se requiere autenticación.',
+      })
+    );
+  }
+
+  if (
+    req.auth.scope === KIOSK_SCOPE ||
+    !req.auth.isSuperAdmin ||
+    req.auth.role !== 'platform_super_admin'
+  ) {
+    return next(
+      new ErrorAplicacion({
+        statusCode: 403,
+        codigo: ERROR_CODES.SIN_PERMISO,
+        mensaje: 'Acceso restringido exclusivamente a Super-Admin de plataforma SEM.',
+      })
+    );
+  }
+
+  return next();
+}
+
+function requireRoles(...allowedRoles) {
+  const allowedSet = new Set(allowedRoles);
+
+  return (req, _res, next) => {
+    if (!req.auth) {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 401,
+          codigo: ERROR_CODES.NO_AUTENTICADO,
+          mensaje: 'Se requiere autenticación.',
+        })
+      );
+    }
+
+    // Bloqueo duro: un token kiosk:reception jamás pasa una ruta restringida por roles administrativos/entrenador.
+    if (req.auth.scope === KIOSK_SCOPE || req.auth.role === KIOSK_ROLE) {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 403,
+          codigo: ERROR_CODES.SIN_PERMISO,
+          mensaje: 'El Modo Recepción (kiosk:reception) no tiene permiso para este recurso.',
+        })
+      );
+    }
+
+    if (!allowedSet.has(req.auth.role)) {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 403,
+          codigo: ERROR_CODES.SIN_PERMISO,
+          mensaje: 'No tienes permisos suficientes para realizar esta acción.',
+        })
+      );
+    }
+
+    return next();
+  };
+}
+
+function requireKioskOrRoles(...allowedRoles) {
+  const allowedSet = new Set(allowedRoles);
+
+  return (req, _res, next) => {
+    if (!req.auth) {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 401,
+          codigo: ERROR_CODES.NO_AUTENTICADO,
+          mensaje: 'Se requiere autenticación.',
+        })
+      );
+    }
+
+    if (req.auth.scope === KIOSK_SCOPE && req.auth.role === KIOSK_ROLE) {
+      return next();
+    }
+
+    if (!allowedSet.has(req.auth.role)) {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 403,
+          codigo: ERROR_CODES.SIN_PERMISO,
+          mensaje: 'No tienes permisos suficientes para operar en recepción.',
+        })
+      );
+    }
+
+    return next();
+  };
+}
+
+function requireKioskScope(req, _res, next) {
+  if (!req.auth) {
+    return next(
+      new ErrorAplicacion({
+        statusCode: 401,
+        codigo: ERROR_CODES.NO_AUTENTICADO,
+        mensaje: 'Se requiere autenticación.',
+      })
+    );
+  }
+
+  if (req.auth.scope !== KIOSK_SCOPE || req.auth.role !== KIOSK_ROLE) {
+    return next(
+      new ErrorAplicacion({
+        statusCode: 403,
+        codigo: ERROR_CODES.SIN_PERMISO,
+        mensaje: 'Esta acción requiere una sesión activa de Modo Recepción (kiosk:reception).',
+      })
+    );
+  }
+
+  return next();
+}
+
+/**
+ * Construye el contexto RLS para `withTenantTransaction`.
+ * Mapea `reception_kiosk` al rol SQL `receptionist` definido en pool.js.
+ */
+function getTenantDbContext(auth) {
+  if (!auth) {
+    return { userId: '', tenantId: '', role: '', branchId: '', isSuperAdmin: false };
+  }
+  const dbRole = auth.role === KIOSK_ROLE ? 'receptionist' : auth.role || '';
+  const dbUserId = auth.scope === KIOSK_SCOPE ? '' : auth.userId || '';
+  return {
+    userId: dbUserId,
+    tenantId: auth.tenantId || '',
+    role: dbRole,
+    branchId: auth.branchId || '',
+    isSuperAdmin: auth.isSuperAdmin === true,
+  };
+}
+
+module.exports = {
+  JWT_ALGORITHM,
+  ACCESS_TOKEN_TTL_SECONDS,
+  KIOSK_TOKEN_TTL_SECONDS,
+  KIOSK_SCOPE,
+  KIOSK_ROLE,
+  getAccessSecret,
+  signAccessToken,
+  signKioskToken,
+  revokeKioskJti,
+  isKioskJtiRevoked,
+  clearRevokedKioskJtis,
+  authenticate,
+  requireSuperAdmin,
+  requireRoles,
+  requireKioskOrRoles,
+  requireKioskScope,
+  getTenantDbContext,
+};

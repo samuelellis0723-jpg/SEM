@@ -1,0 +1,2446 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F3ED" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F5F3ED' stroke='%23DEDDD3' stroke-width='2'/%3E%3Cline x1='16' y1='18' x2='48' y2='18' stroke='%23A52D23' stroke-width='6.5' stroke-linecap='round'/%3E%3Cline x1='16' y1='32' x2='48' y2='32' stroke='%23A52D23' stroke-width='6.5' stroke-linecap='round'/%3E%3Cline x1='16' y1='46' x2='48' y2='46' stroke='%23A52D23' stroke-width='6.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <title>SEM · PWA Móvil del Entrenador (Modo Piso)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* ================================================================
+       SEM DESIGN SYSTEM · PWA MÓVIL ("MODO PISO" A UNA MANO)
+       ================================================================ */
+    :root {
+      --bg-paper: #F5F3ED;
+      --bg-surface: #FAF9F5;
+      --ink-primary: #252520;
+      --accent-terracotta: #A52D23;
+      --border-line: #DEDDD3;
+      --status-olive: #45624A;
+      --text-secondary: #69685E;
+      --target-size: 38px;
+    }
+
+    /* form-factor-adaptation: 44x44 minimum touch targets on coarse pointers */
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+      scroll-padding-top: calc(3.75rem + env(safe-area-inset-top, 0px));
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: #E7E4DA;
+      color: var(--ink-primary);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-wrap: break-word;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3 { text-wrap: balance; }
+    p, li { text-wrap: pretty; }
+
+    :where(button, select, input:not([type="checkbox"], [type="radio"])) {
+      min-block-size: var(--target-size);
+    }
+
+    .font-editorial {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+    }
+    .meta-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    /* Mobile PWA Shell (Edge-to-edge on phone, sleek centered frame on desktop preview) */
+    .pwa-stage {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 0;
+    }
+    .phone-frame {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100dvh;
+      background-color: var(--bg-paper);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    @media (min-width: 520px) {
+      .pwa-stage { padding: 1.25rem 1rem 2rem; gap: 0.75rem; }
+      .phone-frame {
+        min-height: 820px;
+        max-height: 860px;
+        border-radius: 28px;
+        border: 8px solid #252520;
+        box-shadow: 0 24px 56px rgba(37, 37, 32, 0.2);
+        overflow: hidden;
+      }
+    }
+
+    .pwa-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background-color: rgba(250, 249, 245, 0.96);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border-line);
+      padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+      padding-bottom: 0.5rem;
+      padding-left: max(0.65rem, env(safe-area-inset-left, 0px));
+      padding-right: max(0.65rem, env(safe-area-inset-right, 0px));
+    }
+
+    .bottom-bar {
+      position: sticky;
+      bottom: 0;
+      z-index: 25;
+      background-color: rgba(250, 249, 245, 0.98);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border-line);
+      padding-top: 0.35rem;
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+      padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+      padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
+    }
+
+    .washi-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+    }
+
+    /* Tactile Mobile Exercise Row (Exact visual language of Samuel's reference) */
+    .m-rx-row {
+      border-radius: 10px;
+      border: 1px solid transparent;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+    .m-rx-row.active {
+      background-color: var(--bg-surface);
+      border-color: var(--border-line);
+      border-left: 4px solid var(--accent-terracotta);
+      box-shadow: 0 4px 12px rgba(37, 37, 32, 0.06);
+    }
+    .m-cell-pill {
+      width: 100%;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.82rem;
+      color: var(--ink-primary);
+      background-color: #ECEAE0;
+      border: 1px solid #D8D6C9;
+      border-radius: 8px;
+      padding: 0.35rem 0.15rem;
+      min-block-size: 36px;
+    }
+    .m-rx-row:not(.active) .m-cell-pill {
+      background-color: var(--bg-surface);
+      border-color: var(--border-line);
+    }
+    .m-cell-pill:focus {
+      outline: none;
+      border-color: var(--accent-terracotta);
+      background-color: #FFFFFF;
+    }
+
+    .stamp-terracotta {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border: 1.5px solid var(--accent-terracotta);
+      color: var(--accent-terracotta); background-color: rgba(165, 45, 35, 0.06);
+      font-size: 0.65rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 3px;
+    }
+    .stamp-olive {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border: 1.5px solid var(--status-olive);
+      color: var(--status-olive); background-color: rgba(69, 98, 74, 0.08);
+      font-size: 0.65rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 3px;
+    }
+
+    /* Native Bottom-Sheet <dialog closedby="any"> (platform-controls-dismiss-dialog) */
+    dialog.sheet-dialog {
+      margin: auto auto 0 auto;
+      padding: 0;
+      width: 100%;
+      max-width: 430px;
+      max-height: 86dvh;
+      border: 1px solid var(--border-line);
+      border-bottom: none;
+      border-radius: 18px 18px 0 0;
+      background-color: var(--bg-surface);
+      color: var(--ink-primary);
+      box-shadow: 0 -16px 40px rgba(37, 37, 32, 0.18);
+    }
+    dialog.sheet-dialog:modal { overscroll-behavior: contain; }
+    dialog.sheet-dialog::backdrop {
+      background-color: rgba(37, 37, 32, 0.45);
+      backdrop-filter: blur(2px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    /* Corte de Espada tactile press */
+    .tap-btn { transition: transform 90ms ease, background-color 120ms ease; }
+    .tap-btn:active { transform: scale(0.97); }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-in { animation: slideUp 150ms cubic-bezier(0.2, 0, 0, 1); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tap-btn { transition: none; }
+      .view-in { animation: none; }
+    }
+
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: #CFCDBB; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+  <div class="pwa-stage">
+
+    <!-- Desktop Preview Helper Bar (Only visible on desktop screens >= 520px to test PWA features!) -->
+    <div class="hidden sm:flex items-center justify-between gap-3 w-full max-w-[430px] px-2 text-xs text-[#252520]">
+      <span class="font-semibold" data-i18n="previewTitle">Vista PWA Móvil ("Modo Piso")</span>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="simulateWebPush()" data-i18n="previewPush" class="px-2.5 py-1 rounded bg-[#A52D23] text-[#FAF9F5] font-semibold text-[11px] !min-h-0">
+          🔔 Simular Push
+        </button>
+        <button type="button" onclick="toggleQuickWorkspace()" id="preview-ws-btn" data-i18n="previewSwitchWs" class="px-2.5 py-1 rounded border border-[#252520] bg-[#FAF9F5] font-semibold text-[11px] !min-h-0">
+          Cambiar: Gimnasio / Individual
+        </button>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         MOBILE PWA FRAME (1-Thumb Floor Ergonomics)
+         ================================================================ -->
+    <div class="phone-frame">
+
+      <!-- Simulated Web Push Notification Banner (Non-blocking, Level 1 only) -->
+      <div id="push-banner" class="hidden absolute top-2 left-2 right-2 z-40 rounded-xl bg-[#252520] text-[#FAF9F5] p-3 shadow-xl border-l-4 border-l-[#A52D23] flex items-center justify-between gap-2.5">
+        <div class="min-w-0">
+          <div class="text-[10px] uppercase tracking-wider text-[#FAF9F5]/70 font-bold" data-i18n="pushHeader">SEM · Web Push (Llamado en sala)</div>
+          <div class="text-xs font-semibold truncate mt-0.5" id="push-text">Carlos Rojas llama desde Prensa 45°</div>
+        </div>
+        <button type="button" onclick="dismissPushAndGo()" data-i18n="pushView" class="px-2.5 py-1 rounded bg-[#A52D23] text-[11px] font-bold shrink-0 !min-h-0">Ver</button>
+      </div>
+
+      <!-- COMPACT SINGLE-ROW TOP BAR (< 12% viewport height) -->
+      <header class="top-bar flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1.5 min-w-0 flex-1">
+          <!-- Official SEM Logo Mark -->
+          <svg width="60" height="13" viewBox="0 0 180 34" fill="none" aria-label="SEM" class="shrink-0">
+            <path d="M46 6.5H19.5C11.5 6.5 7 9.6 7 13.5C7 17.4 11.5 19.5 19.5 19.5H36.5C44.5 19.5 49 21.8 49 25.5C49 29.4 44.5 31.5 36.5 31.5H9.5" stroke="#252520" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="70" y1="6.5" x2="106" y2="6.5" stroke="#A52D23" stroke-width="5.8" stroke-linecap="round"/>
+            <line x1="70" y1="19" x2="106" y2="19" stroke="#A52D23" stroke-width="5.8" stroke-linecap="round"/>
+            <line x1="70" y1="31.5" x2="106" y2="31.5" stroke="#A52D23" stroke-width="5.8" stroke-linecap="round"/>
+            <path d="M126 31.5V7.5L150 25L174 7.5V31.5" stroke="#252520" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <button type="button" onclick="openDialog('ws-sheet')" class="px-1.5 py-1 rounded border border-[#DEDDD3] bg-[#F5F3ED] text-[11px] font-semibold text-[#252520] inline-flex items-center gap-0.5 min-w-0 max-w-[106px] !min-h-[34px]">
+            <span id="m-ws-label" class="truncate">Sede Central</span><span class="shrink-0">▾</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Language Switcher ES / EN -->
+          <button type="button" onclick="toggleLang()" id="lang-btn" data-i18n-aria="langAria" aria-label="Cambiar idioma a inglés" class="px-2 py-1 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] text-[10px] font-bold text-[#252520] whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-0.5 !min-h-[34px]">
+            <span id="lang-opt-es" class="text-[#A52D23]">ES</span><span class="text-[#69685E]">/</span><span id="lang-opt-en" class="text-[#69685E] font-medium">EN</span>
+          </button>
+          <!-- Shift Pill -->
+          <button type="button" onclick="cycleShift()" id="shift-pill" class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#45624A]/12 text-[#45624A] border border-[#45624A]/30 whitespace-nowrap shrink-0 leading-none !min-h-[34px]">
+            ● Turno
+          </button>
+          <!-- Backup QR Camera Scanner -->
+          <button type="button" onclick="openDialog('qr-sheet')" data-i18n-aria="qrBtnAria" aria-label="Escanear QR de cliente" class="w-[34px] h-[34px] rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] flex items-center justify-center text-[#252520] shrink-0 !min-h-[34px] !min-w-[34px]">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Evaluation Mode Status Strip (Only visible during live keyboardless evaluation) -->
+      <div id="eval-strip" class="hidden bg-[#252520] text-[#FAF9F5] px-4 py-2 text-[11px] flex items-center justify-between gap-2">
+        <span id="eval-strip-text"><strong>Evaluando:</strong> Llamados desviados a tu equipo.</span>
+        <button type="button" onclick="setShiftState('on')" id="eval-strip-btn" data-i18n="evalFinish" class="underline font-semibold shrink-0 !min-h-0">Finalizar</button>
+      </div>
+
+      <!-- ================================================================
+           SCROLLABLE VIEW CONTENT
+           ================================================================ -->
+      <main class="pwa-scroll px-4 pt-4 space-y-5">
+
+        <!-- ──────────────────────────────────────────────────────────────
+             TAB 1: HOME (Estilo Cards Redondeadas + Libro de Marca SEM)
+             ────────────────────────────────────────────────────────────── -->
+        <section id="tab-live" class="m-view view-in space-y-4">
+          <!-- Bienvenida con fecha arriba y saludo editorial -->
+          <div class="pt-1 space-y-0.5">
+            <p class="text-xs font-medium text-[#69685E]" data-i18n="homeDate">Miércoles, 2 de diciembre</p>
+            <h1 class="font-editorial text-2xl text-[#252520]" data-i18n="homeGreeting">Buenas noches, Laura</h1>
+          </div>
+
+          <!-- DOS CARDS CUADRADOS A LA PAR (Estilo limpio rounded-2xl) -->
+          <div class="grid grid-cols-2 gap-3">
+            <!-- Card 1 (Cuadrado): Alertas -->
+            <div class="bg-[#FAF9F5] border border-[#DEDDD3] rounded-2xl aspect-square p-3.5 flex flex-col justify-between overflow-hidden">
+              <div class="flex items-center justify-between gap-1">
+                <div class="flex items-center gap-1.5">
+                  <svg class="w-4 h-4 text-[#A52D23] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  <span class="meta-label text-[#A52D23]" data-i18n="homeAlerts">Alertas</span>
+                </div>
+                <span class="text-xs font-bold text-[#252520]" id="m-queue-count">2</span>
+              </div>
+              <div id="m-queue-list" class="flex-1 overflow-y-auto divide-y divide-[#DEDDD3]/70 my-1.5"></div>
+              <div class="text-[11px] font-medium text-[#69685E]" data-i18n="homeTapName">Toca un nombre ›</div>
+            </div>
+
+            <!-- Card 2 (Cuadrado a la par): Calendario -->
+            <button type="button" onclick="switchMTab('agenda')" class="tap-btn bg-[#FAF9F5] border border-[#DEDDD3] hover:border-[#252520] rounded-2xl aspect-square p-3.5 flex flex-col justify-between text-left overflow-hidden transition-colors">
+              <div class="flex items-center justify-between w-full">
+                <div class="flex items-center gap-1.5">
+                  <svg class="w-4 h-4 text-[#A52D23] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                  <span class="meta-label text-[#252520]" data-i18n="homeCalendar">Calendario</span>
+                </div>
+                <span class="text-[11px] font-semibold text-[#45624A]" data-i18n="homeMonthShort">Dic</span>
+              </div>
+              <div class="space-y-1 w-full">
+                <div class="font-editorial text-2xl text-[#252520] leading-none">2 <span class="text-xs font-sans text-[#69685E] font-normal" data-i18n="homeDayShort">Mié</span></div>
+                <div class="text-[11px] text-[#252520] truncate pt-1" data-i18n="homeCalItem1">09:00 · InBody Alej.</div>
+                <div class="text-[11px] text-[#69685E] truncate" data-i18n="homeCalItem2">16:00 · Espacio libre</div>
+              </div>
+              <div class="text-[11px] font-semibold text-[#A52D23]" data-i18n="homeViewAgenda">Ver agenda ›</div>
+            </button>
+          </div>
+
+          <!-- CARD SEMANAL (Estilo círculos de la referencia) -->
+          <div class="space-y-2 pt-1">
+            <span class="meta-label block" data-i18n="homeThisWeek">Esta semana</span>
+            <button type="button" onclick="switchMTab('agenda')" class="tap-btn w-full bg-[#FAF9F5] border border-[#DEDDD3] rounded-2xl p-4 text-left space-y-3 hover:border-[#252520] transition-colors">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-sm text-[#252520]" data-i18n="homeAppointmentsTitle">Agenda de citas</span>
+                <span class="font-semibold text-[#A52D23]" data-i18n="homeAppointmentsToday">2 citas hoy</span>
+              </div>
+              <div class="grid grid-cols-7 gap-1.5 text-center">
+                <div class="space-y-1"><div class="text-[10px] font-semibold text-[#69685E]" data-i18n="wd0">L</div><div class="w-8 h-8 mx-auto rounded-full border border-[#DEDDD3] bg-[#F5F3ED] flex items-center justify-center text-xs font-semibold text-[#252520]">30</div></div>
+                <div class="space-y-1"><div class="text-[10px] font-semibold text-[#69685E]" data-i18n="wd1">M</div><div class="w-8 h-8 mx-auto rounded-full border border-[#DEDDD3] bg-[#F5F3ED] flex items-center justify-center text-xs font-semibold text-[#252520]">1</div></div>
+                <div class="space-y-1"><div class="text-[10px] font-bold text-[#A52D23]" data-i18n="wd2">X</div><div class="w-8 h-8 mx-auto rounded-full border-2 border-[#A52D23] bg-[#A52D23] flex items-center justify-center text-xs font-bold text-[#FAF9F5]">2</div></div>
+                <div class="space-y-1"><div class="text-[10px] font-semibold text-[#69685E]" data-i18n="wd3">J</div><div class="w-8 h-8 mx-auto rounded-full border border-[#DEDDD3] bg-[#F5F3ED] flex items-center justify-center text-xs font-semibold text-[#252520]">3</div></div>
+                <div class="space-y-1"><div class="text-[10px] font-semibold text-[#69685E]" data-i18n="wd4">V</div><div class="w-8 h-8 mx-auto rounded-full border border-[#45624A]/50 bg-[#45624A]/10 flex items-center justify-center text-xs font-semibold text-[#45624A]">4</div></div>
+                <div class="space-y-1"><div class="text-[10px] font-semibold text-[#69685E]" data-i18n="wd5">S</div><div class="w-8 h-8 mx-auto rounded-full border border-[#DEDDD3] bg-[#F5F3ED] flex items-center justify-center text-xs font-semibold text-[#252520]">5</div></div>
+                <div class="space-y-1"><div class="text-[10px] font-semibold text-[#69685E]" data-i18n="wd6">D</div><div class="w-8 h-8 mx-auto rounded-full border border-[#DEDDD3] bg-[#F5F3ED] flex items-center justify-center text-xs font-semibold text-[#252520]">6</div></div>
+              </div>
+            </button>
+          </div>
+
+          <!-- ENTRENANDO (Cards limpias rounded-2xl) -->
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between">
+              <span class="meta-label" data-i18n="homeTrainingNow">Entrenando</span>
+              <span class="text-[11px] text-[#69685E]" data-i18n="homeTapProfile">Toca para ver perfil y rutina</span>
+            </div>
+            <div id="m-present-list" class="space-y-2"></div>
+          </div>
+        </section>
+
+        <!-- ──────────────────────────────────────────────────────────────
+             VIEW: PERFIL + DATOS FÍSICOS + RUTINA EDITABLE DEL CLIENTE
+             (Exact unified mobile layout requested by Samuel!)
+             ────────────────────────────────────────────────────────────── -->
+        <section id="tab-client-detail" class="m-view hidden view-in space-y-5">
+          <!-- Top Back & Quick Keyboardless Eval -->
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="switchMTab(lastMTab)" data-i18n="cdBack" class="inline-flex items-center gap-1 text-xs font-semibold text-[#69685E] hover:text-[#252520] !min-h-[34px]">
+              ← Volver
+            </button>
+            <button type="button" onclick="openKeyboardlessEval(activeClientId)" data-i18n="cdEvalBtn" class="tap-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#252520] text-[#FAF9F5] text-xs font-semibold !min-h-[34px]">
+              ⚡ Evaluar sin teclado
+            </button>
+          </div>
+
+          <!-- PART 1: PERFIL DE CLIENTE Y DATOS FÍSICOS -->
+          <div class="text-center space-y-2">
+            <p class="meta-label" data-i18n="cdProfileLabel">Perfil de cliente</p>
+            <div id="cd-avatar" class="w-16 h-16 mx-auto rounded-full bg-[#252520] text-[#FAF9F5] flex items-center justify-center font-editorial text-2xl border-2 border-[#DEDDD3]">AG</div>
+            <h1 id="cd-name" class="font-editorial text-2xl text-[#252520]">Alejandro Gómez</h1>
+            <div id="cd-flag" class="inline-block px-2.5 py-1 rounded-full bg-[#A52D23]/8 border border-[#A52D23]/25 text-[11px] text-[#A52D23] font-medium"></div>
+          </div>
+
+          <!-- 2x2 Core Identity Tiles -->
+          <div id="cd-stats" class="grid grid-cols-2 gap-2.5"></div>
+
+          <!-- 2 Prominent Physical Data Tiles: InBody & Mediciones -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="openMobileInBody()" class="tap-btn washi-card p-3.5 flex items-center gap-2.5 text-left hover:border-[#252520]">
+              <span class="w-9 h-9 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] flex items-center justify-center shrink-0 text-[#252520]">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M9 17h6"/></svg>
+              </span>
+              <div class="min-w-0">
+                <div class="font-editorial text-base text-[#252520] leading-tight">InBody</div>
+                <div class="text-[10px] text-[#69685E] truncate" data-i18n="cdInBodySub">Bioimpedancia 🔒</div>
+              </div>
+            </button>
+
+            <button type="button" onclick="openMobileMeasurements()" class="tap-btn washi-card p-3.5 flex items-center gap-2.5 text-left hover:border-[#252520]">
+              <span class="w-9 h-9 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] flex items-center justify-center shrink-0 text-[#252520]">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 12V8M12 12V6M17 12V8"/></svg>
+              </span>
+              <div class="min-w-0">
+                <div class="font-editorial text-base text-[#252520] leading-tight" data-i18n="cdMeasTitle">Mediciones</div>
+                <div class="text-[10px] text-[#69685E] truncate" data-i18n="cdMeasSub">Palancas y tests</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- PART 2: RUTINA DEL CLIENTE (Mesociclo 1 · Semana 1 + Tabla Táctil Editable) -->
+          <div class="space-y-3.5 pt-2">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 id="cd-meso-title" class="font-editorial text-xl text-[#252520]">Mesociclo 1 · Semana 1</h2>
+                <div class="flex gap-1 mt-1" id="cd-week-pills"></div>
+              </div>
+              <button type="button" onclick="openMobileAddEx()" data-i18n="cdAddShort" class="tap-btn px-3 py-2 rounded-lg bg-[#A52D23] text-[#FAF9F5] text-xs font-bold shrink-0">
+                + Añadir
+              </button>
+            </div>
+
+            <!-- Horizontal Day Tabs -->
+            <div id="cd-day-tabs" class="flex gap-1.5 overflow-x-auto pb-1 border-b border-[#DEDDD3]"></div>
+
+            <!-- Calentamiento Banner -->
+            <div class="p-3 rounded-lg bg-[#FAF9F5] border border-[#DEDDD3] text-xs space-y-1">
+              <span class="stamp-terracotta" data-i18n="cdWarmupLabel">Calentamiento</span>
+              <p id="cd-warmup" class="text-[#252520] leading-snug"></p>
+            </div>
+
+            <!-- Tactile Table Header (EJERCICIO | SERIE | KG | REPES) -->
+            <div class="space-y-1.5">
+              <div class="grid grid-cols-12 gap-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider text-[#69685E]">
+                <div class="col-span-6" data-i18n="thExercise">Ejercicio</div>
+                <div class="col-span-2 text-center" data-i18n="thSets">Serie</div>
+                <div class="col-span-2 text-center">Kg</div>
+                <div class="col-span-2 text-center" data-i18n="thReps">Repes</div>
+              </div>
+              <div id="cd-rx-rows" class="space-y-1.5"></div>
+            </div>
+
+            <!-- Big Dashed "+ Añadir ejercicio" Button -->
+            <button type="button" onclick="openMobileAddEx()" class="tap-btn w-full py-3 rounded-xl border-2 border-dashed border-[#DEDDD3] bg-[#FAF9F5] text-xs font-semibold text-[#252520] flex items-center justify-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-[#A52D23] text-[#FAF9F5] flex items-center justify-center font-bold leading-none">+</span>
+              <span data-i18n="cdAddExLong">Añadir ejercicio (buscar por nombre)</span>
+            </button>
+
+            <!-- Notas del cliente (debajo de Añadir ejercicio) -->
+            <div class="washi-card p-3.5 space-y-3 mt-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="meta-label text-[#252520]" data-i18n="cdNotesTitle">Notas del cliente</span>
+                <span class="text-[10px] text-[#A52D23] font-semibold" data-i18n="cdNotesPrivate">🔒 Privado · No visible para cliente ni IA</span>
+              </div>
+              <div id="cd-notes-list" class="space-y-2 text-xs"></div>
+              <form onsubmit="addClientNote(event)" class="flex gap-2 pt-1">
+                <input id="cd-new-note" type="text" required data-i18n-placeholder="cdNotePlaceholder" placeholder="Escribir nueva nota sobre el cliente..." class="flex-1 px-3 py-2 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] text-xs text-[#252520] focus:outline-none focus:border-[#252520]" />
+                <button type="submit" data-i18n="cdNoteAddBtn" class="tap-btn px-3.5 py-2 rounded-lg bg-[#252520] text-[#FAF9F5] text-xs font-semibold shrink-0">+ Agregar</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- ──────────────────────────────────────────────────────────────
+             TAB 2: BANDEJA IA (Nivel 2 Silencioso · Diff Biomecánico)
+             ────────────────────────────────────────────────────────────── -->
+        <section id="tab-inbox" class="m-view hidden view-in space-y-4">
+          <div>
+            <p class="meta-label" data-i18n="inboxSubtitle">Nivel 2 · Sin interrupciones en piso</p>
+            <h1 class="font-editorial text-2xl text-[#252520] mt-0.5" data-i18n="inboxTitle">Bandeja IA</h1>
+          </div>
+          <div id="m-inbox-list" class="space-y-3"></div>
+        </section>
+
+        <!-- ──────────────────────────────────────────────────────────────
+             TAB 3: CLIENTES (Directorio + Evaluación Sin Teclado)
+             ────────────────────────────────────────────────────────────── -->
+        <section id="tab-clients" class="m-view hidden view-in space-y-4">
+          <h1 class="font-editorial text-2xl text-[#252520]" data-i18n="clientsTitle">Clientes</h1>
+          <input id="m-client-search" oninput="renderMobileClients()" type="search" data-i18n-placeholder="clientsSearch" placeholder="Buscar cliente por nombre..." class="w-full px-3.5 py-2.5 rounded-xl border border-[#DEDDD3] bg-[#FAF9F5] text-sm" />
+          <div class="flex gap-1.5 overflow-x-auto pb-1">
+            <button type="button" onclick="setMFilter('all')" data-mf="all" data-i18n="filterAll" class="mf-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-[#252520] text-[#FAF9F5] !min-h-[34px]">Todos</button>
+            <button type="button" onclick="setMFilter('in_gym')" data-mf="in_gym" data-i18n="filterInGym" class="mf-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-[#FAF9F5] border border-[#DEDDD3] text-[#252520] !min-h-[34px]">En sala</button>
+            <button type="button" onclick="setMFilter('pending')" data-mf="pending" data-i18n="filterPending" class="mf-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-[#FAF9F5] border border-[#DEDDD3] text-[#252520] !min-h-[34px]">Por aprobar</button>
+          </div>
+          <div id="m-clients-list" class="space-y-2.5"></div>
+        </section>
+
+        <!-- ──────────────────────────────────────────────────────────────
+             TAB 4: AGENDA CON CALENDARIO INTERACTIVO (+ Pagos SINPE + Nivel 3)
+             ────────────────────────────────────────────────────────────── -->
+        <section id="tab-agenda" class="m-view hidden view-in space-y-5">
+          <div class="flex items-center justify-between">
+            <h1 class="font-editorial text-2xl text-[#252520]" data-i18n="agendaTitle">Agenda</h1>
+            <button type="button" onclick="quickBookSelectedDay()" data-i18n="agendaBookBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-[#A52D23] text-[#FAF9F5] text-xs font-semibold !min-h-[34px]">
+              + Agendar cita
+            </button>
+          </div>
+
+          <!-- Interactive Monthly Calendar -->
+          <div class="washi-card p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <button type="button" onclick="changeCalMonth(-1)" data-i18n-aria="calPrevMonth" aria-label="Mes anterior" class="w-8 h-8 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] flex items-center justify-center text-xs font-bold !min-h-[32px] !min-w-[32px]">‹</button>
+              <div id="cal-month-label" class="font-editorial text-lg text-[#252520]">Diciembre 2026</div>
+              <button type="button" onclick="changeCalMonth(1)" data-i18n-aria="calNextMonth" aria-label="Mes siguiente" class="w-8 h-8 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] flex items-center justify-center text-xs font-bold !min-h-[32px] !min-w-[32px]">›</button>
+            </div>
+            <div class="grid grid-cols-7 text-center text-[10px] font-bold uppercase tracking-wider text-[#69685E]">
+              <div data-i18n="wd0">L</div><div data-i18n="wd1">M</div><div data-i18n="wd2">X</div><div data-i18n="wd3">J</div><div data-i18n="wd4">V</div><div data-i18n="wd5">S</div><div data-i18n="wd6">D</div>
+            </div>
+            <div id="cal-days-grid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+            <div class="flex items-center justify-center gap-4 pt-1 border-t border-[#DEDDD3] text-[10px] text-[#69685E]">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#45624A]"></span> <span data-i18n="legendSession">Cita</span></span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#A52D23]"></span> <span data-i18n="legendCycle">Fin de ciclo</span></span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#A8A69B]"></span> <span data-i18n="legendBlind">Bloqueo ciego</span></span>
+            </div>
+          </div>
+
+          <!-- Events for Selected Calendar Day -->
+          <div class="space-y-2">
+            <span id="cal-selected-heading" class="meta-label block">Miércoles 2 de Diciembre</span>
+            <div id="cal-day-events" class="washi-card divide-y divide-[#DEDDD3] text-xs"></div>
+          </div>
+
+          <!-- Alertas de Fin de Ciclo -->
+          <div class="space-y-2">
+            <span class="meta-label text-[#A52D23]" data-i18n="cyclesTitle">Fin de ciclo (4–6 semanas)</span>
+            <div id="m-cycles-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Pagos SINPE (Solo visible en modo Entrenador Individual) -->
+          <div id="m-payments-section" class="hidden space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="meta-label text-[#A52D23]" data-i18n="paymentsTitle">Pagos SINPE (Individual)</span>
+              <button type="button" onclick="confirmMobileSinpe()" data-i18n="paymentsVerifyBtn" class="text-xs font-bold text-[#45624A] underline !min-h-0">✓ Confirmar pago SINPE</button>
+            </div>
+            <div id="m-payments-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Nivel 3: Corte Semanal Anónimo (Colapsado en <details> por content-first-noise-reduction) -->
+          <details class="washi-card p-3.5 text-xs">
+            <summary class="cursor-pointer font-semibold text-[#252520] select-none" data-i18n="lvl3Summary">Nivel 3 · Corte Semanal Anónimo (Ver resumen)</summary>
+            <div class="pt-3 mt-2 border-t border-[#DEDDD3] space-y-1.5 text-[#69685E]">
+              <div class="flex justify-between text-[#252520]"><span data-i18n="lvl3Positive">Atención valorada positivamente</span><strong class="text-[#45624A]">94 %</strong></div>
+              <div class="flex justify-between"><span data-i18n="lvl3PeakWait">• Espera en hora pico</span><span data-i18n="lvl3Mentions">2 menciones</span></div>
+              <div class="text-[11px] pt-1" data-i18n="lvl3Footer">100 % anónimo · Entrega semanal fuera de hora pico.</div>
+            </div>
+          </details>
+        </section>
+
+        <!-- ──────────────────────────────────────────────────────────────
+             TAB 5: CHAT DE ENTRENADORES (Lista estilo WhatsApp + Audio integrado)
+             ────────────────────────────────────────────────────────────── -->
+        <section id="tab-chat" class="m-view hidden view-in space-y-3">
+          <!-- Sub-view A: Lista de Chats (Estilo WhatsApp) -->
+          <div id="m-chat-list-view" class="space-y-3">
+            <div>
+              <p class="meta-label" data-i18n="chatSubtitle">Comunicación interna en sala</p>
+              <h1 class="font-editorial text-2xl text-[#252520] mt-0.5" data-i18n="chatTitle">Chats</h1>
+            </div>
+            <div id="m-chat-threads" class="divide-y divide-[#DEDDD3] bg-[#FAF9F5] border border-[#DEDDD3] rounded-xl overflow-hidden"></div>
+          </div>
+
+          <!-- Sub-view B: Conversación Activa con Micrófono Integrado -->
+          <div id="m-chat-thread-view" class="hidden space-y-3">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#DEDDD3]">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <button type="button" onclick="backToChatList()" data-i18n-aria="chatBackAria" aria-label="Volver a chats" class="p-1.5 rounded-lg text-[#252520] hover:bg-[#F5F3ED] !min-h-[34px] !min-w-[34px]">←</button>
+                <span id="mc-avatar" class="w-9 h-9 rounded-full bg-[#252520] text-[#FAF9F5] flex items-center justify-center text-xs font-bold shrink-0">AM</span>
+                <div class="min-w-0">
+                  <div id="mc-title" class="font-semibold text-sm text-[#252520] truncate">Ana Morales</div>
+                  <div id="mc-status" class="text-[11px] text-[#45624A]">● En turno</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="mc-msgs" class="space-y-2 max-h-[48dvh] overflow-y-auto text-xs py-1"></div>
+
+            <!-- WhatsApp-style Pill Input with Integrated Mic Button -->
+            <form onsubmit="submitTabChat(event)" class="flex items-center gap-2 pt-1">
+              <div class="flex-1 flex items-center rounded-full border border-[#DEDDD3] bg-[#FAF9F5] pl-4 pr-1.5 py-1 focus-within:border-[#252520]">
+                <input id="mc-input" oninput="toggleMicSendBtn()" type="text" data-i18n-placeholder="chatPlaceholder" placeholder="Mensaje..." class="flex-1 bg-transparent text-sm text-[#252520] focus:outline-none !min-h-[36px]" />
+                <!-- Mic button (shown when input is empty) -->
+                <button type="button" id="mc-mic-btn" onclick="sendVoiceBubble()" data-i18n-aria="chatMicAria" aria-label="Enviar nota de voz" class="tap-btn w-9 h-9 rounded-full bg-[#252520] text-[#FAF9F5] flex items-center justify-center shrink-0 !min-h-[36px] !min-w-[36px]">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>
+                </button>
+                <!-- Send button (shown when typing text) -->
+                <button type="submit" id="mc-send-btn" data-i18n-aria="chatSendAria" aria-label="Enviar mensaje" class="hidden tap-btn w-9 h-9 rounded-full bg-[#A52D23] text-[#FAF9F5] flex items-center justify-center shrink-0 !min-h-[36px] !min-w-[36px]">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- MICRO-SELLO BIOMECÁNICO BAR (2.5s+ after "Hecho", right in thumb zone!) -->
+      <div id="m-seal-bar" class="hidden absolute bottom-[72px] left-2.5 right-2.5 z-30 bg-[#252520] text-[#FAF9F5] p-3 rounded-xl shadow-xl space-y-2">
+        <div class="text-[11px] flex justify-between">
+          <span><span data-i18n="sealClosed">Cerrado ·</span> <strong id="m-seal-client"></strong> — <span data-i18n="sealOptional">Sello opcional:</span></span>
+          <button type="button" onclick="hideSeal()" data-i18n-aria="closeAria" aria-label="Cerrar" class="text-[#FAF9F5]/60 !min-h-0">✕</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 text-[11px] font-semibold">
+          <button type="button" onclick="recordSeal('mastered')" data-i18n="sealMastered" class="py-2 rounded-lg bg-[#45624A] !min-h-[38px]">✓ Dominada</button>
+          <button type="button" onclick="recordSeal('corrected')" data-i18n="sealCorrected" class="py-2 rounded-lg bg-[#FAF9F5]/15 !min-h-[38px]">⚖️ Corregida</button>
+          <button type="button" onclick="recordSeal('discomfort')" data-i18n="sealDiscomfort" class="py-2 rounded-lg bg-[#A52D23] !min-h-[38px]">⚠️ Molestia</button>
+        </div>
+      </div>
+
+      <!-- Toast -->
+      <div id="m-toast" role="status" aria-live="polite" class="hidden absolute bottom-[76px] left-3 right-3 z-40 bg-[#252520] text-[#FAF9F5] px-3.5 py-2.5 rounded-xl text-xs font-medium border-l-4 border-l-[#45624A] shadow-lg">
+        <span id="m-toast-text"></span>
+      </div>
+
+      <!-- COMPACT 5-TAB BOTTOM NAVIGATION (Thumb Zone + Safe Area) -->
+      <nav data-i18n-aria="navAria" aria-label="Navegación móvil" class="bottom-bar grid grid-cols-5 gap-1">
+        <button type="button" onclick="switchMTab('live')" data-mtab="live" class="m-nav-btn flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-semibold">
+          <span class="relative">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+            <span id="b-queue-dot" class="absolute -top-1 -right-2 px-1 rounded-full bg-[#A52D23] text-[#FAF9F5] text-[9px] font-bold">2</span>
+          </span>
+          <span class="mt-0.5" data-i18n="navHome">Home</span>
+        </button>
+
+        <button type="button" onclick="switchMTab('inbox')" data-mtab="inbox" class="m-nav-btn flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-semibold">
+          <span class="relative">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 13h4l2 2h4l2-2h4"/></svg>
+            <span id="b-inbox-dot" class="absolute -top-1 -right-2 px-1 rounded-full bg-[#252520] text-[#FAF9F5] text-[9px] font-bold">2</span>
+          </span>
+          <span class="mt-0.5" data-i18n="navInbox">Bandeja IA</span>
+        </button>
+
+        <button type="button" onclick="switchMTab('clients')" data-mtab="clients" class="m-nav-btn flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-semibold">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <span class="mt-0.5" data-i18n="navClients">Clientes</span>
+        </button>
+
+        <button type="button" onclick="switchMTab('agenda')" data-mtab="agenda" class="m-nav-btn flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-semibold">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span class="mt-0.5" data-i18n="navAgenda">Agenda</span>
+        </button>
+
+        <button type="button" onclick="switchMTab('chat')" data-mtab="chat" class="m-nav-btn flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-semibold">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="mt-0.5" data-i18n="navChat">Chat</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       NATIVE BOTTOM-SHEET <dialog closedby="any"> MODALS
+       ================================================================ -->
+
+  <!-- 1. EVALUACIÓN 100 % SIN TECLADO EN SALA (Chips táctiles + Botones grandes - / +) -->
+  <dialog id="eval-sheet" class="sheet-dialog" closedby="any" aria-labelledby="ev-title">
+    <div class="p-5 space-y-4 overflow-y-auto max-h-[82dvh]">
+      <div class="w-10 h-1 rounded-full bg-[#DEDDD3] mx-auto"></div>
+      <div class="flex items-start justify-between">
+        <div>
+          <span id="ev-mode-badge" class="stamp-terracotta">Modo Evaluación Activo · Llamados desviados</span>
+          <h1 id="ev-title" class="font-editorial text-xl text-[#252520] mt-1" data-i18n="evalTitle">Evaluación Sin Teclado</h1>
+        </div>
+        <button type="button" onclick="closeDialog('eval-sheet')" data-i18n-aria="closeAria" aria-label="Cerrar" class="p-2 text-[#69685E]">✕</button>
+      </div>
+
+      <!-- 1-Tap Joint Chips -->
+      <div class="space-y-2">
+        <span class="meta-label" data-i18n="evalStep1">1. Chips articulares de 1 toque</span>
+        <div id="ev-joint-chips" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- 3 Visual Fast Lever Chips -->
+      <div class="space-y-2">
+        <span class="meta-label" data-i18n="evalStep2">2. Palancas a simple vista (&lt; 10s)</span>
+        <div class="grid grid-cols-3 gap-2 text-xs">
+          <button type="button" onclick="toggleEvalChip(this)" data-i18n="evalLeverFemur" class="py-2 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] font-semibold">Fémur largo</button>
+          <button type="button" onclick="toggleEvalChip(this)" data-i18n="evalLeverArms" class="py-2 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] font-semibold">Brazos largos</button>
+          <button type="button" onclick="toggleEvalChip(this)" data-i18n="evalLeverNeck" class="py-2 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] font-semibold">Cuello corto</button>
+        </div>
+      </div>
+
+      <!-- 5 Patterns Submax Stepper (Zero Keyboard!) -->
+      <div class="space-y-2">
+        <span class="meta-label" data-i18n="evalStep3">3. Test submáximo (~7 reps) · Sin teclado</span>
+        <div class="p-3.5 rounded-xl bg-[#F5F3ED] border border-[#DEDDD3] space-y-3">
+          <div class="flex justify-between text-xs font-semibold">
+            <span data-i18n="evalPattern">Patrón: Empuje Superior</span>
+            <span class="text-[#69685E]" data-i18n="evalReps">~7 reps controladas</span>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <button type="button" onclick="stepEvalKg(-2)" class="tap-btn flex-1 py-2.5 rounded-lg bg-[#FAF9F5] border border-[#252520] font-bold text-base">− 2 kg</button>
+            <span id="ev-kg-val" class="font-mono font-bold text-lg min-w-[68px] text-center">14 kg</span>
+            <button type="button" onclick="stepEvalKg(2)" class="tap-btn flex-1 py-2.5 rounded-lg bg-[#FAF9F5] border border-[#252520] font-bold text-base">+ 2 kg</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" onclick="finishKeyboardlessEval()" data-i18n="evalSubmit" class="tap-btn w-full py-3 rounded-xl bg-[#45624A] text-[#FAF9F5] text-sm font-semibold">
+        ✓ Guardar evaluación y volver a turno
+      </button>
+    </div>
+  </dialog>
+
+  <!-- 2. WORKSPACE SELECTOR SHEET -->
+  <dialog id="ws-sheet" class="sheet-dialog" closedby="any" aria-labelledby="ws-m-title">
+    <div class="p-5 space-y-4">
+      <div class="w-10 h-1 rounded-full bg-[#DEDDD3] mx-auto"></div>
+      <div class="flex justify-between items-center">
+        <h1 id="ws-m-title" class="font-editorial text-xl text-[#252520]" data-i18n="wsTitle">Seleccionar entorno</h1>
+        <button type="button" onclick="closeDialog('ws-sheet')" data-i18n-aria="closeAria" aria-label="Cerrar" class="p-2 text-[#69685E]">✕</button>
+      </div>
+      <div class="space-y-2.5">
+        <button type="button" onclick="setMobileWorkspace('gym')" id="ws-opt-gym" class="w-full text-left p-4 rounded-xl border border-[#252520] bg-[#F5F3ED] flex justify-between items-center">
+          <div><div class="font-semibold text-sm" data-i18n="wsGymTitle">SEM · Sede Central</div><div class="text-xs text-[#69685E]" data-i18n="wsGymSub">Gimnasio · Equipo en sala + Cola FIFO</div></div>
+          <span class="stamp-olive" data-i18n="wsGymBadge">Gimnasio</span>
+        </button>
+        <button type="button" onclick="setMobileWorkspace('personal')" id="ws-opt-personal" class="w-full text-left p-4 rounded-xl border border-[#DEDDD3] bg-[#FAF9F5] flex justify-between items-center">
+          <div><div class="font-semibold text-sm" data-i18n="wsPersonalTitle">Mi lista de clientes personales</div><div class="text-xs text-[#69685E]" data-i18n="wsPersonalSub">Independiente · Pagos SINPE + Remotos</div></div>
+          <span class="stamp-terracotta" data-i18n="wsPersonalBadge">Privado</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 3. BACKUP QR CAMERA SCANNER SHEET -->
+  <dialog id="qr-sheet" class="sheet-dialog" closedby="any" aria-labelledby="qr-title">
+    <div class="p-5 space-y-4 text-center">
+      <div class="w-10 h-1 rounded-full bg-[#DEDDD3] mx-auto"></div>
+      <div class="flex justify-between items-center text-left">
+        <div>
+          <span class="meta-label text-[#45624A]" data-i18n="qrSub">Control de sala</span>
+          <h1 id="qr-title" class="font-editorial text-xl text-[#252520]" data-i18n="qrTitle">QR de Entrada / Asistencia</h1>
+        </div>
+        <button type="button" onclick="closeDialog('qr-sheet')" data-i18n-aria="closeAria" aria-label="Cerrar" class="p-2 text-[#69685E]">✕</button>
+      </div>
+      <div class="p-8 rounded-2xl bg-[#252520] text-[#FAF9F5] space-y-3">
+        <div class="w-32 h-32 mx-auto border-2 border-[#A52D23] rounded-xl flex items-center justify-center text-xs text-[#FAF9F5]/80 px-2" data-i18n="qrAim">Apunta al QR de asistencia</div>
+        <p class="text-[11px] text-[#FAF9F5]/75" data-i18n="qrHint">Marca ingreso a sala ("Entrenando") cuando no hay lector en recepción. Distinto al QR de acceso a la PWA.</p>
+      </div>
+      <button type="button" onclick="simulateQRScan()" data-i18n="qrSimBtn" class="tap-btn w-full py-3 rounded-xl bg-[#A52D23] text-[#FAF9F5] text-xs font-semibold">
+        Simular escaneo QR (Sofía Vargas)
+      </button>
+    </div>
+  </dialog>
+
+  <!-- 4. INBODY MOBILE SHEET -->
+  <dialog id="m-inbody-sheet" class="sheet-dialog" closedby="any" aria-labelledby="mib-title">
+    <div class="p-5 space-y-4 overflow-y-auto max-h-[80dvh]">
+      <div class="w-10 h-1 rounded-full bg-[#DEDDD3] mx-auto"></div>
+      <div class="flex justify-between items-center">
+        <div><span class="meta-label" data-i18n="inbodyOwnerOnly">🔒 Exclusivo titular</span><h1 id="mib-title" class="font-editorial text-xl text-[#252520]" data-i18n="inbodyTitle">InBody y Bioimpedancia</h1></div>
+        <button type="button" onclick="closeDialog('m-inbody-sheet')" data-i18n-aria="closeAria" aria-label="Cerrar" class="p-2 text-[#69685E]">✕</button>
+      </div>
+      <div id="mib-body" class="space-y-3 text-xs"></div>
+    </div>
+  </dialog>
+
+  <!-- 5. MEDICIONES & TESTS MOBILE SHEET -->
+  <dialog id="m-mediciones-sheet" class="sheet-dialog" closedby="any" aria-labelledby="mmed-title">
+    <div class="p-5 space-y-4 overflow-y-auto max-h-[80dvh]">
+      <div class="w-10 h-1 rounded-full bg-[#DEDDD3] mx-auto"></div>
+      <div class="flex justify-between items-center">
+        <div><span class="meta-label" data-i18n="measSub">Perfil biomecánico</span><h1 id="mmed-title" class="font-editorial text-xl text-[#252520]" data-i18n="measTitle">Mediciones y Tests</h1></div>
+        <button type="button" onclick="closeDialog('m-mediciones-sheet')" data-i18n-aria="closeAria" aria-label="Cerrar" class="p-2 text-[#69685E]">✕</button>
+      </div>
+      <div id="mmed-body" class="space-y-3 text-xs"></div>
+    </div>
+  </dialog>
+
+  <!-- 6. ADD EXERCISE BY NAME MOBILE SHEET -->
+  <dialog id="m-add-ex-sheet" class="sheet-dialog" closedby="any" aria-labelledby="maex-title">
+    <div class="p-5 space-y-3 overflow-y-auto max-h-[80dvh]">
+      <div class="w-10 h-1 rounded-full bg-[#DEDDD3] mx-auto"></div>
+      <div class="flex justify-between items-center">
+        <h1 id="maex-title" class="font-editorial text-xl text-[#252520]" data-i18n="addExTitle">Añadir ejercicio</h1>
+        <button type="button" onclick="closeDialog('m-add-ex-sheet')" data-i18n-aria="closeAria" aria-label="Cerrar" class="p-2 text-[#69685E]">✕</button>
+      </div>
+      <input id="m-ex-search" oninput="renderMobileExCatalog()" type="search" data-i18n-placeholder="addExSearch" placeholder="Buscar por nombre (ej: Hip thrust, Press)..." class="w-full px-3.5 py-2.5 rounded-xl border border-[#DEDDD3] bg-[#F5F3ED] text-sm" />
+      <div id="m-ex-results" class="space-y-2 max-h-56 overflow-y-auto"></div>
+    </div>
+  </dialog>
+
+  <!-- 7. ADD TRAINING DAY MOBILE SHEET (Native Wabi-Sabi <dialog>, replaces window.prompt) -->
+  <dialog id="add-day-sheet" class="sheet-dialog" closedby="any" aria-labelledby="add-day-title">
+    <form onsubmit="submitAddTrainingDay(event)" class="p-5 space-y-4">
+      <div class="w-10 h-1 rounded-full bg-[#DEDDD3] mx-auto"></div>
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="meta-label text-[#A52D23]" data-i18n="addDaySub">Rutina del cliente</span>
+          <h1 id="add-day-title" class="font-editorial text-xl text-[#252520] mt-0.5" data-i18n="addDayTitle">Añadir día de entrenamiento</h1>
+        </div>
+        <button type="button" onclick="closeDialog('add-day-sheet')" data-i18n-aria="closeAria" aria-label="Cerrar" class="p-2 text-[#69685E]">✕</button>
+      </div>
+      <label class="block space-y-1.5">
+        <span class="meta-label" data-i18n="addDayLabel">Título del día</span>
+        <input id="add-day-input" type="text" required data-i18n-placeholder="addDayPlaceholder" placeholder="Ej: Día 4 · Tren Superior" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DEDDD3] bg-[#F5F3ED] text-sm text-[#252520] min-h-[44px] focus:outline-none focus:border-[#252520]" />
+      </label>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeDialog('add-day-sheet')" data-i18n="cancelBtn" class="tap-btn w-full py-2.5 rounded-xl border border-[#DEDDD3] bg-[#F5F3ED] text-xs font-semibold text-[#69685E] min-h-[44px]">
+          Cancelar
+        </button>
+        <button type="submit" data-i18n="addDayConfirm" class="tap-btn w-full py-2.5 rounded-xl bg-[#A52D23] text-[#FAF9F5] text-xs font-bold min-h-[44px]">
+          Añadir día
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 8. COMPACT ALERT DETAIL SHEET (Machine / Exercise / Zone + Quick Actions) -->
+  <dialog id="alert-detail-sheet" class="sheet-dialog" closedby="any" aria-labelledby="ad-name">
+    <div class="p-5 space-y-4">
+      <div class="w-10 h-1 rounded-full bg-[#DEDDD3] mx-auto"></div>
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span id="ad-badge" class="stamp-terracotta">#1 · Alerta en sala</span>
+          <h1 id="ad-name" class="font-editorial text-2xl text-[#252520] mt-1">Alejandro Gómez</h1>
+          <div id="ad-wait" class="text-xs text-[#69685E]">Hace 2 min</div>
+        </div>
+        <button type="button" onclick="closeDialog('alert-detail-sheet')" data-i18n-aria="closeAria" aria-label="Cerrar" class="p-2 text-[#69685E]">✕</button>
+      </div>
+
+      <div class="p-4 rounded-xl bg-[#F5F3ED] border border-[#DEDDD3] space-y-1">
+        <span class="meta-label" data-i18n="alertLocationLabel">Máquina / Ubicación exacta</span>
+        <div id="ad-machine" class="font-semibold text-base text-[#252520]">Sentadilla con barra</div>
+        <div id="ad-zone" class="text-xs text-[#69685E]">Peso Libre · Rack 1</div>
+      </div>
+
+      <div id="ad-actions" class="space-y-2"></div>
+    </div>
+  </dialog>
+
+  <!-- 9. AGENDAR CITA SHEET (User Search + Selectable List + Time + Description) -->
+  <dialog id="book-cita-sheet" class="sheet-dialog" closedby="any" aria-labelledby="bc-title">
+    <form onsubmit="submitBookCita(event)" class="p-5 space-y-4 overflow-y-auto max-h-[84dvh]">
+      <div class="w-10 h-1 rounded-full bg-[#DEDDD3] mx-auto"></div>
+      <div class="flex items-start justify-between">
+        <div>
+          <span id="bc-date-label" class="meta-label text-[#A52D23]">2 de Diciembre · 2026</span>
+          <h1 id="bc-title" class="font-editorial text-xl text-[#252520] mt-0.5" data-i18n="bookTitle">Agendar Cita</h1>
+        </div>
+        <button type="button" onclick="closeDialog('book-cita-sheet')" data-i18n-aria="closeAria" aria-label="Cerrar" class="p-2 text-[#69685E]">✕</button>
+      </div>
+
+      <!-- Search + Selectable User List -->
+      <div class="space-y-2">
+        <span class="meta-label" data-i18n="bookStep1">1. Seleccionar usuario</span>
+        <input id="bc-user-search" oninput="renderBookUserList()" type="search" data-i18n-placeholder="bookSearchPlaceholder" placeholder="Buscar usuario por nombre..." class="w-full px-3.5 py-2.5 rounded-xl border border-[#DEDDD3] bg-[#F5F3ED] text-sm" />
+        <div id="bc-user-list" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+      </div>
+
+      <!-- Time & Description -->
+      <div class="grid grid-cols-1 gap-3 text-xs">
+        <label class="block space-y-1">
+          <span class="meta-label" data-i18n="bookStep2">2. Hora</span>
+          <input id="bc-time" type="time" value="16:30" required class="w-full px-3 py-2 rounded-xl border border-[#DEDDD3] bg-[#F5F3ED] text-sm font-mono" />
+        </label>
+        <label class="block space-y-1">
+          <span class="meta-label" data-i18n="bookStep3">3. Descripción</span>
+          <textarea id="bc-desc" rows="2" required data-i18n-placeholder="bookDescPlaceholder" placeholder="Ej: Mediciones InBody, fotos de avance y ajuste de mesociclo..." class="w-full p-3 rounded-xl border border-[#DEDDD3] bg-[#F5F3ED] text-sm text-[#252520]"></textarea>
+        </label>
+      </div>
+
+      <button type="submit" data-i18n="bookSaveBtn" class="tap-btn w-full py-3 rounded-xl bg-[#45624A] text-[#FAF9F5] text-xs font-bold">
+        ✓ Guardar cita en el calendario
+      </button>
+    </form>
+  </dialog>
+
+  <!-- 10. TEAM CHAT SHEET (WhatsApp-style internal floor chat) -->
+  <dialog id="chat-sheet" class="sheet-dialog" closedby="any" aria-labelledby="ch-title">
+    <div class="p-4 space-y-3">
+      <div class="w-10 h-1 rounded-full bg-[#DEDDD3] mx-auto"></div>
+      <div class="flex justify-between items-center border-b border-[#DEDDD3] pb-2">
+        <div>
+          <h1 id="ch-title" class="font-editorial text-lg text-[#252520]">Ana Morales</h1>
+          <div id="ch-status" class="text-[11px] text-[#45624A]">● En turno en sala</div>
+        </div>
+        <button type="button" onclick="closeDialog('chat-sheet')" data-i18n-aria="closeAria" aria-label="Cerrar" class="p-2 text-[#69685E]">✕</button>
+      </div>
+      <div id="ch-msgs" class="space-y-2 max-h-48 overflow-y-auto text-xs"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="sendMChatVoice()" data-i18n="chatSheetVoice" class="py-2 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] text-xs font-semibold">🎙 Nota de voz</button>
+        <button type="button" onclick="sendMChatDelegate()" data-i18n="chatSheetPass" class="py-2 rounded-lg border border-[#A52D23]/40 bg-[#A52D23]/6 text-[#A52D23] text-xs font-semibold">↪ Pasar llamado</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    // Light-dismiss fallback for browsers without closedby="any" (Safari)
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      document.querySelectorAll('dialog.sheet-dialog').forEach(dialog => {
+        dialog.addEventListener('click', (e) => {
+          if (e.target !== dialog) return;
+          const r = dialog.getBoundingClientRect();
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+        });
+      });
+    }
+    function openDialog(id) { document.getElementById(id)?.showModal(); }
+    function closeDialog(id) { document.getElementById(id)?.close(); }
+
+    function escHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // ================================================================
+    // BILINGUAL I18N (ES / EN)
+    // ================================================================
+    let currentLang = 'es';
+
+    const I18N = {
+      es: {
+        pageTitle: 'SEM · PWA Móvil del Entrenador (Modo Piso)',
+        previewTitle: 'Vista PWA Móvil ("Modo Piso")',
+        previewPush: '🔔 Simular Push',
+        previewSwitchWs: 'Cambiar: Gimnasio / Individual',
+        pushHeader: 'SEM · Web Push (Llamado en sala)',
+        pushView: 'Ver',
+        pushDemoMsg: 'Sofía Vargas llama desde Zona Poleas',
+        langAria: 'Cambiar idioma a inglés',
+        qrBtnAria: 'Escanear QR de cliente',
+        wsLabelGym: 'Sede Central',
+        wsLabelPersonal: 'Individual',
+        shiftOn: '● Turno',
+        shiftEval: '◐ Eval.',
+        shiftOff: '○ Fuera',
+        evalStripGymHtml: '<strong>Evaluando:</strong> Llamados desviados a tu equipo.',
+        evalStripPersonalHtml: '<strong>Modo evaluación activo</strong> · Avisos en pausa temporal.',
+        evalBadgeGym: 'Modo Evaluación Activo · Llamados desviados',
+        evalBadgePersonal: 'Modo Evaluación Activo · Avisos en pausa temporal',
+        evalFinish: 'Finalizar',
+        homeDate: 'Miércoles, 2 de diciembre',
+        homeGreeting: 'Buenas noches, Laura',
+        homeAlerts: 'Alertas',
+        homeTapName: 'Toca un nombre ›',
+        homeNoAlerts: 'Sin alertas',
+        homeCalendar: 'Calendario',
+        homeMonthShort: 'Dic',
+        homeDayShort: 'Mié',
+        homeCalItem1: '09:00 · InBody Alej.',
+        homeCalItem2: '16:00 · Espacio libre',
+        homeViewAgenda: 'Ver agenda ›',
+        homeThisWeek: 'Esta semana',
+        homeAppointmentsTitle: 'Agenda de citas',
+        homeAppointmentsToday: '2 citas hoy',
+        wd0: 'L', wd1: 'M', wd2: 'X', wd3: 'J', wd4: 'V', wd5: 'S', wd6: 'D',
+        homeTrainingNow: 'Entrenando',
+        homeTapProfile: 'Toca para ver perfil y rutina',
+        cdBack: '← Volver',
+        cdEvalBtn: '⚡ Evaluar sin teclado',
+        cdProfileLabel: 'Perfil de cliente',
+        cdStatGoal: 'Objetivo principal',
+        cdStatLevel: 'Nivel',
+        cdStatFreq: 'Frecuencia',
+        cdStatExp: 'Experiencia',
+        cdInBodySub: 'Bioimpedancia 🔒',
+        cdMeasTitle: 'Mediciones',
+        cdMeasSub: 'Palancas y tests',
+        cdAddShort: '+ Añadir',
+        cdAddDayBtn: '+ Día',
+        cdWarmupLabel: 'Calentamiento',
+        thExercise: 'Ejercicio',
+        thSets: 'Serie',
+        thReps: 'Repes',
+        ariaSets: 'Series',
+        ariaReps: 'Repeticiones',
+        cdAddExLong: 'Añadir ejercicio (buscar por nombre)',
+        cdNotesTitle: 'Notas del cliente',
+        cdNotesPrivate: '🔒 Privado · No visible para cliente ni IA',
+        cdNotePlaceholder: 'Escribir nueva nota sobre el cliente...',
+        cdNoteAddBtn: '+ Agregar',
+        cdNoNotes: 'Sin notas registradas aún.',
+        cdDeleteNoteAria: 'Eliminar nota',
+        cdMesoPrefix: 'Mesociclo',
+        cdWeekPrefix: 'Semana',
+        cdWeekShort: 'S',
+        cdDayPrefix: 'Día',
+        cdSessionWord: 'Sesión',
+        cdDefaultWarmup: 'Movilidad articular específica (5 min) + series de aproximación.',
+        inboxSubtitle: 'Nivel 2 · Sin interrupciones en piso',
+        inboxTitle: 'Bandeja IA',
+        inboxDiscard: 'Descartar',
+        inboxApprove: '✓ Aprobar',
+        inboxApproved: '✓ Aprobado y publicado',
+        inboxDiscarded: 'Descartado',
+        clientsTitle: 'Clientes',
+        clientsSearch: 'Buscar cliente por nombre...',
+        filterAll: 'Todos',
+        filterInGym: 'En sala',
+        filterPending: 'Por aprobar',
+        clientInGym: '● En sala ahora',
+        clientOutGym: '○ Fuera de sala',
+        clientOpen: 'Abrir ›',
+        agendaTitle: 'Agenda',
+        agendaBookBtn: '+ Agendar cita',
+        calPrevMonth: 'Mes anterior',
+        calNextMonth: 'Mes siguiente',
+        legendSession: 'Cita',
+        legendCycle: 'Fin de ciclo',
+        legendBlind: 'Bloqueo ciego',
+        cyclesTitle: 'Fin de ciclo (4–6 semanas)',
+        cycleCardSub: 'Vence en 3 días · Modo Continuidad listo',
+        cycleBookBtn: 'Agendar',
+        paymentsTitle: 'Pagos SINPE (Individual)',
+        paymentsVerifyBtn: '✓ Confirmar pago SINPE',
+        payStatusOk: 'Al día',
+        payStatusPending: 'Pendiente',
+        lvl3Summary: 'Nivel 3 · Corte Semanal Anónimo (Ver resumen)',
+        lvl3Positive: 'Atención valorada positivamente',
+        lvl3PeakWait: '• Espera en hora pico',
+        lvl3Mentions: '2 menciones',
+        lvl3Footer: '100 % anónimo · Entrega semanal fuera de hora pico.',
+        calBlindBadge: '🔒 Bloqueo ciego',
+        calCycleBadge: 'Ciclo',
+        calFreeBadge: 'Libre',
+        calSessionBadge: 'Cita',
+        calNoEvents: 'Sin citas programadas este día.',
+        chatSubtitle: 'Comunicación interna en sala',
+        chatTitle: 'Chats',
+        chatBackAria: 'Volver a chats',
+        chatPlaceholder: 'Mensaje...',
+        chatMicAria: 'Enviar nota de voz',
+        chatSendAria: 'Enviar mensaje',
+        chatPinnedTitle: 'Fijado',
+        chatSheetVoice: '🎙 Nota de voz',
+        chatSheetPass: '↪ Pasar llamado',
+        chatVoiceBubble: '🎙 Nota de voz (0:05)',
+        chatDelegateMsg: '↪ Llamado delegado: Alejandro G. (Fotos ocultas)',
+        sealClosed: 'Cerrado ·',
+        sealOptional: 'Sello opcional:',
+        sealMastered: '✓ Dominada',
+        sealCorrected: '⚖️ Corregida',
+        sealDiscomfort: '⚠️ Molestia',
+        navAria: 'Navegación móvil',
+        navHome: 'Home',
+        navInbox: 'Bandeja IA',
+        navClients: 'Clientes',
+        navAgenda: 'Agenda',
+        navChat: 'Chat',
+        closeAria: 'Cerrar',
+        evalTitle: 'Evaluación Sin Teclado',
+        evalTitlePrefix: 'Evaluar',
+        evalStep1: '1. Chips articulares de 1 toque',
+        evalStep2: '2. Palancas a simple vista (< 10s)',
+        evalLeverFemur: 'Fémur largo',
+        evalLeverArms: 'Brazos largos',
+        evalLeverNeck: 'Cuello corto',
+        evalStep3: '3. Test submáximo (~7 reps) · Sin teclado',
+        evalPattern: 'Patrón: Empuje Superior',
+        evalReps: '~7 reps controladas',
+        evalSubmit: '✓ Guardar evaluación y volver a turno',
+        wsTitle: 'Seleccionar entorno',
+        wsGymTitle: 'SEM · Sede Central',
+        wsGymSub: 'Gimnasio · Equipo en sala + Cola FIFO',
+        wsGymBadge: 'Gimnasio',
+        wsPersonalTitle: 'Mi lista de clientes personales',
+        wsPersonalSub: 'Independiente · Pagos SINPE + Remotos',
+        wsPersonalBadge: 'Privado',
+        qrSub: 'Control de sala',
+        qrTitle: 'QR de Entrada / Asistencia',
+        qrAim: 'Apunta al QR de asistencia',
+        qrHint: 'Marca ingreso a sala ("Entrenando") cuando no hay lector en recepción. Distinto al QR de acceso a la PWA.',
+        qrSimBtn: 'Simular escaneo QR (Sofía Vargas)',
+        inbodyOwnerOnly: '🔒 Exclusivo titular',
+        inbodyTitle: 'InBody y Bioimpedancia',
+        inbodyWeight: 'Peso total (lb)',
+        inbodyFat: 'Grasa corporal (%)',
+        inbodySmm: 'Musculoesquelética (lb)',
+        inbodyMuscle: 'Muscular total (lb)',
+        inbodyBone: 'Masa ósea (lb)',
+        inbodyWater: 'Agua corporal (%)',
+        inbodyProt: 'Proteínas (%)',
+        inbodyVisceral: 'Grasa visceral',
+        inbodyBmr: 'TMB (kcal/día)',
+        inbodyHealth: 'Padecimientos',
+        inbodySave: '✓ Guardar InBody',
+        inbodyLevelPrefix: 'Nivel',
+        inbodyKcalUnit: 'kcal/día',
+        measSub: 'Perfil biomecánico',
+        measTitle: 'Mediciones y Tests',
+        measFemur: 'Fémur',
+        measArms: 'Brazos',
+        measNeck: 'Cuello',
+        measAnthroHeading: 'Mediciones Antropométricas y Longitudinales (cm)',
+        measSave: '✓ Guardar mediciones',
+        addExTitle: 'Añadir ejercicio',
+        addExSearch: 'Buscar por nombre (ej: Hip thrust, Press)...',
+        addExAltPrefix: 'Alt',
+        addExBtn: '+ Añadir',
+        addDaySub: 'Rutina del cliente',
+        addDayTitle: 'Añadir día de entrenamiento',
+        addDayLabel: 'Título del día',
+        addDayPlaceholder: 'Ej: Día 4 · Tren Superior',
+        cancelBtn: 'Cancelar',
+        addDayConfirm: 'Añadir día',
+        alertLocationLabel: 'Máquina / Ubicación exacta',
+        alertEnRoute: 'En camino',
+        alertActive: 'Alerta activa',
+        alertWaitPrefix: 'Solicitó ayuda hace',
+        alertTake: 'Voy yo',
+        alertDone: 'Hecho',
+        alertMarkDone: '✓ Marcar Hecho',
+        alertRelease: 'Liberar',
+        alertViewProfile: 'Ver perfil y rutina →',
+        bookTitle: 'Agendar Cita',
+        bookStep1: '1. Seleccionar usuario',
+        bookSearchPlaceholder: 'Buscar usuario por nombre...',
+        bookStep2: '2. Hora',
+        bookStep3: '3. Descripción',
+        bookDescPlaceholder: 'Ej: Mediciones InBody, fotos de avance y ajuste de mesociclo...',
+        bookSaveBtn: '✓ Guardar cita en el calendario',
+        bookNoUsers: 'Sin usuarios con ese nombre.',
+        nowWord: 'Ahora',
+        todayWord: 'Hoy',
+        initialWord: 'Inicial',
+        allDayWord: 'Todo el día',
+        toastOnWay: (name) => `Aviso enviado a ${name}: "Vas en camino".`,
+        toastReleased: 'Llamado liberado a la cola.',
+        toastSealSaved: (label) => `Micro-sello guardado: ${label}`,
+        toastDayAdded: (title) => `✓ ${title} agregado.`,
+        toastNoteSaved: 'Nota guardada en el perfil del cliente.',
+        toastExUpdated: (ex) => `Actualizado: ${ex.name} (${ex.sets}×${ex.reps} · ${ex.kg} kg)`,
+        toastVariantSwapped: (name) => `Cambiado a variante: ${name}`,
+        toastInBodySaved: '✓ InBody actualizado.',
+        toastMeasSaved: (n) => `✓ ${n} mediciones guardadas.`,
+        toastExAdded: (exName, dayTitle) => `"${exName}" añadido a ${dayTitle}.`,
+        toastEvalSaved: '✓ Evaluación sin teclado guardada. De vuelta en turno.',
+        toastPlanApproved: 'Plan aprobado.',
+        toastPlanDiscarded: 'Propuesta descartada.',
+        toastBookSaved: (name, dateStr) => `✓ Cita con ${name} guardada el ${dateStr}.`,
+        toastSinpeConfirmed: '✓ Comprobante SINPE verificado y confirmado.',
+        toastWsGym: 'Entorno: SEM Sede Central (equipo activo).',
+        toastWsPersonal: 'Entorno: Clientes Personales (Pagos SINPE activos).',
+        toastQrScanned: '✓ QR escaneado: Sofía Vargas registrada en sala.',
+        toastVoiceSent: '🎙 Nota de voz enviada.',
+        toastLangChanged: 'Idioma cambiado a Español.'
+      },
+      en: {
+        pageTitle: 'SEM · Trainer Mobile PWA (Floor Mode)',
+        previewTitle: 'Mobile PWA Preview ("Floor Mode")',
+        previewPush: '🔔 Simulate Push',
+        previewSwitchWs: 'Switch: Gym / Personal',
+        pushHeader: 'SEM · Web Push (Floor call)',
+        pushView: 'View',
+        pushDemoMsg: 'Sofía Vargas is calling from Cable Zone',
+        langAria: 'Switch language to Spanish',
+        qrBtnAria: 'Scan client QR code',
+        wsLabelGym: 'Main Gym',
+        wsLabelPersonal: 'Personal',
+        shiftOn: '● Shift',
+        shiftEval: '◐ Eval.',
+        shiftOff: '○ Off',
+        evalStripGymHtml: '<strong>Evaluating:</strong> Floor calls routed to your team.',
+        evalStripPersonalHtml: '<strong>Evaluation mode active</strong> · Alerts paused temporarily.',
+        evalBadgeGym: 'Evaluation Mode Active · Calls routed to team',
+        evalBadgePersonal: 'Evaluation Mode Active · Alerts paused temporarily',
+        evalFinish: 'Finish',
+        homeDate: 'Wednesday, December 2',
+        homeGreeting: 'Good evening, Laura',
+        homeAlerts: 'Alerts',
+        homeTapName: 'Tap a name ›',
+        homeNoAlerts: 'No alerts',
+        homeCalendar: 'Calendar',
+        homeMonthShort: 'Dec',
+        homeDayShort: 'Wed',
+        homeCalItem1: '09:00 · InBody Alej.',
+        homeCalItem2: '16:00 · Open slot',
+        homeViewAgenda: 'View schedule ›',
+        homeThisWeek: 'This week',
+        homeAppointmentsTitle: 'Appointments',
+        homeAppointmentsToday: '2 sessions today',
+        wd0: 'M', wd1: 'T', wd2: 'W', wd3: 'T', wd4: 'F', wd5: 'S', wd6: 'S',
+        homeTrainingNow: 'Training Now',
+        homeTapProfile: 'Tap for profile & routine',
+        cdBack: '← Back',
+        cdEvalBtn: '⚡ Keyboardless Eval',
+        cdProfileLabel: 'Client Profile',
+        cdStatGoal: 'Main Goal',
+        cdStatLevel: 'Level',
+        cdStatFreq: 'Frequency',
+        cdStatExp: 'Experience',
+        cdInBodySub: 'Bioimpedance 🔒',
+        cdMeasTitle: 'Measurements',
+        cdMeasSub: 'Levers & tests',
+        cdAddShort: '+ Add',
+        cdAddDayBtn: '+ Day',
+        cdWarmupLabel: 'Warm-up',
+        thExercise: 'Exercise',
+        thSets: 'Sets',
+        thReps: 'Reps',
+        ariaSets: 'Sets',
+        ariaReps: 'Reps',
+        cdAddExLong: 'Add exercise (search by name)',
+        cdNotesTitle: 'Client Notes',
+        cdNotesPrivate: '🔒 Private · Hidden from client & AI',
+        cdNotePlaceholder: 'Write a new note about this client...',
+        cdNoteAddBtn: '+ Add',
+        cdNoNotes: 'No notes recorded yet.',
+        cdDeleteNoteAria: 'Delete note',
+        cdMesoPrefix: 'Mesocycle',
+        cdWeekPrefix: 'Week',
+        cdWeekShort: 'W',
+        cdDayPrefix: 'Day',
+        cdSessionWord: 'Session',
+        cdDefaultWarmup: 'Specific joint mobility (5 min) + ramp-up sets.',
+        inboxSubtitle: 'Level 2 · Zero floor interruptions',
+        inboxTitle: 'AI Inbox',
+        inboxDiscard: 'Discard',
+        inboxApprove: '✓ Approve',
+        inboxApproved: '✓ Approved & published',
+        inboxDiscarded: 'Discarded',
+        clientsTitle: 'Clients',
+        clientsSearch: 'Search client by name...',
+        filterAll: 'All',
+        filterInGym: 'On floor',
+        filterPending: 'To approve',
+        clientInGym: '● On floor now',
+        clientOutGym: '○ Off floor',
+        clientOpen: 'Open ›',
+        agendaTitle: 'Schedule',
+        agendaBookBtn: '+ Book session',
+        calPrevMonth: 'Previous month',
+        calNextMonth: 'Next month',
+        legendSession: 'Session',
+        legendCycle: 'End of cycle',
+        legendBlind: 'Blind block',
+        cyclesTitle: 'End of cycle (4–6 weeks)',
+        cycleCardSub: 'Ends in 3 days · Continuity Mode ready',
+        cycleBookBtn: 'Book',
+        paymentsTitle: 'SINPE Payments (Personal)',
+        paymentsVerifyBtn: '✓ Confirm SINPE payment',
+        payStatusOk: 'Up to date',
+        payStatusPending: 'Pending',
+        lvl3Summary: 'Level 3 · Weekly Anonymous Digest (View summary)',
+        lvl3Positive: 'Positively rated coaching',
+        lvl3PeakWait: '• Peak-hour wait time',
+        lvl3Mentions: '2 mentions',
+        lvl3Footer: '100% anonymous · Delivered weekly off-peak.',
+        calBlindBadge: '🔒 Blind block',
+        calCycleBadge: 'Cycle',
+        calFreeBadge: 'Open',
+        calSessionBadge: 'Session',
+        calNoEvents: 'No sessions scheduled this day.',
+        chatSubtitle: 'Internal floor communication',
+        chatTitle: 'Chats',
+        chatBackAria: 'Back to chats',
+        chatPlaceholder: 'Message...',
+        chatMicAria: 'Send voice note',
+        chatSendAria: 'Send message',
+        chatPinnedTitle: 'Pinned',
+        chatSheetVoice: '🎙 Voice note',
+        chatSheetPass: '↪ Delegate call',
+        chatVoiceBubble: '🎙 Voice note (0:05)',
+        chatDelegateMsg: '↪ Delegated call: Alejandro G. (Photos hidden)',
+        sealClosed: 'Closed ·',
+        sealOptional: 'Optional seal:',
+        sealMastered: '✓ Mastered',
+        sealCorrected: '⚖️ Corrected',
+        sealDiscomfort: '⚠️ Discomfort',
+        navAria: 'Mobile navigation',
+        navHome: 'Home',
+        navInbox: 'AI Inbox',
+        navClients: 'Clients',
+        navAgenda: 'Schedule',
+        navChat: 'Chat',
+        closeAria: 'Close',
+        evalTitle: 'Keyboardless Evaluation',
+        evalTitlePrefix: 'Evaluate',
+        evalStep1: '1. One-tap joint chips',
+        evalStep2: '2. Visual levers (< 10s)',
+        evalLeverFemur: 'Long femur',
+        evalLeverArms: 'Long arms',
+        evalLeverNeck: 'Short neck',
+        evalStep3: '3. Submax test (~7 reps) · Zero keyboard',
+        evalPattern: 'Pattern: Upper Push',
+        evalReps: '~7 controlled reps',
+        evalSubmit: '✓ Save evaluation & return to shift',
+        wsTitle: 'Select workspace',
+        wsGymTitle: 'SEM · Main Gym',
+        wsGymSub: 'Gym · Floor team + FIFO Queue',
+        wsGymBadge: 'Gym',
+        wsPersonalTitle: 'My personal client roster',
+        wsPersonalSub: 'Independent · SINPE Payments + Remote',
+        wsPersonalBadge: 'Private',
+        qrSub: 'Floor check-in',
+        qrTitle: 'Entry / Attendance QR',
+        qrAim: 'Point at attendance QR',
+        qrHint: 'Marks floor entry ("Training Now") when no front-desk scanner is present. Distinct from the PWA access QR.',
+        qrSimBtn: 'Simulate QR scan (Sofía Vargas)',
+        inbodyOwnerOnly: '🔒 Primary trainer only',
+        inbodyTitle: 'InBody & Bioimpedance',
+        inbodyWeight: 'Total weight (lb)',
+        inbodyFat: 'Body fat (%)',
+        inbodySmm: 'Skeletal muscle (lb)',
+        inbodyMuscle: 'Total muscle (lb)',
+        inbodyBone: 'Bone mass (lb)',
+        inbodyWater: 'Body water (%)',
+        inbodyProt: 'Protein (%)',
+        inbodyVisceral: 'Visceral fat',
+        inbodyBmr: 'BMR (kcal/day)',
+        inbodyHealth: 'Medical / Joint flags',
+        inbodySave: '✓ Save InBody',
+        inbodyLevelPrefix: 'Level',
+        inbodyKcalUnit: 'kcal/day',
+        measSub: 'Biomechanical profile',
+        measTitle: 'Measurements & Tests',
+        measFemur: 'Femur',
+        measArms: 'Arms',
+        measNeck: 'Neck',
+        measAnthroHeading: 'Anthropometric & Segment Measurements (cm)',
+        measSave: '✓ Save measurements',
+        addExTitle: 'Add exercise',
+        addExSearch: 'Search by name (e.g. Hip thrust, Press)...',
+        addExAltPrefix: 'Alt',
+        addExBtn: '+ Add',
+        addDaySub: 'Client routine',
+        addDayTitle: 'Add training day',
+        addDayLabel: 'Day title',
+        addDayPlaceholder: 'e.g. Day 4 · Upper Body',
+        cancelBtn: 'Cancel',
+        addDayConfirm: 'Add day',
+        alertLocationLabel: 'Machine / Exact location',
+        alertEnRoute: 'En route',
+        alertActive: 'Active alert',
+        alertWaitPrefix: 'Requested help',
+        alertTake: "I'm on it",
+        alertDone: 'Done',
+        alertMarkDone: '✓ Mark Done',
+        alertRelease: 'Release',
+        alertViewProfile: 'View profile & routine →',
+        bookTitle: 'Book Session',
+        bookStep1: '1. Select client',
+        bookSearchPlaceholder: 'Search client by name...',
+        bookStep2: '2. Time',
+        bookStep3: '3. Description',
+        bookDescPlaceholder: 'e.g. InBody scan, progress photos, mesocycle review...',
+        bookSaveBtn: '✓ Save session to calendar',
+        bookNoUsers: 'No clients match that name.',
+        nowWord: 'Now',
+        todayWord: 'Today',
+        initialWord: 'Initial',
+        allDayWord: 'All day',
+        toastOnWay: (name) => `Alert sent to ${name}: "Trainer on the way".`,
+        toastReleased: 'Call released back to queue.',
+        toastSealSaved: (label) => `Micro-seal saved: ${label}`,
+        toastDayAdded: (title) => `✓ ${title} added.`,
+        toastNoteSaved: 'Note saved to client profile.',
+        toastExUpdated: (ex) => `Updated: ${ex.name} (${ex.sets}×${ex.reps} · ${ex.kg} kg)`,
+        toastVariantSwapped: (name) => `Switched to variant: ${name}`,
+        toastInBodySaved: '✓ InBody updated.',
+        toastMeasSaved: (n) => `✓ ${n} measurements saved.`,
+        toastExAdded: (exName, dayTitle) => `"${exName}" added to ${dayTitle}.`,
+        toastEvalSaved: '✓ Keyboardless evaluation saved. Back on shift.',
+        toastPlanApproved: 'Plan approved.',
+        toastPlanDiscarded: 'Proposal discarded.',
+        toastBookSaved: (name, dateStr) => `✓ Session with ${name} saved for ${dateStr}.`,
+        toastSinpeConfirmed: '✓ SINPE receipt verified and confirmed.',
+        toastWsGym: 'Workspace: SEM Main Gym (floor team active).',
+        toastWsPersonal: 'Workspace: Personal Clients (SINPE payments active).',
+        toastQrScanned: '✓ QR scanned: Sofía Vargas checked in on floor.',
+        toastVoiceSent: '🎙 Voice note sent.',
+        toastLangChanged: 'Language switched to English.'
+      }
+    };
+
+    const MONTH_NAMES = {
+      es: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
+      en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    };
+
+    const JOINT_CHIPS = {
+      es: ['Hombro: Limitado', 'Hombro: Dolor → Bloquear', 'Rodilla: Valgo', 'Tobillo: Rígido', 'Lumbar: Óptimo'],
+      en: ['Shoulder: Limited', 'Shoulder: Pain → Lock', 'Knee: Valgus', 'Ankle: Stiff', 'Lumbar: Optimal']
+    };
+
+    const ANTHRO_LABELS = {
+      es: [
+        'Largo del pie (talón a punta)', 'Pie', 'Densidad del tobillo',
+        'De la parte de abajo del tobillo a la parte de arriba de la rodilla',
+        'Densidad de la pantorrilla', 'Densidad de la rodilla',
+        'De la parte de arriba de la rodilla a la pelvis',
+        'Densidad del muslo', 'Densidad del glúteo', 'Densidad de la cadera',
+        'Densidad del abdomen', 'De la pelvis a la clavícula',
+        'Densidad del pecho', 'Hombros (perímetro torácico superior)',
+        'Espalda / Ancho de hombros', 'Mano (muñeca a punta del dedo medio)',
+        'Densidad de la muñeca', 'Del codo a la muñeca',
+        'Densidad del antebrazo', 'Densidad del bíceps sin flexionar',
+        'Densidad del bíceps flexionado', 'Del hombro al codo',
+        'De la clavícula a la barbilla', 'Densidad del cuello'
+      ],
+      en: [
+        'Foot length (heel to toe)', 'Foot', 'Ankle circumference',
+        'Lower ankle to upper knee',
+        'Calf circumference', 'Knee circumference',
+        'Upper knee to pelvis',
+        'Thigh circumference', 'Glute circumference', 'Hip circumference',
+        'Abdomen circumference', 'Pelvis to clavicle',
+        'Chest circumference', 'Shoulders (upper thoracic perimeter)',
+        'Back / Shoulder width', 'Hand (wrist to middle fingertip)',
+        'Wrist circumference', 'Elbow to wrist',
+        'Forearm circumference', 'Relaxed biceps circumference',
+        'Flexed biceps circumference', 'Shoulder to elbow',
+        'Clavicle to chin', 'Neck circumference'
+      ]
+    };
+
+    function t(key) {
+      return I18N[currentLang][key] ?? I18N.es[key] ?? key;
+    }
+
+    function loc(val) {
+      if (val && typeof val === 'object' && ('es' in val || 'en' in val)) {
+        return val[currentLang] ?? val.es;
+      }
+      return val;
+    }
+
+    function formatCalDate(day, monthIdx, year) {
+      const mName = MONTH_NAMES[currentLang][monthIdx];
+      return currentLang === 'en' ? `${mName} ${day}, ${year}` : `${day} de ${mName} · ${year}`;
+    }
+
+    // ================================================================
+    // MOBILE STATE & DATA
+    // ================================================================
+    let mWorkspace = 'gym'; // 'gym' | 'personal'
+    let mShift = 'on'; // 'on' | 'eval' | 'off'
+    let mTab = 'live';
+    let lastMTab = 'live';
+    let mFilter = 'all';
+    let activeClientId = 'c1';
+    let cdMesoIdx = 0;
+    let cdWeek = 1;
+    let cdDayIdx = 0;
+    let cdRowIdx = 0;
+    let activeChatKey = 'ana';
+    let evalKg = 14;
+    let sealTimer = null;
+
+    let queue = [
+      { id: 'q1', clientId: 'c1', name: 'Alejandro Gómez', exercise: { es: 'Sentadilla con barra', en: 'Barbell Back Squat' }, zone: { es: 'Peso Libre · Rack 1', en: 'Free Weights · Rack 1' }, wait: { es: '2 min', en: '2 min' }, flag: { es: 'Hombro derecho / manguito rotador', en: 'Right shoulder / rotator cuff' }, taken: false },
+      { id: 'q2', clientId: 'c2', name: 'Valeria Méndez', exercise: { es: 'Sentadilla Goblet', en: 'Goblet Squat' }, zone: { es: 'Zona Funcional · Rack 2', en: 'Functional Zone · Rack 2' }, wait: { es: '1 min', en: '1 min' }, flag: { es: 'Fémur largo · Cuidar lumbar', en: 'Long femur · Protect lower back' }, taken: false }
+    ];
+
+    const clients = [
+      {
+        id: 'c1', name: 'Alejandro Gómez', initials: 'AG', inGym: true, qr: '15:40',
+        goal: { es: 'Hipertrofia', en: 'Hypertrophy' },
+        level: { es: 'Principiante', en: 'Beginner' },
+        frequency: { es: '3 días / semana', en: '3 days / week' },
+        experience: { es: 'Sin continuidad previa', en: 'No prior streak' },
+        exercise: { es: 'Sentadilla con barra', en: 'Barbell Back Squat' },
+        alt: { es: 'Sentadilla Goblet', en: 'Goblet Squat' },
+        weight: 20, sets: { es: '2 / 3 series', en: '2 / 3 sets' },
+        radar: { es: 'Bandera articular (Hombro der.)', en: 'Joint flag (Right shoulder)' },
+        flag: { es: 'Precaución: pinzamiento hombro derecho >90°', en: 'Caution: right shoulder impingement >90°' },
+        note: { es: 'Le gusta conversar entre series; explicarle el porqué biomecánico.', en: 'Enjoys chatting between sets; explain the biomechanical why.' },
+        pending: true,
+        inbody: { peso: '165 lb', grasa: '19.4 %', muscEsq: '75.4 lb', agua: '58.2 %', osea: '6.8 lb', visceral: 'Nivel 6', tmb: '1780 kcal/día' },
+        levers: { femur: { es: 'Neutro (44 cm)', en: 'Neutral (44 cm)' }, brazos: { es: 'Largos', en: 'Long' }, cuello: { es: 'Estándar', en: 'Standard' } },
+        pendingTests: ['Medidas antropométricas', 'Test de fuerza (5RM)', 'Test cardiovascular'],
+        days: [
+          {
+            title: { es: 'Día 1 · Tren Inferior', en: 'Day 1 · Lower Body' },
+            warmup: { es: 'Dorsiflexión de tobillo (2×12) + Puentes de glúteo isométricos (2×30s).', en: 'Ankle dorsiflexion (2×12) + Isometric glute bridges (2×30s).' },
+            exercises: [
+              { name: 'Sentadilla con barra', muscle: { es: 'Pierna', en: 'Legs' }, sets: 3, kg: 20, reps: 10, alt: 'Sentadilla Goblet talón elevado', locked: false, why: 'Base dominante de rodilla con carga controlada.' },
+              { name: 'Patada de glúteo', muscle: { es: 'Pierna', en: 'Legs' }, sets: 3, kg: 15, reps: 12, alt: 'Extensión cadera polea', locked: false, why: 'Aislamiento de glúteo sin fatiga lumbar.' },
+              { name: 'Hip thrust', muscle: { es: 'Pierna', en: 'Legs' }, sets: 4, kg: 40, reps: 10, alt: 'Puente de glúteo mancuerna', locked: false, why: 'Extensión de cadera con máxima estabilidad.' }
+            ]
+          },
+          {
+            title: { es: 'Día 2 · Empuje Superior', en: 'Day 2 · Upper Push' },
+            warmup: { es: 'Movilidad torácica (2×10) + Rotación externa banda (2×15).', en: 'Thoracic mobility (2×10) + Band external rotation (2×15).' },
+            exercises: [
+              { name: 'Press Inclinado 30°', muscle: { es: 'Pectoral', en: 'Chest' }, sets: 4, kg: 16, reps: 10, alt: 'Press Convergente Máquina', locked: false, why: 'Agarre neutro a 30° cuida el hombro derecho.' },
+              { name: 'Face Pull Polea Alta', muscle: { es: 'Hombro', en: 'Shoulders' }, sets: 3, kg: 10, reps: 15, alt: 'Pájaros en banco', locked: false, why: 'Salud articular y estabilidad escapular.' }
+            ]
+          },
+          {
+            title: { es: 'Día 3 · Tracción y Core', en: 'Day 3 · Pull & Core' },
+            warmup: { es: 'Retracción escapular (2×10) + Deadbug (2×8).', en: 'Scapular retraction (2×10) + Deadbug (2×8).' },
+            exercises: [
+              { name: 'Remo Sentado Neutro', muscle: { es: 'Dorsal', en: 'Back' }, sets: 4, kg: 35, reps: 10, alt: 'Remo pecho apoyado', locked: false, why: 'Estabilidad torácica sin fatiga lumbar.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'c2', name: 'Valeria Méndez', initials: 'VM', inGym: true, qr: '15:52',
+        goal: { es: 'Recomposición', en: 'Recomposition' },
+        level: { es: 'Intermedio', en: 'Intermediate' },
+        frequency: { es: '4 días / semana', en: '4 days / week' },
+        experience: { es: '1 año continuo', en: '1 year consistent' },
+        exercise: { es: 'Sentadilla Goblet', en: 'Goblet Squat' },
+        alt: { es: 'Prensa 45° pies bajos', en: '45° Leg Press (low feet)' },
+        weight: 14, sets: { es: '1 / 4 series', en: '1 / 4 sets' },
+        radar: { es: 'Día 1 · Rutina Nueva', en: 'Day 1 · New Routine' },
+        flag: { es: 'Fémur largo (49 cm) · Talón elevado', en: 'Long femur (49 cm) · Elevated heel' },
+        note: { es: 'Prefiere indicaciones breves y visuales.', en: 'Prefers brief, visual cues.' },
+        pending: false,
+        inbody: { peso: '132 lb', grasa: '24.1 %', muscEsq: '56.4 lb', agua: '55.0 %', osea: '5.3 lb', visceral: 'Nivel 4', tmb: '1420 kcal/día' },
+        levers: { femur: { es: 'Largo (49 cm)', en: 'Long (49 cm)' }, brazos: { es: 'Neutro', en: 'Neutral' }, cuello: { es: 'Estándar', en: 'Standard' } },
+        pendingTests: ['Test de movilidad', 'Evaluación postural'],
+        days: [
+          {
+            title: { es: 'Día 1 · Tren Inferior', en: 'Day 1 · Lower Body' },
+            warmup: { es: 'Movilidad tobillo + glúteo medio.', en: 'Ankle mobility + gluteus medius activation.' },
+            exercises: [
+              { name: 'Sentadilla Goblet', muscle: { es: 'Pierna', en: 'Legs' }, sets: 4, kg: 14, reps: 10, alt: 'Prensa 45° pies bajos', locked: false, why: 'Compensa fémur largo manteniendo torso erguido.' },
+              { name: 'Hip thrust', muscle: { es: 'Pierna', en: 'Legs' }, sets: 4, kg: 35, reps: 12, alt: 'Puente de glúteo', locked: false, why: 'Estímulo de glúteo sin torque lumbar.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'c3', name: 'Sofía Vargas', initials: 'SV', inGym: false, qr: '—',
+        goal: { es: 'Salud y constancia', en: 'Health & consistency' },
+        level: { es: 'Principiante', en: 'Beginner' },
+        frequency: { es: '3 días / semana', en: '3 days / week' },
+        experience: { es: 'Regreso tras 23 días', en: 'Returning after 23 days' },
+        exercise: { es: 'Remo Sentado (Modo Rampa)', en: 'Seated Row (Ramp Mode)' },
+        alt: { es: 'Remo pecho apoyado', en: 'Chest-Supported Row' },
+        weight: 22, sets: { es: '0 / 3 series', en: '0 / 3 sets' },
+        radar: { es: 'Modo Rampa (-15% retorno)', en: 'Ramp Mode (-15% return)' },
+        flag: { es: 'Regreso tras 23 días de pausa', en: 'Returning after 23-day break' },
+        note: { es: 'Reforzar constancia sin culpa.', en: 'Reinforce consistency without guilt.' },
+        pending: true,
+        inbody: { peso: '128 lb', grasa: '26.5 %', muscEsq: '50.9 lb', agua: '53.8 %', osea: '4.9 lb', visceral: 'Nivel 5', tmb: '1360 kcal/día' },
+        levers: { femur: { es: 'Neutro', en: 'Neutral' }, brazos: { es: 'Cortos', en: 'Short' }, cuello: { es: 'Estándar', en: 'Standard' } },
+        pendingTests: ['PAR-Q / Anamnesis', 'Test cardiovascular'],
+        days: [
+          {
+            title: { es: 'Día 1 · Retorno', en: 'Day 1 · Return' },
+            warmup: { es: 'Movilidad articular general 6 min.', en: 'General joint mobility 6 min.' },
+            exercises: [
+              { name: 'Remo Sentado Polea', muscle: { es: 'Dorsal', en: 'Back' }, sets: 3, kg: 22, reps: 12, alt: 'Remo pecho apoyado', locked: false, why: 'Modo Rampa (-15%) para readaptación segura.' }
+            ]
+          }
+        ]
+      }
+    ];
+
+    const mExCatalog = [
+      { name: 'Sentadilla con barra', muscle: { es: 'Pierna', en: 'Legs' }, alt: 'Sentadilla Goblet' },
+      { name: 'Sentadilla Goblet', muscle: { es: 'Pierna', en: 'Legs' }, alt: 'Prensa 45°' },
+      { name: 'Hip thrust', muscle: { es: 'Pierna', en: 'Legs' }, alt: 'Puente de glúteo' },
+      { name: 'Patada de glúteo', muscle: { es: 'Pierna', en: 'Legs' }, alt: 'Extensión polea' },
+      { name: 'Press Inclinado 30°', muscle: { es: 'Pectoral', en: 'Chest' }, alt: 'Press Convergente' },
+      { name: 'Aperturas en Polea', muscle: { es: 'Pectoral', en: 'Chest' }, alt: 'Peck Deck' },
+      { name: 'Remo Sentado Neutro', muscle: { es: 'Dorsal', en: 'Back' }, alt: 'Remo pecho apoyado' },
+      { name: 'Jalón al Pecho Neutro', muscle: { es: 'Dorsal', en: 'Back' }, alt: 'Dominadas asistidas' },
+      { name: 'Face Pull Polea Alta', muscle: { es: 'Hombro', en: 'Shoulders' }, alt: 'Pájaros en banco' },
+      { name: 'Plancha Pallof', muscle: { es: 'Core', en: 'Core' }, alt: 'Deadbug controlado' }
+    ];
+
+    let inbox = [
+      {
+        id: 'i1', client: 'Sofía Vargas',
+        tag: { es: 'Ausencia ≥ 3 sem', en: 'Absence ≥ 3 wks' },
+        diff: {
+          es: ['Volumen: 16 → 11 series (Readaptación)', 'Carga: 100% → 85% (Modo Rampa)'],
+          en: ['Volume: 16 → 11 sets (Readaptation)', 'Load: 100% → 85% (Ramp Mode)']
+        },
+        status: 'pending'
+      },
+      {
+        id: 'i2', client: 'Alejandro Gómez',
+        tag: { es: 'Molestia post-sesión', en: 'Post-session discomfort' },
+        diff: {
+          es: ['Press Plano → Press Inclinado 30°', 'Motivo: Protege manguito rotador der.'],
+          en: ['Flat Bench → 30° Incline Press', 'Reason: Protects right rotator cuff.']
+        },
+        status: 'pending'
+      }
+    ];
+
+    let payments = [
+      { name: 'Daniela Mora', mode: { es: 'Remota · Guanacaste', en: 'Remote · Guanacaste' }, paid: false, amount: '₡35,000' },
+      { name: 'Alejandro Gómez', mode: { es: 'Privado', en: 'Private' }, paid: true, amount: '₡40,000' }
+    ];
+
+    const chats = {
+      equipo: {
+        title: { es: 'Equipo · Sede Central', en: 'Team · Main Gym' },
+        initials: 'EQ', online: true, time: '12:03 p. m.', pinned: true, unread: 0, readCheck: true,
+        status: { es: '2 en sala', en: '2 on floor' },
+        msgs: [{ self: false, text: { es: 'Marco: Rack 2 libre.', en: 'Marco: Rack 2 is free.' } }]
+      },
+      ana: {
+        title: { es: 'Ana Morales', en: 'Ana Morales' },
+        initials: 'AM', online: true, time: '2:56 p. m.', pinned: true, unread: 0, readCheck: true,
+        status: { es: '● En turno', en: '● On shift' },
+        msgs: [{ self: false, text: { es: 'Ana: Si entras a evaluar, yo cubro tus llamados.', en: 'Ana: If you start an evaluation, I will cover your floor calls.' } }]
+      },
+      marco: {
+        title: { es: 'Marco Solís', en: 'Marco Solís' },
+        initials: 'MS', online: true, time: '2:57 p. m.', pinned: false, unread: 0, readCheck: false,
+        status: { es: '● En turno', en: '● On shift' },
+        msgs: [{ self: false, text: { es: 'Marco: Todo tranquilo por poleas.', en: 'Marco: All calm around the cable zone.' } }]
+      },
+      luis: {
+        title: { es: 'Luis Vega', en: 'Luis Vega' },
+        initials: 'LV', online: false, time: '2:47 p. m.', pinned: false, unread: 1, readCheck: false,
+        status: { es: '○ Fuera de sala', en: '○ Off floor' },
+        msgs: [{ self: false, text: { es: 'Luis: Entro a las 6:00 pm.', en: 'Luis: My shift starts at 6:00 pm.' } }]
+      }
+    };
+    let chatListMode = true;
+
+    // ================================================================
+    // LANGUAGE SWITCHER
+    // ================================================================
+    function toggleLang() {
+      currentLang = currentLang === 'es' ? 'en' : 'es';
+      applyTranslations();
+      mToast(t('toastLangChanged'));
+    }
+
+    function applyTranslations() {
+      document.documentElement.lang = currentLang;
+      document.title = t('pageTitle');
+
+      const esOpt = document.getElementById('lang-opt-es');
+      const enOpt = document.getElementById('lang-opt-en');
+      if (esOpt && enOpt) {
+        esOpt.className = currentLang === 'es' ? 'text-[#A52D23] font-bold' : 'text-[#69685E] font-medium';
+        enOpt.className = currentLang === 'en' ? 'text-[#A52D23] font-bold' : 'text-[#69685E] font-medium';
+      }
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        const val = I18N[currentLang][key];
+        if (typeof val === 'string') el.textContent = val;
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        const val = I18N[currentLang][key];
+        if (typeof val === 'string') el.setAttribute('placeholder', val);
+      });
+      document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+        const key = el.getAttribute('data-i18n-aria');
+        const val = I18N[currentLang][key];
+        if (typeof val === 'string') el.setAttribute('aria-label', val);
+      });
+
+      document.getElementById('m-ws-label').textContent = mWorkspace === 'gym' ? t('wsLabelGym') : t('wsLabelPersonal');
+      setShiftState(mShift);
+      renderLiveTab();
+      renderInboxTab();
+      renderMobileClients();
+      renderAgendaTab();
+      renderChatTab();
+      if (mTab === 'client-detail') renderClientDetailView();
+    }
+
+    // ================================================================
+    // RENDERERS
+    // ================================================================
+    function switchMTab(tab) {
+      if (['live', 'inbox', 'clients', 'agenda', 'chat'].includes(tab)) lastMTab = tab;
+      mTab = tab;
+      document.querySelectorAll('.m-view').forEach(v => v.classList.add('hidden'));
+      const el = document.getElementById('tab-' + tab);
+      if (el) { el.classList.remove('hidden'); el.classList.remove('view-in'); void el.offsetWidth; el.classList.add('view-in'); }
+
+      const hl = tab === 'client-detail' ? lastMTab : tab;
+      document.querySelectorAll('.m-nav-btn').forEach(b => {
+        const active = b.dataset.mtab === hl;
+        b.classList.toggle('text-[#A52D23]', active);
+        b.classList.toggle('bg-[#A52D23]/6', active);
+        b.classList.toggle('text-[#69685E]', !active);
+      });
+
+      if (tab === 'live') renderLiveTab();
+      if (tab === 'inbox') renderInboxTab();
+      if (tab === 'clients') renderMobileClients();
+      if (tab === 'agenda') renderAgendaTab();
+      if (tab === 'chat') renderChatTab();
+      if (tab === 'client-detail') renderClientDetailView();
+      document.querySelector('.pwa-scroll')?.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function renderLiveTab() {
+      document.getElementById('m-queue-count').textContent = `${queue.length}`;
+      const dot = document.getElementById('b-queue-dot');
+      dot.textContent = queue.length;
+      dot.classList.toggle('hidden', queue.length === 0);
+
+      document.getElementById('m-queue-list').innerHTML = queue.length ? queue.map((q, idx) => `
+        <button type="button" onclick="openAlertDetail('${q.id}')" class="w-full py-1.5 px-1 text-left flex items-center justify-between gap-1.5 hover:bg-[#F5F3ED] transition-colors !min-h-[34px]">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="px-1 py-0.5 rounded-sm text-[9px] font-bold text-[#FAF9F5] shrink-0 ${q.taken ? 'bg-[#45624A]' : 'bg-[#A52D23]'}">#${idx + 1}</span>
+            <span class="text-xs font-semibold text-[#252520] truncate">${escHtml(q.name)}</span>
+          </div>
+          <span class="text-[10px] shrink-0 ${q.taken ? 'text-[#45624A]' : 'text-[#69685E]'}">${q.taken ? '●' : escHtml(loc(q.wait))}</span>
+        </button>
+      `).join('') : `<div class="py-4 text-center text-[11px] text-[#69685E]">${escHtml(t('homeNoAlerts'))}</div>`;
+
+      const inGym = clients.filter(c => c.inGym);
+      document.getElementById('m-present-list').innerHTML = inGym.map(c => `
+        <button type="button" onclick="openTactical('${c.id}')" class="tap-btn w-full bg-[#FAF9F5] border border-[#DEDDD3] hover:border-[#252520] rounded-2xl p-3.5 text-left flex items-center justify-between gap-3 transition-colors">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-9 h-9 rounded-full bg-[#252520] text-[#FAF9F5] flex items-center justify-center font-editorial text-xs shrink-0">${escHtml(c.initials)}</span>
+            <div class="min-w-0">
+              <div class="font-semibold text-sm text-[#252520] truncate">${escHtml(c.name)}</div>
+              <div class="text-[11px] text-[#69685E] truncate">${escHtml(loc(c.exercise))} · ${escHtml(loc(c.sets))}</div>
+            </div>
+          </div>
+          <span class="text-[11px] font-mono text-[#45624A] shrink-0">QR ${escHtml(c.qr === '__NOW__' ? t('nowWord') : c.qr)}</span>
+        </button>
+      `).join('');
+    }
+
+    function openAlertDetail(id) {
+      const idx = queue.findIndex(x => x.id === id);
+      const q = queue[idx];
+      if (!q) return;
+      document.getElementById('ad-badge').textContent = `#${idx + 1} · ${q.taken ? t('alertEnRoute') : t('alertActive')}`;
+      document.getElementById('ad-badge').className = q.taken ? 'stamp-olive' : 'stamp-terracotta';
+      document.getElementById('ad-name').textContent = q.name;
+      const waitTxt = loc(q.wait);
+      document.getElementById('ad-wait').textContent = currentLang === 'en'
+        ? (waitTxt === t('nowWord') ? `${t('alertWaitPrefix')} just now` : `${t('alertWaitPrefix')} ${waitTxt} ago`)
+        : `${t('alertWaitPrefix')} ${waitTxt}`;
+      document.getElementById('ad-machine').textContent = loc(q.exercise);
+      document.getElementById('ad-zone').textContent = loc(q.zone);
+      document.getElementById('ad-actions').innerHTML = `
+        <div class="grid grid-cols-2 gap-2">
+          ${!q.taken ? `
+            <button type="button" onclick="takeQ('${q.id}'); closeDialog('alert-detail-sheet');" class="tap-btn py-2.5 rounded-xl bg-[#A52D23] text-[#FAF9F5] text-xs font-bold">${escHtml(t('alertTake'))}</button>
+            <button type="button" onclick="closeDialog('alert-detail-sheet'); doneQ('${q.id}');" class="tap-btn py-2.5 rounded-xl border border-[#252520] bg-[#FAF9F5] text-[#252520] text-xs font-bold">${escHtml(t('alertDone'))}</button>
+          ` : `
+            <button type="button" onclick="closeDialog('alert-detail-sheet'); doneQ('${q.id}');" class="tap-btn py-2.5 rounded-xl bg-[#45624A] text-[#FAF9F5] text-xs font-bold">${escHtml(t('alertMarkDone'))}</button>
+            <button type="button" onclick="releaseQ('${q.id}'); closeDialog('alert-detail-sheet');" class="tap-btn py-2.5 rounded-xl border border-[#DEDDD3] bg-[#F5F3ED] text-[#69685E] text-xs font-semibold">${escHtml(t('alertRelease'))}</button>
+          `}
+        </div>
+        <button type="button" onclick="closeDialog('alert-detail-sheet'); openTactical('${q.clientId}');" class="tap-btn w-full py-2.5 rounded-xl border border-[#DEDDD3] bg-[#F5F3ED] text-xs font-semibold text-[#252520]">${escHtml(t('alertViewProfile'))}</button>
+      `;
+      openDialog('alert-detail-sheet');
+    }
+
+    function takeQ(id) { const q = queue.find(x => x.id === id); if (q) { q.taken = true; renderLiveTab(); mToast(t('toastOnWay')(q.name)); } }
+    function releaseQ(id) { const q = queue.find(x => x.id === id); if (q) { q.taken = false; renderLiveTab(); mToast(t('toastReleased')); } }
+    function doneQ(id) {
+      const i = queue.findIndex(x => x.id === id);
+      if (i === -1) return;
+      const done = queue.splice(i, 1)[0];
+      renderLiveTab();
+      document.getElementById('m-seal-client').textContent = done.name;
+      document.getElementById('m-seal-bar').classList.remove('hidden');
+      clearTimeout(sealTimer);
+      sealTimer = setTimeout(hideSeal, 5500);
+    }
+    function hideSeal() { document.getElementById('m-seal-bar').classList.add('hidden'); }
+    function recordSeal(kind) {
+      clearTimeout(sealTimer);
+      hideSeal();
+      const map = { mastered: t('sealMastered'), corrected: t('sealCorrected'), discomfort: t('sealDiscomfort') };
+      mToast(t('toastSealSaved')(map[kind] || kind));
+    }
+
+    function getActiveMobileMeso(c) {
+      if (!c.mesocycles) {
+        c.mesocycles = [{ id: 'm1', num: 1, weeks: [1, 2, 3, 4], days: c.days || [] }];
+      }
+      if (cdMesoIdx >= c.mesocycles.length) cdMesoIdx = 0;
+      return c.mesocycles[cdMesoIdx];
+    }
+
+    // Unified Client Detail View (Profile + Physical Data + Editable Routine!)
+    function openTactical(id) {
+      activeClientId = id;
+      cdMesoIdx = 0;
+      cdWeek = 1;
+      cdDayIdx = 0;
+      cdRowIdx = 0;
+      switchMTab('client-detail');
+    }
+
+    function renderClientDetailView() {
+      const c = clients.find(x => x.id === activeClientId) || clients[0];
+      const meso = getActiveMobileMeso(c);
+      const days = meso.days || [];
+      document.getElementById('cd-avatar').textContent = c.initials;
+      document.getElementById('cd-name').textContent = c.name;
+      document.getElementById('cd-flag').textContent = '▲ ' + loc(c.flag);
+
+      document.getElementById('cd-stats').innerHTML = [
+        { l: t('cdStatGoal'), v: loc(c.goal) },
+        { l: t('cdStatLevel'), v: loc(c.level) },
+        { l: t('cdStatFreq'), v: loc(c.frequency) },
+        { l: t('cdStatExp'), v: loc(c.experience) }
+      ].map(s => `
+        <div class="washi-card p-3 space-y-0.5">
+          <div class="meta-label text-[#45624A]">${escHtml(s.l)}</div>
+          <div class="font-semibold text-sm text-[#252520] leading-snug">${escHtml(s.v)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('cd-meso-title').textContent = `${t('cdMesoPrefix')} ${meso.num || 1} · ${t('cdWeekPrefix')} ${cdWeek}`;
+      document.getElementById('cd-week-pills').innerHTML = (meso.weeks || [1, 2, 3, 4]).map(w => `
+        <button type="button" onclick="cdWeek=${w}; renderClientDetailView();" class="px-2 py-0.5 rounded text-[10px] font-bold !min-h-[26px] ${w === cdWeek ? 'bg-[#45624A] text-[#FAF9F5]' : 'bg-[#FAF9F5] border border-[#DEDDD3] text-[#69685E]'}">${t('cdWeekShort')}${w}</button>
+      `).join('');
+
+      if (cdDayIdx >= days.length) cdDayIdx = 0;
+      const day = days[cdDayIdx] || { title: `${t('cdDayPrefix')} 1`, warmup: t('cdDefaultWarmup'), exercises: [] };
+      if (cdRowIdx >= day.exercises.length) cdRowIdx = Math.max(0, day.exercises.length - 1);
+
+      document.getElementById('cd-day-tabs').innerHTML = days.map((d, i) => `
+        <button type="button" onclick="cdDayIdx=${i}; cdRowIdx=0; renderClientDetailView();" class="shrink-0 px-2.5 py-1.5 text-xs font-semibold border-b-2 transition-colors !min-h-[36px] ${i === cdDayIdx ? 'border-[#A52D23] text-[#252520]' : 'border-transparent text-[#69685E]'}">${escHtml(loc(d.title))}</button>
+      `).join('') + `
+        <button type="button" onclick="addMobileTrainingDay()" class="shrink-0 px-2.5 py-1.5 text-xs font-semibold text-[#A52D23] !min-h-[36px]">${escHtml(t('cdAddDayBtn'))}</button>
+      `;
+
+      document.getElementById('cd-warmup').textContent = loc(day.warmup);
+
+      document.getElementById('cd-rx-rows').innerHTML = day.exercises.map((ex, idx) => {
+        const active = idx === cdRowIdx;
+        return `
+          <div onclick="cdRowIdx=${idx}; renderClientDetailView();" class="m-rx-row ${active ? 'active' : ''} grid grid-cols-12 gap-1.5 items-center px-2.5 py-2.5 cursor-pointer">
+            <div class="col-span-6 pr-1">
+              <div class="text-xs ${active ? 'font-bold text-[#252520]' : 'font-medium text-[#4A4942]'} leading-tight">${escHtml(ex.name)} ${ex.locked ? '🔒' : ''}</div>
+              <div class="text-[10px] text-[#69685E] mt-0.5">${escHtml(loc(ex.muscle))}</div>
+            </div>
+            <div class="col-span-2"><input type="number" value="${ex.sets}" onclick="event.stopPropagation(); cdRowIdx=${idx};" onchange="editMCell(${idx}, 'sets', this.value)" aria-label="${escHtml(t('ariaSets'))}" class="m-cell-pill" /></div>
+            <div class="col-span-2"><input type="number" value="${ex.kg}" onclick="event.stopPropagation(); cdRowIdx=${idx};" onchange="editMCell(${idx}, 'kg', this.value)" aria-label="Kg" class="m-cell-pill" /></div>
+            <div class="col-span-2"><input type="number" value="${ex.reps}" onclick="event.stopPropagation(); cdRowIdx=${idx};" onchange="editMCell(${idx}, 'reps', this.value)" aria-label="${escHtml(t('ariaReps'))}" class="m-cell-pill" /></div>
+          </div>
+        `;
+      }).join('');
+
+      if (!c.notesList) c.notesList = c.note ? [{ text: c.note, dateKey: 'initialWord' }] : [];
+      document.getElementById('cd-notes-list').innerHTML = c.notesList.length
+        ? c.notesList.map((n, i) => `
+          <div class="p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] flex items-start justify-between gap-2">
+            <div>
+              <div class="text-[#252520] leading-snug">${escHtml(loc(n.text))}</div>
+              <div class="text-[10px] text-[#69685E] mt-0.5">${escHtml(n.dateKey ? t(n.dateKey) : n.date)}</div>
+            </div>
+            <button type="button" onclick="deleteClientNote(${i})" aria-label="${escHtml(t('cdDeleteNoteAria'))}" class="text-[#69685E] hover:text-[#A52D23] px-1 !min-h-0">✕</button>
+          </div>
+        `).join('')
+        : `<p class="text-[#69685E] text-[11px]">${escHtml(t('cdNoNotes'))}</p>`;
+    }
+
+    function addMobileTrainingDay() {
+      const c = clients.find(x => x.id === activeClientId);
+      if (!c) return;
+      const meso = getActiveMobileMeso(c);
+      const nextNum = meso.days.length + 1;
+      const input = document.getElementById('add-day-input');
+      if (input) {
+        input.value = `${t('cdDayPrefix')} ${nextNum} · ${t('cdSessionWord')}`;
+      }
+      openDialog('add-day-sheet');
+      setTimeout(() => { input?.focus(); input?.select(); }, 30);
+    }
+
+    function submitAddTrainingDay(e) {
+      e.preventDefault();
+      const c = clients.find(x => x.id === activeClientId);
+      if (!c) return;
+      const meso = getActiveMobileMeso(c);
+      const nextNum = meso.days.length + 1;
+      const input = document.getElementById('add-day-input');
+      const title = (input?.value || '').trim() || `${t('cdDayPrefix')} ${nextNum} · ${t('cdSessionWord')}`;
+      meso.days.push({
+        title,
+        warmup: { es: I18N.es.cdDefaultWarmup, en: I18N.en.cdDefaultWarmup },
+        exercises: []
+      });
+      cdDayIdx = meso.days.length - 1;
+      cdRowIdx = 0;
+      closeDialog('add-day-sheet');
+      renderClientDetailView();
+      mToast(t('toastDayAdded')(title));
+    }
+
+    function addClientNote(e) {
+      e.preventDefault();
+      const inp = document.getElementById('cd-new-note');
+      const val = inp.value.trim();
+      if (!val) return;
+      const c = clients.find(x => x.id === activeClientId);
+      if (!c.notesList) c.notesList = c.note ? [{ text: c.note, dateKey: 'initialWord' }] : [];
+      c.notesList.unshift({ text: val, dateKey: 'todayWord' });
+      inp.value = '';
+      renderClientDetailView();
+      mToast(t('toastNoteSaved'));
+    }
+
+    function deleteClientNote(idx) {
+      const c = clients.find(x => x.id === activeClientId);
+      if (c && c.notesList) {
+        c.notesList.splice(idx, 1);
+        renderClientDetailView();
+      }
+    }
+
+    function editMCell(idx, field, val) {
+      const c = clients.find(x => x.id === activeClientId);
+      const ex = getActiveMobileMeso(c).days[cdDayIdx].exercises[idx];
+      if (ex) { ex[field] = parseFloat(val) || ex[field]; mToast(t('toastExUpdated')(ex)); }
+    }
+    function swapMobileVariant(idx) {
+      const c = clients.find(x => x.id === activeClientId);
+      const ex = getActiveMobileMeso(c).days[cdDayIdx].exercises[idx];
+      const tmp = ex.name; ex.name = ex.alt; ex.alt = tmp;
+      renderClientDetailView();
+      mToast(t('toastVariantSwapped')(ex.name));
+    }
+    function toggleMLock(idx) {
+      const c = clients.find(x => x.id === activeClientId);
+      const ex = getActiveMobileMeso(c).days[cdDayIdx].exercises[idx];
+      ex.locked = !ex.locked;
+      renderClientDetailView();
+    }
+
+    function openMobileInBody() {
+      const c = clients.find(x => x.id === activeClientId) || clients[0];
+      const b = c.inbody;
+      const num = (s) => (String(s || '').replace(/[^0-9.]/g, '')) || '';
+      document.getElementById('mib-body').innerHTML = `
+        <form onsubmit="saveMobileInBody(event)" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <label class="p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] block"><span class="meta-label block">${escHtml(t('inbodyWeight'))}</span><input id="mib-peso" type="number" step="0.1" value="${num(b.peso)}" placeholder="—" class="w-full mt-1 px-2 py-1 rounded border border-[#DEDDD3] bg-[#FAF9F5] font-mono text-sm" /></label>
+            <label class="p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] block"><span class="meta-label block">${escHtml(t('inbodyFat'))}</span><input id="mib-grasa" type="number" step="0.1" value="${num(b.grasa)}" placeholder="—" class="w-full mt-1 px-2 py-1 rounded border border-[#DEDDD3] bg-[#FAF9F5] font-mono text-sm" /></label>
+            <label class="p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] block"><span class="meta-label block">${escHtml(t('inbodySmm'))}</span><input id="mib-me" type="number" step="0.1" value="${num(b.muscEsq)}" placeholder="—" class="w-full mt-1 px-2 py-1 rounded border border-[#DEDDD3] bg-[#FAF9F5] font-mono text-sm" /></label>
+            <label class="p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] block"><span class="meta-label block">${escHtml(t('inbodyMuscle'))}</span><input id="mib-mt" type="number" step="0.1" value="${num(b.muscTot)}" placeholder="—" class="w-full mt-1 px-2 py-1 rounded border border-[#DEDDD3] bg-[#FAF9F5] font-mono text-sm" /></label>
+            <label class="p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] block"><span class="meta-label block">${escHtml(t('inbodyBone'))}</span><input id="mib-osea" type="number" step="0.1" value="${num(b.osea)}" placeholder="—" class="w-full mt-1 px-2 py-1 rounded border border-[#DEDDD3] bg-[#FAF9F5] font-mono text-sm" /></label>
+            <label class="p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] block"><span class="meta-label block">${escHtml(t('inbodyWater'))}</span><input id="mib-agua" type="number" step="0.1" value="${num(b.agua)}" placeholder="—" class="w-full mt-1 px-2 py-1 rounded border border-[#DEDDD3] bg-[#FAF9F5] font-mono text-sm" /></label>
+            <label class="p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] block"><span class="meta-label block">${escHtml(t('inbodyProt'))}</span><input id="mib-prot" type="number" step="0.1" value="${num(b.prot)}" placeholder="—" class="w-full mt-1 px-2 py-1 rounded border border-[#DEDDD3] bg-[#FAF9F5] font-mono text-sm" /></label>
+            <label class="p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] block"><span class="meta-label block">${escHtml(t('inbodyVisceral'))}</span><input id="mib-visc" type="number" step="1" value="${num(b.visceral)}" placeholder="—" class="w-full mt-1 px-2 py-1 rounded border border-[#DEDDD3] bg-[#FAF9F5] font-mono text-sm" /></label>
+            <label class="col-span-2 p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] block"><span class="meta-label block">${escHtml(t('inbodyBmr'))}</span><input id="mib-tmb" type="number" step="1" value="${num(b.tmb)}" placeholder="—" class="w-full mt-1 px-2 py-1 rounded border border-[#DEDDD3] bg-[#FAF9F5] font-mono text-sm" /></label>
+          </div>
+          <label class="block space-y-1">
+            <span class="meta-label text-[#A52D23]">${escHtml(t('inbodyHealth'))}</span>
+            <textarea id="mib-health" rows="2" class="w-full p-2.5 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] text-xs">${escHtml(loc(c.flag) || '')}</textarea>
+          </label>
+          <button type="submit" class="tap-btn w-full py-3 rounded-xl bg-[#45624A] text-[#FAF9F5] text-xs font-bold">${escHtml(t('inbodySave'))}</button>
+        </form>
+      `;
+      openDialog('m-inbody-sheet');
+    }
+
+    function saveMobileInBody(e) {
+      e.preventDefault();
+      const c = clients.find(x => x.id === activeClientId) || clients[0];
+      const fmt = (id, u) => { const v = document.getElementById(id)?.value.trim(); return v ? `${v} ${u}` : '—'; };
+      const visc = document.getElementById('mib-visc')?.value.trim();
+      c.inbody = {
+        peso: fmt('mib-peso', 'lb'), grasa: fmt('mib-grasa', '%'),
+        muscEsq: fmt('mib-me', 'lb'), muscTot: fmt('mib-mt', 'lb'),
+        osea: fmt('mib-osea', 'lb'), agua: fmt('mib-agua', '%'),
+        prot: fmt('mib-prot', '%'), visceral: visc ? `${t('inbodyLevelPrefix')} ${visc}` : '—',
+        tmb: fmt('mib-tmb', t('inbodyKcalUnit'))
+      };
+      const healthVal = document.getElementById('mib-health').value.trim();
+      if (healthVal) c.flag = healthVal;
+      closeDialog('m-inbody-sheet');
+      renderClientDetailView();
+      mToast(t('toastInBodySaved'));
+    }
+
+    function openMobileMeasurements() {
+      const c = clients.find(x => x.id === activeClientId) || clients[0];
+      const anthro = c.anthro || {};
+      const labels = ANTHRO_LABELS[currentLang];
+      document.getElementById('mmed-body').innerHTML = `
+        <form onsubmit="saveMobileMeasurements(event)" class="space-y-3">
+          <div class="grid grid-cols-3 gap-2">
+            <div class="p-2 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3]"><span class="meta-label block">${escHtml(t('measFemur'))}</span><strong class="text-xs">${escHtml(loc(c.levers.femur))}</strong></div>
+            <div class="p-2 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3]"><span class="meta-label block">${escHtml(t('measArms'))}</span><strong class="text-xs">${escHtml(loc(c.levers.brazos))}</strong></div>
+            <div class="p-2 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3]"><span class="meta-label block">${escHtml(t('measNeck'))}</span><strong class="text-xs">${escHtml(loc(c.levers.cuello))}</strong></div>
+          </div>
+          <div class="space-y-1.5">
+            <span class="meta-label">${escHtml(t('measAnthroHeading'))}</span>
+            <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+              ${labels.map((lbl, idx) => `
+                <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3]">
+                  <span class="text-[11px] text-[#252520] leading-tight flex-1">${escHtml(lbl)}</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <input id="mm-anthro-${idx}" type="number" step="0.1" value="${escHtml(anthro[idx] || '')}" placeholder="—" class="w-16 px-2 py-1 rounded border border-[#DEDDD3] bg-[#FAF9F5] font-mono text-xs text-center !min-h-[32px]" />
+                    <span class="text-[10px] text-[#69685E]">cm</span>
+                  </div>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <button type="submit" class="tap-btn w-full py-3 rounded-xl bg-[#45624A] text-[#FAF9F5] text-xs font-bold">${escHtml(t('measSave'))}</button>
+        </form>
+      `;
+      openDialog('m-mediciones-sheet');
+    }
+
+    function saveMobileMeasurements(e) {
+      e.preventDefault();
+      const c = clients.find(x => x.id === activeClientId) || clients[0];
+      c.anthro = {};
+      let count = 0;
+      ANTHRO_LABELS[currentLang].forEach((_, idx) => {
+        const v = document.getElementById(`mm-anthro-${idx}`)?.value.trim();
+        if (v) { c.anthro[idx] = v; count++; }
+      });
+      closeDialog('m-mediciones-sheet');
+      mToast(t('toastMeasSaved')(count));
+    }
+
+    function openMobileAddEx() {
+      openDialog('m-add-ex-sheet');
+      const inp = document.getElementById('m-ex-search');
+      if (inp) { inp.value = ''; renderMobileExCatalog(); }
+    }
+    function renderMobileExCatalog() {
+      const q = (document.getElementById('m-ex-search')?.value || '').toLowerCase();
+      const list = mExCatalog.map((ex, idx) => ({ ex, idx })).filter(({ ex }) => !q || ex.name.toLowerCase().includes(q) || loc(ex.muscle).toLowerCase().includes(q));
+      document.getElementById('m-ex-results').innerHTML = list.map(({ ex, idx }) => `
+        <div class="p-3 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3] flex items-center justify-between gap-2 text-xs">
+          <div><div class="font-semibold text-[#252520]">${escHtml(ex.name)}</div><div class="text-[10px] text-[#69685E]">${escHtml(loc(ex.muscle))} · ${escHtml(t('addExAltPrefix'))}: ${escHtml(ex.alt)}</div></div>
+          <button type="button" onclick="addMobileEx(${idx})" class="px-3 py-1.5 rounded-lg bg-[#252520] text-[#FAF9F5] font-semibold !min-h-[34px]">${escHtml(t('addExBtn'))}</button>
+        </div>
+      `).join('');
+    }
+    function addMobileEx(ref) {
+      const ex = typeof ref === 'number' ? mExCatalog[ref] : mExCatalog.find(x => x.name === ref);
+      if (!ex) return;
+      const c = clients.find(x => x.id === activeClientId);
+      const day = getActiveMobileMeso(c).days[cdDayIdx];
+      day.exercises.push({ name: ex.name, muscle: ex.muscle, sets: 3, kg: 15, reps: 10, alt: ex.alt, locked: false, why: 'Añadido desde móvil con alternativa automática.' });
+      cdRowIdx = day.exercises.length - 1;
+      closeDialog('m-add-ex-sheet');
+      renderClientDetailView();
+      mToast(t('toastExAdded')(ex.name, loc(day.title)));
+    }
+
+    // Keyboardless Floor Evaluation
+    function openKeyboardlessEval(id) {
+      activeClientId = id;
+      setShiftState('eval');
+      const c = clients.find(x => x.id === id) || clients[0];
+      document.getElementById('ev-title').textContent = `${t('evalTitlePrefix')}: ${c.name}`;
+      document.getElementById('ev-joint-chips').innerHTML = JOINT_CHIPS[currentLang].map(ch => `
+        <button type="button" onclick="toggleEvalChip(this)" class="px-3 py-2 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] text-xs font-semibold text-[#252520]">${escHtml(ch)}</button>
+      `).join('');
+      openDialog('eval-sheet');
+    }
+    function toggleEvalChip(btn) {
+      const on = btn.classList.toggle('!bg-[#A52D23]');
+      btn.classList.toggle('!text-[#FAF9F5]', on);
+      btn.classList.toggle('!border-[#A52D23]', on);
+    }
+    function stepEvalKg(d) { evalKg = Math.max(2, evalKg + d); document.getElementById('ev-kg-val').textContent = evalKg + ' kg'; }
+    function finishKeyboardlessEval() {
+      closeDialog('eval-sheet');
+      setShiftState('on');
+      mToast(t('toastEvalSaved'));
+    }
+
+    // Bandeja IA
+    function renderInboxTab() {
+      const pending = inbox.filter(x => x.status === 'pending').length;
+      const dot = document.getElementById('b-inbox-dot');
+      dot.textContent = pending; dot.classList.toggle('hidden', pending === 0);
+      document.getElementById('m-inbox-list').innerHTML = inbox.map(it => `
+        <article class="washi-card p-4 space-y-3 ${it.status !== 'pending' ? 'opacity-60' : ''}">
+          <div class="flex justify-between items-center gap-2">
+            <span class="font-editorial text-lg text-[#252520]">${escHtml(it.client)}</span>
+            <span class="stamp-terracotta">${escHtml(loc(it.tag))}</span>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#F5F3ED] text-xs space-y-1">
+            ${loc(it.diff).map(d => `<div>• ${escHtml(d)}</div>`).join('')}
+          </div>
+          ${it.status === 'pending' ? `
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="resMInbox('${it.id}','discard')" class="py-2 rounded-lg border border-[#DEDDD3] text-xs font-semibold text-[#69685E]">${escHtml(t('inboxDiscard'))}</button>
+              <button type="button" onclick="resMInbox('${it.id}','ok')" class="py-2 rounded-lg bg-[#45624A] text-[#FAF9F5] text-xs font-semibold">${escHtml(t('inboxApprove'))}</button>
+            </div>
+          ` : `<div class="text-xs font-semibold text-[#45624A]">${escHtml(it.status === 'ok' ? t('inboxApproved') : t('inboxDiscarded'))}</div>`}
+        </article>
+      `).join('');
+    }
+    function resMInbox(id, st) { const it = inbox.find(x => x.id === id); if (it) { it.status = st; renderInboxTab(); mToast(st === 'ok' ? t('toastPlanApproved') : t('toastPlanDiscarded')); } }
+
+    // Clients Tab
+    function setMFilter(f) {
+      mFilter = f;
+      document.querySelectorAll('.mf-chip').forEach(b => {
+        const on = b.dataset.mf === f;
+        b.className = 'mf-chip px-3 py-1.5 rounded-full text-xs font-semibold !min-h-[34px] ' + (on ? 'bg-[#252520] text-[#FAF9F5]' : 'bg-[#FAF9F5] border border-[#DEDDD3] text-[#252520]');
+      });
+      renderMobileClients();
+    }
+    function renderMobileClients() {
+      const q = (document.getElementById('m-client-search')?.value || '').toLowerCase();
+      let list = clients;
+      if (mFilter === 'in_gym') list = list.filter(c => c.inGym);
+      if (mFilter === 'pending') list = list.filter(c => c.pending);
+      if (q) list = list.filter(c => c.name.toLowerCase().includes(q));
+      document.getElementById('m-clients-list').innerHTML = list.map(c => `
+        <button type="button" onclick="openTactical('${c.id}')" class="tap-btn w-full washi-card p-3.5 text-left flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="w-10 h-10 rounded-full bg-[#252520] text-[#FAF9F5] flex items-center justify-center font-editorial text-sm">${escHtml(c.initials)}</span>
+            <div><div class="font-semibold text-sm">${escHtml(c.name)}</div><div class="text-[11px] text-[#69685E]">${escHtml(c.inGym ? t('clientInGym') : t('clientOutGym'))}</div></div>
+          </div>
+          <span class="text-xs font-semibold text-[#252520]">${escHtml(t('clientOpen'))}</span>
+        </button>
+      `).join('');
+    }
+
+    // Agenda Interactive Monthly Calendar & Payments
+    let calYear = 2026;
+    let calMonth = 11; // 0-indexed: 11 = Diciembre
+    let calSelectedDay = 2;
+    const calEvents = {
+      '2026-11-2': [
+        { time: '09:00', title: { es: 'InBody y Fotos (Alejandro G.)', en: 'InBody & Photos (Alejandro G.)' }, type: 'cita' },
+        { time: '11:00', title: { es: 'No disponible', en: 'Unavailable' }, type: 'blind' },
+        { time: '16:00', title: { es: 'Espacio libre para reevaluación', en: 'Open slot for re-evaluation' }, type: 'free' }
+      ],
+      '2026-11-4': [
+        { time: '10:30', title: { es: 'Retest 5RM (Valeria M.)', en: '5RM Retest (Valeria M.)' }, type: 'cita' },
+        { time: '17:00', title: { es: 'No disponible', en: 'Unavailable' }, type: 'blind' }
+      ],
+      '2026-11-5': [
+        { time: '__ALL_DAY__', title: { es: 'Fin de ciclo: Sofía Vargas', en: 'End of cycle: Sofía Vargas' }, type: 'cycle' }
+      ],
+      '2026-11-9': [
+        { time: '15:00', title: { es: 'Mediciones mensuales (Daniela M.)', en: 'Monthly measurements (Daniela M.)' }, type: 'cita' }
+      ]
+    };
+
+    function changeCalMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      calSelectedDay = 1;
+      renderAgendaTab();
+    }
+
+    function selectCalDay(day) {
+      calSelectedDay = day;
+      renderAgendaTab();
+    }
+
+    let bookSelectedClientId = 'c1';
+
+    function quickBookSelectedDay() {
+      document.getElementById('bc-date-label').textContent = formatCalDate(calSelectedDay, calMonth, calYear);
+      const search = document.getElementById('bc-user-search');
+      if (search) search.value = '';
+      document.getElementById('bc-desc').value = '';
+      renderBookUserList();
+      openDialog('book-cita-sheet');
+    }
+
+    function renderBookUserList() {
+      const q = (document.getElementById('bc-user-search')?.value || '').toLowerCase();
+      const list = clients.filter(c => !q || c.name.toLowerCase().includes(q));
+      document.getElementById('bc-user-list').innerHTML = list.map(c => {
+        const sel = c.id === bookSelectedClientId;
+        return `
+          <button type="button" onclick="bookSelectedClientId='${c.id}'; renderBookUserList();" class="w-full p-2.5 rounded-xl border text-left flex items-center justify-between text-xs transition-colors ${sel ? 'border-[#252520] bg-[#252520] text-[#FAF9F5]' : 'border-[#DEDDD3] bg-[#FAF9F5] text-[#252520]'}">
+            <span class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-full ${sel ? 'bg-[#FAF9F5] text-[#252520]' : 'bg-[#E6E2D6] text-[#252520]'} flex items-center justify-center font-bold text-[10px]">${escHtml(c.initials)}</span>
+              <span class="font-semibold">${escHtml(c.name)}</span>
+            </span>
+            <span class="text-[11px] font-bold">${sel ? '✓' : ''}</span>
+          </button>`;
+      }).join('') || `<div class="p-3 text-center text-xs text-[#69685E]">${escHtml(t('bookNoUsers'))}</div>`;
+    }
+
+    function submitBookCita(e) {
+      e.preventDefault();
+      const c = clients.find(x => x.id === bookSelectedClientId) || clients[0];
+      const time = document.getElementById('bc-time').value || '16:30';
+      const desc = document.getElementById('bc-desc').value.trim();
+      const key = `${calYear}-${calMonth}-${calSelectedDay}`;
+      if (!calEvents[key]) calEvents[key] = [];
+      calEvents[key].push({ time, title: `${desc} (${c.name})`, type: 'cita' });
+      closeDialog('book-cita-sheet');
+      renderAgendaTab();
+      mToast(t('toastBookSaved')(c.name, formatCalDate(calSelectedDay, calMonth, calYear)));
+    }
+
+    function renderAgendaTab() {
+      document.getElementById('cal-month-label').textContent = `${MONTH_NAMES[currentLang][calMonth]} ${calYear}`;
+      const firstDay = new Date(calYear, calMonth, 1).getDay(); // 0=Sun..6=Sat
+      const startOffset = firstDay === 0 ? 6 : firstDay - 1; // Monday-first
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+      let cells = '';
+      for (let i = 0; i < startOffset; i++) cells += `<div></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${calYear}-${calMonth}-${d}`;
+        const evs = calEvents[key] || [];
+        const isSel = d === calSelectedDay;
+        const dots = evs.slice(0, 3).map(e => {
+          const color = e.type === 'cita' ? 'bg-[#45624A]' : (e.type === 'cycle' ? 'bg-[#A52D23]' : 'bg-[#A8A69B]');
+          return `<span class="w-1.5 h-1.5 rounded-full ${isSel ? 'bg-[#FAF9F5]' : color}"></span>`;
+        }).join('');
+        cells += `
+          <button type="button" onclick="selectCalDay(${d})" class="flex flex-col items-center justify-center rounded-lg py-1.5 !min-h-[38px] transition-colors ${isSel ? 'bg-[#252520] text-[#FAF9F5] font-bold' : 'text-[#252520] hover:bg-[#F5F3ED]'}">
+            <span>${d}</span>
+            <span class="flex gap-0.5 mt-0.5 h-1.5">${dots}</span>
+          </button>`;
+      }
+      document.getElementById('cal-days-grid').innerHTML = cells;
+
+      const selKey = `${calYear}-${calMonth}-${calSelectedDay}`;
+      document.getElementById('cal-selected-heading').textContent = formatCalDate(calSelectedDay, calMonth, calYear);
+      const dayEvs = calEvents[selKey] || [];
+      document.getElementById('cal-day-events').innerHTML = dayEvs.length ? dayEvs.map(e => {
+        const timeTxt = e.time === '__ALL_DAY__' ? t('allDayWord') : e.time;
+        const titleTxt = escHtml(loc(e.title));
+        if (e.type === 'blind') return `<div class="p-3.5 flex justify-between items-center bg-[#F5F3ED]/70 text-[#69685E]"><div><strong>${escHtml(timeTxt)}</strong> · <em>${titleTxt}</em></div><span class="text-[10px]">${escHtml(t('calBlindBadge'))}</span></div>`;
+        if (e.type === 'cycle') return `<div class="p-3.5 flex justify-between items-center"><div><strong class="text-[#A52D23]">${escHtml(timeTxt)}</strong> · ${titleTxt}</div><span class="stamp-terracotta">${escHtml(t('calCycleBadge'))}</span></div>`;
+        if (e.type === 'free') return `<div class="p-3.5 flex justify-between items-center"><div><strong class="text-[#252520]">${escHtml(timeTxt)}</strong> · ${titleTxt}</div><span class="text-[#69685E]">${escHtml(t('calFreeBadge'))}</span></div>`;
+        return `<div class="p-3.5 flex justify-between items-center"><div><strong class="text-[#252520]">${escHtml(timeTxt)}</strong> · ${titleTxt}</div><span class="stamp-olive">${escHtml(t('calSessionBadge'))}</span></div>`;
+      }).join('') : `<div class="p-4 text-center text-[#69685E]">${escHtml(t('calNoEvents'))}</div>`;
+
+      document.getElementById('m-cycles-list').innerHTML = `
+        <div class="washi-card p-3.5 border-l-4 border-l-[#A52D23] flex justify-between items-center gap-2 text-xs">
+          <div><strong class="text-[#252520]">Sofía Vargas</strong><div class="text-[#69685E]">${escHtml(t('cycleCardSub'))}</div></div>
+          <button type="button" onclick="quickBookSelectedDay()" class="px-3 py-1.5 rounded-lg border border-[#252520] font-semibold shrink-0">${escHtml(t('cycleBookBtn'))}</button>
+        </div>`;
+      document.getElementById('m-payments-section').classList.toggle('hidden', mWorkspace !== 'personal');
+      document.getElementById('m-payments-list').innerHTML = payments.map(p => `
+        <div class="washi-card p-3.5 flex justify-between items-center text-xs">
+          <div><strong class="text-[#252520]">${escHtml(p.name)}</strong><div class="text-[#69685E]">${escHtml(loc(p.mode))} · ${escHtml(p.amount)}</div></div>
+          <span class="${p.paid ? 'stamp-olive' : 'stamp-terracotta'}">${escHtml(p.paid ? t('payStatusOk') : t('payStatusPending'))}</span>
+        </div>`).join('');
+    }
+    function confirmMobileSinpe() { payments[0].paid = true; renderAgendaTab(); mToast(t('toastSinpeConfirmed')); }
+
+    // Workspace, Shift, QR, Chat & Push
+    function updateEvalStripText() {
+      const isGym = mWorkspace === 'gym';
+      const stripText = document.getElementById('eval-strip-text');
+      if (stripText) stripText.innerHTML = isGym ? t('evalStripGymHtml') : t('evalStripPersonalHtml');
+      const evalBadge = document.getElementById('ev-mode-badge');
+      if (evalBadge) evalBadge.textContent = isGym ? t('evalBadgeGym') : t('evalBadgePersonal');
+    }
+
+    function setMobileWorkspace(ws) {
+      mWorkspace = ws;
+      closeDialog('ws-sheet');
+      const isGym = ws === 'gym';
+      document.getElementById('m-ws-label').textContent = isGym ? t('wsLabelGym') : t('wsLabelPersonal');
+      const optGym = document.getElementById('ws-opt-gym');
+      const optPers = document.getElementById('ws-opt-personal');
+      if (optGym && optPers) {
+        optGym.className = `w-full text-left p-4 rounded-xl border flex justify-between items-center ${isGym ? 'border-[#252520] bg-[#F5F3ED]' : 'border-[#DEDDD3] bg-[#FAF9F5]'}`;
+        optPers.className = `w-full text-left p-4 rounded-xl border flex justify-between items-center ${!isGym ? 'border-[#252520] bg-[#F5F3ED]' : 'border-[#DEDDD3] bg-[#FAF9F5]'}`;
+      }
+      updateEvalStripText();
+      renderAgendaTab();
+      mToast(isGym ? t('toastWsGym') : t('toastWsPersonal'));
+    }
+    function toggleQuickWorkspace() { setMobileWorkspace(mWorkspace === 'gym' ? 'personal' : 'gym'); }
+
+    function cycleShift() { setShiftState(mShift === 'on' ? 'eval' : (mShift === 'eval' ? 'off' : 'on')); }
+    function setShiftState(st) {
+      mShift = st;
+      const pill = document.getElementById('shift-pill');
+      document.getElementById('eval-strip').classList.toggle('hidden', st !== 'eval');
+      updateEvalStripText();
+      const basePill = 'inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 leading-none !min-h-[34px]';
+      if (st === 'on') {
+        pill.textContent = t('shiftOn');
+        pill.className = `${basePill} bg-[#45624A]/12 text-[#45624A] border border-[#45624A]/30`;
+      } else if (st === 'eval') {
+        pill.textContent = t('shiftEval');
+        pill.className = `${basePill} bg-[#A52D23]/12 text-[#A52D23] border border-[#A52D23]/30`;
+      } else {
+        pill.textContent = t('shiftOff');
+        pill.className = `${basePill} bg-[#DEDDD3]/50 text-[#69685E] border border-[#DEDDD3]`;
+      }
+    }
+
+    function simulateQRScan() {
+      const sofia = clients.find(c => c.id === 'c3');
+      sofia.inGym = true; sofia.qr = '__NOW__';
+      closeDialog('qr-sheet');
+      switchMTab('live');
+      mToast(t('toastQrScanned'));
+    }
+
+    function renderChatTab() {
+      document.getElementById('m-chat-list-view').classList.toggle('hidden', !chatListMode);
+      document.getElementById('m-chat-thread-view').classList.toggle('hidden', chatListMode);
+
+      if (chatListMode) {
+        const order = ['equipo', 'ana', 'marco', 'luis'];
+        document.getElementById('m-chat-threads').innerHTML = order.map(id => {
+          const c = chats[id];
+          const lastObj = c.msgs[c.msgs.length - 1];
+          const lastMsg = lastObj ? loc(lastObj.text) : '';
+          const timeStr = c.time === '__NOW__' ? t('nowWord') : c.time;
+          return `
+            <button type="button" onclick="openChatThread('${id}')" class="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F5F3ED] transition-colors">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="relative shrink-0">
+                  <span class="w-11 h-11 rounded-full ${id === 'equipo' ? 'bg-[#252520] text-[#FAF9F5]' : 'bg-[#E6E2D6] text-[#252520]'} flex items-center justify-center font-bold text-xs">${escHtml(c.initials)}</span>
+                  <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#FAF9F5] ${c.online ? 'bg-[#45624A]' : 'bg-[#A8A69B]'}"></span>
+                </span>
+                <div class="min-w-0">
+                  <div class="font-bold text-sm text-[#252520] truncate">${escHtml(loc(c.title))}</div>
+                  <div class="text-xs text-[#69685E] truncate flex items-center gap-1 mt-0.5">
+                    ${c.readCheck ? `<span class="text-[#45624A] font-bold">✓✓</span>` : ''}
+                    <span class="truncate">${escHtml(lastMsg)}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                <span class="text-[11px] ${c.unread ? 'text-[#45624A] font-bold' : 'text-[#69685E]'}">${escHtml(timeStr)}</span>
+                <div class="flex items-center gap-1">
+                  ${c.pinned ? `<span class="text-[11px] text-[#69685E]" title="${escHtml(t('chatPinnedTitle'))}">📌</span>` : ''}
+                  ${c.unread ? `<span class="w-5 h-5 rounded-full bg-[#45624A] text-[#FAF9F5] text-[10px] font-bold flex items-center justify-center">${c.unread}</span>` : ''}
+                </div>
+              </div>
+            </button>`;
+        }).join('');
+      } else {
+        const c = chats[activeChatKey];
+        document.getElementById('mc-avatar').textContent = c.initials;
+        document.getElementById('mc-title').textContent = loc(c.title);
+        document.getElementById('mc-status').textContent = loc(c.status);
+        document.getElementById('mc-msgs').innerHTML = c.msgs.map(m => {
+          const clean = loc(m.text);
+          const isVoice = clean.startsWith('🎙');
+          return `
+            <div class="p-2.5 rounded-xl max-w-[82%] ${m.self ? 'bg-[#252520] text-[#FAF9F5] ml-auto' : 'bg-[#FAF9F5] border border-[#DEDDD3] text-[#252520] mr-auto'}">
+              ${isVoice ? `<div class="flex items-center gap-2"><span class="text-sm">▶</span><span class="tracking-widest opacity-80">ılıılıılı</span><span class="text-[10px] opacity-75">0:05</span></div>` : escHtml(clean)}
+            </div>`;
+        }).join('');
+        toggleMicSendBtn();
+      }
+    }
+
+    function openChatThread(id) {
+      activeChatKey = id;
+      chats[id].unread = 0;
+      chatListMode = false;
+      renderChatTab();
+    }
+
+    function backToChatList() {
+      chatListMode = true;
+      renderChatTab();
+    }
+
+    function toggleMicSendBtn() {
+      const hasText = (document.getElementById('mc-input')?.value || '').trim().length > 0;
+      document.getElementById('mc-mic-btn')?.classList.toggle('hidden', hasText);
+      document.getElementById('mc-send-btn')?.classList.toggle('hidden', !hasText);
+    }
+
+    function sendVoiceBubble() {
+      chats[activeChatKey].msgs.push({ self: true, text: { es: I18N.es.chatVoiceBubble, en: I18N.en.chatVoiceBubble } });
+      chats[activeChatKey].time = '__NOW__';
+      chats[activeChatKey].readCheck = true;
+      renderChatTab();
+      mToast(t('toastVoiceSent'));
+    }
+
+    function sendTabChat(txt) {
+      chats[activeChatKey].msgs.push({ self: true, text: txt });
+      chats[activeChatKey].time = '__NOW__';
+      chats[activeChatKey].readCheck = true;
+      renderChatTab();
+    }
+
+    function submitTabChat(e) {
+      e.preventDefault();
+      const inp = document.getElementById('mc-input');
+      if (!inp.value.trim()) return;
+      sendTabChat(inp.value.trim());
+      inp.value = '';
+      toggleMicSendBtn();
+    }
+
+    function openTeamChat(key) {
+      activeChatKey = key;
+      const c = chats[key];
+      document.getElementById('ch-title').textContent = loc(c.title);
+      document.getElementById('ch-status').textContent = loc(c.status);
+      document.getElementById('ch-msgs').innerHTML = c.msgs.map(m => `<div class="p-2.5 rounded-lg bg-[#F5F3ED] border border-[#DEDDD3]">${escHtml(loc(m.text))}</div>`).join('');
+      openDialog('chat-sheet');
+    }
+    function sendMChat(txt) {
+      chats[activeChatKey].msgs.push({ self: true, text: txt });
+      openTeamChat(activeChatKey);
+    }
+    function sendMChatVoice() { sendMChat({ es: I18N.es.chatVoiceBubble, en: I18N.en.chatVoiceBubble }); }
+    function sendMChatDelegate() { sendMChat({ es: I18N.es.chatDelegateMsg, en: I18N.en.chatDelegateMsg }); }
+
+    function simulateWebPush() {
+      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+      queue.unshift({
+        id: 'q' + Date.now(), clientId: 'c3', name: 'Sofía Vargas',
+        exercise: { es: 'Remo Sentado', en: 'Seated Row' },
+        zone: { es: 'Zona Poleas', en: 'Cable Zone' },
+        wait: { es: 'Ahora', en: 'Now' },
+        flag: { es: 'Modo Rampa (-15%)', en: 'Ramp Mode (-15%)' },
+        taken: false
+      });
+      document.getElementById('push-text').textContent = t('pushDemoMsg');
+      document.getElementById('push-banner').classList.remove('hidden');
+      renderLiveTab();
+    }
+    function dismissPushAndGo() {
+      document.getElementById('push-banner').classList.add('hidden');
+      switchMTab('live');
+    }
+
+    function mToast(msg) {
+      const tEl = document.getElementById('m-toast');
+      document.getElementById('m-toast-text').textContent = msg;
+      tEl.classList.remove('hidden');
+      clearTimeout(window._mt);
+      window._mt = setTimeout(() => tEl.classList.add('hidden'), 3000);
+    }
+
+    // Boot into Home so Samuel immediately sees the house icon & compact square alert cards!
+    applyTranslations();
+    switchMTab('live');
+  </script>
+</body>
+</html>

@@ -1,0 +1,238 @@
+import { useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
+
+const EVENTOS_DEFAULT = [
+  {
+    id: 'ev-1',
+    titulo: 'Clínica de técnica de sentadilla',
+    categoria: 'Evento',
+    fecha: '2026-12-14 · 09:00',
+    alcance: 'Todas las sedes',
+    descripcion: 'Sesión práctica guiada por entrenadores de planta para perfeccionar profundidad y braceo.',
+  },
+];
+
+export function EmpresaEventosPagina({
+  estadoVista = 'success',
+  eventosIniciales = EVENTOS_DEFAULT,
+  alReintentar,
+}) {
+  const { te } = useEmpresaI18n();
+  const contexto = useOutletContext?.() || {};
+  const sedes = contexto.sedes || [];
+
+  const [eventos, setEventos] = useState(eventosIniciales);
+  const [titulo, setTitulo] = useState('');
+  const [categoria, setCategoria] = useState('Evento');
+  const [fecha, setFecha] = useState('2026-12-20');
+  const [alcance, setAlcance] = useState('todas');
+  const [descripcion, setDescripcion] = useState('');
+
+  if (estadoVista === 'loading') {
+    return (
+      <section role="status" className="rounded-lg border border-line bg-surface p-8 text-center">
+        <p className="text-sm text-muted">{te('comun.cargando')}</p>
+      </section>
+    );
+  }
+
+  if (estadoVista === 'error') {
+    return (
+      <section role="alert" className="rounded-lg border border-clinical-red/40 bg-surface p-8 text-center">
+        <h1 className="text-2xl text-ink">{te('comun.errorTitulo')}</h1>
+        <p className="mt-2 text-sm text-muted">{te('comun.errorDescripcion')}</p>
+        <button
+          type="button"
+          onClick={() => alReintentar?.()}
+          className="mt-4 min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
+        >
+          {te('comun.reintentar')}
+        </button>
+      </section>
+    );
+  }
+
+  function publicarEvento(e) {
+    e.preventDefault();
+    if (!titulo.trim()) return;
+
+    const nombreAlcance =
+      alcance === 'todas'
+        ? te('comun.todasLasSedes')
+        : sedes.find((s) => s.id === alcance)?.nombre || alcance;
+
+    setEventos((prev) => [
+      {
+        id: `ev-${Date.now()}`,
+        titulo: titulo.trim(),
+        categoria,
+        fecha,
+        alcance: nombreAlcance,
+        descripcion: descripcion.trim(),
+      },
+      ...prev,
+    ]);
+    setTitulo('');
+    setDescripcion('');
+  }
+
+  const listaVisible = estadoVista === 'empty' ? [] : eventos;
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-3xl text-ink">{te('eventos.titulo')}</h1>
+        <p className="mt-1 text-sm text-muted">{te('eventos.subtitulo')}</p>
+      </header>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section
+          aria-labelledby="form-eventos-titulo"
+          className="rounded-lg border border-line bg-surface p-6 lg:col-span-7"
+        >
+          <h2 id="form-eventos-titulo" className="text-xl text-ink">
+            {te('eventos.formularioTitulo')}
+          </h2>
+
+          <form onSubmit={publicarEvento} className="mt-4 space-y-4">
+            <div>
+              <label htmlFor="ev-titulo" className="block text-xs text-muted">
+                {te('eventos.campoTitulo')}
+              </label>
+              <input
+                id="ev-titulo"
+                type="text"
+                value={titulo}
+                onChange={(e) => setTitulo(e.target.value)}
+                required
+                className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="ev-categoria" className="block text-xs text-muted">
+                  {te('eventos.campoCategoria')}
+                </label>
+                <select
+                  id="ev-categoria"
+                  value={categoria}
+                  onChange={(e) => setCategoria(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
+                >
+                  <option value="Evento">{te('eventos.catEvento')}</option>
+                  <option value="Reto">{te('eventos.catReto')}</option>
+                  <option value="Horario">{te('eventos.catHorario')}</option>
+                  <option value="Promo">{te('eventos.catPromo')}</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="ev-fecha" className="block text-xs text-muted">
+                  {te('eventos.campoFecha')}
+                </label>
+                <input
+                  id="ev-fecha"
+                  type="date"
+                  value={fecha}
+                  onChange={(e) => setFecha(e.target.value)}
+                  required
+                  className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
+                />
+              </div>
+            </div>
+
+            {sedes.length > 1 ? (
+              <div>
+                <label htmlFor="ev-alcance" className="block text-xs text-muted">
+                  {te('eventos.campoAlcance')}
+                </label>
+                <select
+                  id="ev-alcance"
+                  value={alcance}
+                  onChange={(e) => setAlcance(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
+                >
+                  <option value="todas">{te('comun.todasLasSedes')}</option>
+                  {sedes.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            <div>
+              <label htmlFor="ev-descripcion" className="block text-xs text-muted">
+                {te('eventos.campoDescripcion')}
+              </label>
+              <textarea
+                id="ev-descripcion"
+                rows={3}
+                value={descripcion}
+                onChange={(e) => setDescripcion(e.target.value)}
+                className="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
+            >
+              {te('eventos.publicarBtn')}
+            </button>
+          </form>
+        </section>
+
+        <section
+          aria-labelledby="preview-evento-titulo"
+          className="rounded-lg border border-line bg-surface p-6 lg:col-span-5"
+        >
+          <h2 id="preview-evento-titulo" className="text-xl text-ink">
+            {te('eventos.previewTitulo')}
+          </h2>
+
+          <article className="mt-4 rounded-lg border border-line bg-paper p-5">
+            <span className="sem-meta inline-flex rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
+              {categoria}
+            </span>
+            <h3 className="mt-2 text-lg text-ink">
+              {titulo.trim() || te('eventos.campoTitulo')}
+            </h3>
+            <p className="sem-tabular mt-1 text-xs text-muted">{fecha}</p>
+            <p className="mt-2 text-sm text-muted">
+              {descripcion.trim() || te('eventos.campoDescripcion')}
+            </p>
+          </article>
+        </section>
+      </div>
+
+      <section aria-labelledby="activos-eventos-titulo" className="space-y-3">
+        <h2 id="activos-eventos-titulo" className="text-xl text-ink">
+          {te('eventos.activosTitulo')}
+        </h2>
+
+        {listaVisible.length === 0 ? (
+          <p role="status" className="rounded-lg border border-line bg-surface p-6 text-sm text-muted">
+            {te('eventos.sinEventos')}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {listaVisible.map((ev) => (
+              <article key={ev.id} className="rounded-lg border border-line bg-surface p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="sem-meta text-xs font-semibold text-accent">{ev.categoria}</span>
+                  <span className="sem-tabular text-xs text-muted">{ev.fecha}</span>
+                </div>
+                <h3 className="mt-1 text-lg text-ink">{ev.titulo}</h3>
+                <p className="mt-2 text-sm text-muted">{ev.descripcion}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,3466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SEM · Panel Empresa y Recepción</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23FAF9F5'/%3E%3Crect x='4' y='4' width='56' height='56' rx='7' fill='none' stroke='%23A52D23' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Georgia,serif' font-size='24' font-weight='600' fill='%23252520' letter-spacing='1'%3ESEM%3C/text%3E%3C/svg%3E" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* ================================================================
+       SEM DESIGN SYSTEM · LIBRO DE MARCA + WABI-SABI DIGITAL (MA-AI)
+       ================================================================ */
+    :root {
+      --bg-paper: #F5F3ED;
+      --bg-surface: #FAF9F5;
+      --ink-primary: #252520;
+      --accent-terracotta: #A52D23;
+      --border-line: #DEDDD3;
+      --status-olive: #45624A;
+      --status-amber: #B47B2B;
+      --status-amber-text: #855818;
+      --status-clinical-red: #B42318;
+      --text-secondary: #69685E;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-editorial {
+      font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+    }
+    .h1-editorial {
+      font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+      font-weight: 400;
+      font-size: clamp(1.55rem, 1.25rem + 1.1vw, 2.15rem);
+      line-height: 1.15;
+      letter-spacing: -0.015em;
+      text-wrap: balance;
+    }
+    .h2-editorial {
+      font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+      font-weight: 400;
+      font-size: clamp(1.18rem, 1.05rem + 0.45vw, 1.45rem);
+      line-height: 1.25;
+      text-wrap: balance;
+    }
+    .meta-label {
+      font-size: 0.69rem;
+      font-weight: 600;
+      letter-spacing: 0.085em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    .washi-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-line);
+      border-radius: 6px;
+    }
+
+    /* Accessible Focus Ring */
+    :focus-visible {
+      outline: 2px solid var(--accent-terracotta);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    /* Hanko Stamps */
+    .stamp-terracotta {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border: 1.5px solid var(--accent-terracotta);
+      color: var(--accent-terracotta); background-color: rgba(165, 45, 35, 0.05);
+      font-size: 0.68rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; border-radius: 2px;
+      line-height: 1.2;
+    }
+    .stamp-olive {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border: 1.5px solid var(--status-olive);
+      color: var(--status-olive); background-color: rgba(69, 98, 74, 0.07);
+      font-size: 0.68rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; border-radius: 2px;
+      line-height: 1.2;
+    }
+    .stamp-amber {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border: 1.5px solid var(--status-amber);
+      color: var(--status-amber-text); background-color: rgba(180, 123, 43, 0.09);
+      font-size: 0.68rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; border-radius: 2px;
+      line-height: 1.2;
+    }
+    .stamp-ink {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border: 1.5px solid var(--ink-primary);
+      color: var(--ink-primary); background-color: rgba(37, 37, 32, 0.05);
+      font-size: 0.68rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; border-radius: 2px;
+      line-height: 1.2;
+    }
+
+    /* Corte de Espada Buttons */
+    .sword-ink, .sword-terracotta, .sword-olive {
+      position: relative; overflow: hidden; z-index: 1;
+      transition: color 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms ease;
+    }
+    .sword-ink { background-color: var(--bg-surface); color: var(--ink-primary); border: 1px solid var(--ink-primary); }
+    .sword-ink::before { content: ""; position: absolute; inset: 0; background-color: var(--ink-primary); transform: scaleX(0); transform-origin: left center; transition: transform 160ms cubic-bezier(0.2, 0, 0, 1); z-index: -1; }
+    .sword-ink:hover::before { transform: scaleX(1); }
+    .sword-ink:hover { color: var(--bg-surface); }
+
+    .sword-terracotta { background-color: var(--accent-terracotta); color: var(--bg-surface); border: 1px solid var(--accent-terracotta); }
+    .sword-terracotta::before { content: ""; position: absolute; inset: 0; background-color: var(--ink-primary); transform: scaleX(0); transform-origin: left center; transition: transform 160ms cubic-bezier(0.2, 0, 0, 1); z-index: -1; }
+    .sword-terracotta:hover::before { transform: scaleX(1); }
+
+    .sword-olive { background-color: var(--status-olive); color: var(--bg-surface); border: 1px solid var(--status-olive); }
+    .sword-olive::before { content: ""; position: absolute; inset: 0; background-color: var(--ink-primary); transform: scaleX(0); transform-origin: left center; transition: transform 160ms cubic-bezier(0.2, 0, 0, 1); z-index: -1; }
+    .sword-olive:hover::before { transform: scaleX(1); }
+
+    /* Accessible Tabs */
+    .sem-tablist {
+      display: flex; overflow-x: auto; gap: 0.25rem;
+      border-bottom: 1px solid var(--border-line);
+      scroll-snap-type: inline proximity; scrollbar-width: none;
+    }
+    .sem-tablist::-webkit-scrollbar { display: none; }
+    .sem-tablist [role="tab"] {
+      position: relative; flex: none; scroll-snap-align: start;
+      padding: 0.72rem 1.05rem; font-size: 0.875rem; color: var(--text-secondary);
+      background: transparent; border: none; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      transition: color 140ms ease;
+    }
+    .sem-tablist [role="tab"]:hover { color: var(--ink-primary); }
+    .sem-tablist [role="tab"][aria-selected="true"] { color: var(--ink-primary); font-weight: 600; }
+    .sem-tablist [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; inset: auto 0 0; border-block-end: 2.5px solid var(--accent-terracotta);
+    }
+
+    /* Native Modal <dialog> */
+    dialog.sem-dialog {
+      margin: auto; padding: 0; border: 1px solid var(--border-line); border-radius: 6px;
+      background-color: var(--bg-surface); color: var(--ink-primary);
+      max-width: min(640px, 94vw); width: 100%; max-height: 90dvh;
+      box-shadow: 0 24px 48px rgba(37, 37, 32, 0.16);
+      overflow-y: auto;
+    }
+    dialog.sem-dialog.dialog-sm { max-width: min(420px, 94vw); }
+    dialog.sem-dialog:modal { overscroll-behavior: contain; }
+    dialog.sem-dialog::backdrop {
+      background-color: rgba(37, 37, 32, 0.48); backdrop-filter: blur(2px);
+      overflow: hidden; overscroll-behavior: contain;
+    }
+
+    /* Inputs */
+    .sem-input {
+      width: 100%;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-line);
+      border-radius: 5px;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.875rem;
+      color: var(--ink-primary);
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+    .sem-input:focus {
+      border-color: var(--accent-terracotta);
+      background-color: #FFFFFF;
+    }
+
+    /* Segmented Pill Controls */
+    .seg-group {
+      display: inline-flex;
+      background-color: var(--bg-paper);
+      border: 1px solid var(--border-line);
+      border-radius: 5px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border-radius: 3px;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+      white-space: nowrap;
+    }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--ink-primary);
+      color: var(--bg-surface);
+    }
+
+    /* Kiosk Tactile Keypad (>= 48px target) */
+    .pin-key {
+      min-height: 54px;
+      min-width: 54px;
+      border-radius: 6px;
+      border: 1px solid var(--border-line);
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-size: 1.2rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 120ms ease, transform 80ms ease, border-color 120ms ease;
+    }
+    .pin-key:hover { border-color: var(--ink-primary); background-color: #ECEAE0; }
+    .pin-key:active { transform: scale(0.97); }
+    .pin-key:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Scanner Frame Pulse */
+    @keyframes scanLine {
+      0%, 100% { transform: translateY(10%); opacity: 0.35; }
+      50% { transform: translateY(88%); opacity: 0.9; }
+    }
+    .scan-beam {
+      animation: scanLine 2.8s ease-in-out infinite;
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake-error { animation: shakeError 280ms ease-in-out; }
+
+    @keyframes inkReveal {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-fade { animation: inkReveal 160ms cubic-bezier(0.2, 0, 0, 1); }
+
+    @media (max-width: 640px) {
+      #pay-filter-bar button,
+      #branch-selector-pills button,
+      .filter-pill {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        max-width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sword-ink::before, .sword-terracotta::before, .sword-olive::before { transition: none; }
+      .view-fade, .scan-beam, .shake-error { animation: none !important; }
+      * { scroll-behavior: auto !important; }
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-paper); }
+    ::-webkit-scrollbar-thumb { background: #CFCDBB; border-radius: 3px; }
+  </style>
+</head>
+<body class="flex flex-col">
+
+  <!-- ====================================================================
+       PANEL GERENCIAL EMPRESA (OCULTO 100% EN MODO RECEPCIÓN / KIOSCO)
+       ==================================================================== -->
+  <div id="admin-shell" class="min-h-dvh flex flex-col">
+
+    <!-- Fixed Wabi-Sabi Header -->
+    <header class="sticky top-0 z-30 bg-[#FAF9F5]/95 backdrop-blur-sm border-b border-[#DEDDD3]">
+      <div class="max-w-[1360px] mx-auto px-4 sm:px-7 py-2.5 flex flex-wrap items-center justify-between gap-3">
+
+        <!-- Left: Brand Identity -->
+        <div class="flex items-center gap-3.5 min-w-0">
+          <button type="button" onclick="switchTab('overview')" class="flex items-center gap-3 text-left group" aria-label="SEM Inicio">
+            <svg width="102" height="20" viewBox="0 0 180 34" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SEM">
+              <path d="M46 6.5H19.5C11.5 6.5 7 9.6 7 13.5C7 17.4 11.5 19.5 19.5 19.5H36.5C44.5 19.5 49 21.8 49 25.5C49 29.4 44.5 31.5 36.5 31.5H9.5" stroke="#252520" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <line x1="70" y1="6.5" x2="106" y2="6.5" stroke="#A52D23" stroke-width="5.4" stroke-linecap="round"/>
+              <line x1="70" y1="19" x2="106" y2="19" stroke="#A52D23" stroke-width="5.4" stroke-linecap="round"/>
+              <line x1="70" y1="31.5" x2="106" y2="31.5" stroke="#A52D23" stroke-width="5.4" stroke-linecap="round"/>
+              <path d="M126 31.5V7.5L150 25L174 7.5V31.5" stroke="#252520" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="h-5 w-px bg-[#DEDDD3] hidden sm:inline-block"></span>
+            <span class="flex flex-col leading-tight min-w-0">
+              <span class="text-sm font-semibold text-[#252520] truncate" data-i18n="brand_gym">Gimnasio Oficial SEM</span>
+              <span class="text-[10px] tracking-[0.09em] uppercase text-[#69685E]">Powered by SEM</span>
+            </span>
+          </button>
+        </div>
+
+        <!-- Right: Demo Switchers + Kiosk Entry + ES/EN -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <!-- Adaptive Multi-Site Demo Toggle -->
+          <div class="seg-group" role="group" aria-label="Modo de estructura del gimnasio">
+            <button type="button" id="btn-mode-single" class="seg-btn" aria-pressed="true" onclick="setOrgMode('single')" data-i18n="mode_single">1 Sede</button>
+            <button type="button" id="btn-mode-chain" class="seg-btn" aria-pressed="false" onclick="setOrgMode('chain')" data-i18n="mode_chain">Cadena (3 Sedes)</button>
+          </div>
+
+          <!-- Currency Toggle -->
+          <div class="seg-group" role="group" aria-label="Moneda">
+            <button type="button" id="btn-cur-crc" class="seg-btn" aria-pressed="true" onclick="setCurrency('CRC')">CRC ₡</button>
+            <button type="button" id="btn-cur-usd" class="seg-btn" aria-pressed="false" onclick="setCurrency('USD')">USD $</button>
+          </div>
+
+          <!-- Language Toggle -->
+          <div class="seg-group" role="group" aria-label="Idioma">
+            <button type="button" id="btn-lang-es" class="seg-btn" aria-pressed="true" onclick="setLang('es')">ES</button>
+            <button type="button" id="btn-lang-en" class="seg-btn" aria-pressed="false" onclick="setLang('en')">EN</button>
+          </div>
+
+          <!-- Isolated Kiosk Trigger -->
+          <button type="button" onclick="enterKioskMode()" class="sword-terracotta px-3.5 py-1.5 rounded text-xs font-semibold inline-flex items-center gap-1.5 min-h-[34px]">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-i18n="btn_kiosk_mode">Modo Recepción / Kiosco (PIN)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Adaptive Multi-Site Branch Bar (COMPLETELY HIDDEN IN 1 SEDE MODE — MA-AI) -->
+      <div id="multisite-bar" class="hidden border-t border-[#DEDDD3] bg-[#F5F3ED]/90">
+        <div class="max-w-[1360px] mx-auto px-4 sm:px-7 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="meta-label mr-1" data-i18n="branch_scope_label">Alcance operativo:</span>
+            <div class="flex flex-wrap items-center gap-1.5" id="branch-selector-pills" role="group" aria-label="Selector de sucursal"></div>
+          </div>
+          <span id="branch-manager-pill" class="text-xs text-[#69685E]"></span>
+        </div>
+      </div>
+
+      <!-- Primary 6-View Accessible Tablist -->
+      <nav aria-label="Secciones de gestión" class="border-t border-[#DEDDD3]/70 bg-[#FAF9F5]">
+        <div class="max-w-[1360px] mx-auto px-4 sm:px-7">
+          <div class="sem-tablist" role="tablist" id="main-tablist" aria-label="Panel Empresa SEM">
+            <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true" onclick="switchTab('overview')">
+              <span data-i18n="tab_overview">Resumen y Saturación</span>
+            </button>
+            <button type="button" role="tab" id="tab-members" aria-controls="panel-members" aria-selected="false" onclick="switchTab('members')">
+              <span data-i18n="tab_members">Miembros e Importador</span>
+              <span id="badge-members" class="px-1.5 py-0.5 text-[10px] font-bold rounded-sm bg-[#252520] text-[#FAF9F5] tabular-nums">0</span>
+            </button>
+            <button type="button" role="tab" id="tab-payments" aria-controls="panel-payments" aria-selected="false" onclick="switchTab('payments')">
+              <span data-i18n="tab_payments">Pagos Manuales</span>
+              <span id="badge-overdue" class="px-1.5 py-0.5 text-[10px] font-bold rounded-sm bg-[#A52D23] text-[#FAF9F5] tabular-nums">0</span>
+            </button>
+            <button type="button" role="tab" id="tab-inbox" aria-controls="panel-inbox" aria-selected="false" onclick="switchTab('inbox')">
+              <span data-i18n="tab_inbox">Buzón y Máquinas</span>
+              <span id="badge-inbox" class="px-1.5 py-0.5 text-[10px] font-bold rounded-sm bg-[#B47B2B] text-[#FAF9F5] tabular-nums">0</span>
+            </button>
+            <button type="button" role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false" onclick="switchTab('events')">
+              <span data-i18n="tab_events">Eventos y Promos</span>
+            </button>
+            <button type="button" role="tab" id="tab-staff" aria-controls="panel-staff" aria-selected="false" onclick="switchTab('staff')">
+              <span data-i18n="tab_staff">Personal y Carteras</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main Management Content -->
+    <main id="admin-main" class="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-7 py-6 sm:py-8">
+
+      <!-- ==============================================================
+           VIEW 1: RESUMEN Y SATURACIÓN
+           ============================================================== -->
+      <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" class="view-fade space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="meta-label mb-1" data-i18n="ov_eyebrow">Operación en tiempo real · Ma-ai</p>
+            <h1 class="h1-editorial text-[#252520]" data-i18n="ov_title">Resumen y Saturación de Sala</h1>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-[#69685E]">
+            <span class="w-2 h-2 rounded-full bg-[#45624A]"></span>
+            <span id="ov-context-caption"></span>
+          </div>
+        </div>
+
+        <!-- Max 4 Editorial KPI Cards -->
+        <div id="ov-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+        <!-- Saturation Chart + Hourly Breakdown -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-8 washi-card p-5 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="h2-editorial text-[#252520]" data-i18n="ov_chart_title">Saturación por Franja Horaria (05:00 – 21:00)</h2>
+                <p class="text-xs text-[#69685E] mt-0.5" data-i18n="ov_chart_sub">Aforo en sala (QR / Huella) cruzado con entrenadores en turno y llamados en cola.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-[11px] text-[#69685E]">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-[#252520]"></span><span data-i18n="legend_occupancy">Aforo en sala</span></span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-[#A52D23]"></span><span data-i18n="legend_peak">Franja sub-cubierta</span></span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#45624A]"></span><span data-i18n="legend_trainers">Entrenadores</span></span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#B47B2B]"></span><span data-i18n="legend_calls">Llamados cola</span></span>
+              </div>
+            </div>
+
+            <!-- Interactive SVG/CSS Bar & Coverage Chart -->
+            <div id="saturation-chart" class="pt-2"></div>
+
+            <!-- Explicit Ethical Guardrail Banner -->
+            <div class="rounded border border-[#DEDDD3] bg-[#F5F3ED] px-4 py-3 flex items-start gap-3">
+              <span class="stamp-olive shrink-0 mt-0.5" data-i18n="ethics_badge">Principio ético SEM</span>
+              <p class="text-xs text-[#252520] leading-relaxed" data-i18n="ethics_guardrail">
+                Cero calificaciones punitivas, estrellas ni puntajes individuales para entrenadores. Esta curva sirve exclusivamente para detectar franjas sub-cubiertas y equilibrar turnos en sala.
+              </p>
+            </div>
+          </div>
+
+          <!-- Side Panel: Selected Time Slot Detail + Retention List -->
+          <aside class="lg:col-span-4 space-y-4">
+            <div id="slot-detail-card" class="washi-card p-5 space-y-3"></div>
+
+            <div class="washi-card p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-editorial text-lg text-[#252520]" data-i18n="ret_title">Retención · Reactivados</h3>
+                <span id="ret-count-stamp" class="stamp-olive tabular-nums"></span>
+              </div>
+              <p class="text-xs text-[#69685E]" data-i18n="ret_sub">Miembros que retomaron asistencia tras seguimiento preventivo (≥ 14 días ausentes).</p>
+              <ul id="retention-list" class="divide-y divide-[#DEDDD3] text-sm"></ul>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==============================================================
+           VIEW 2: MIEMBROS E IMPORTADOR CSV/EXCEL (UPSERT POR CÉDULA)
+           ============================================================== -->
+      <section id="panel-members" role="tabpanel" aria-labelledby="tab-members" class="hidden view-fade space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="meta-label mb-1" data-i18n="mem_eyebrow">Padrón y migración segura · Upsert por cédula</p>
+            <h1 class="h1-editorial text-[#252520]" data-i18n="mem_title">Miembros e Importador CSV / Excel</h1>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="sword-ink px-3.5 py-2 rounded text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+              <input type="file" id="csv-file-input" accept=".csv,.xlsx,.xls" class="sr-only" onchange="handleCsvFileUpload(event)" />
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span data-i18n="mem_upload_file">Subir .CSV / .XLSX</span>
+            </label>
+            <button type="button" onclick="loadSampleImportBatch()" class="sword-terracotta px-4 py-2 rounded text-xs font-semibold inline-flex items-center gap-1.5">
+              <span data-i18n="mem_load_sample">Cargar lote de ejemplo (12 registros)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dropzone Hint -->
+        <div id="import-dropzone" class="washi-card border-dashed border-2 border-[#CFCDBB] p-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 max-w-2xl">
+            <p class="text-sm font-semibold text-[#252520]" data-i18n="mem_drop_title">Importación inteligente sin duplicados por número de cédula</p>
+            <p class="text-xs text-[#69685E]" data-i18n="mem_drop_desc">
+              Los registros nuevos generan cuenta, asignan entrenador equitativamente y preparan su QR de Acceso a la PWA. Las cédulas existentes actualizan plan y vigencia conservando 100 % intacto su historial biomecánico.
+            </p>
+          </div>
+          <span class="stamp-ink" data-i18n="mem_upsert_badge">Upsert obligatorio · Vista previa previa</span>
+        </div>
+
+        <!-- Mandatory Upsert Preview Panel (Visible when batch is loaded) -->
+        <div id="import-preview-panel" class="hidden washi-card border-l-4 border-l-[#A52D23] p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <span class="stamp-terracotta mb-1.5" data-i18n="imp_preview_stamp">Vista Previa Upsert por Cédula</span>
+              <h2 class="h2-editorial text-[#252520]" data-i18n="imp_preview_title">Revisión antes de aplicar cambios al padrón</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="cancelImportPreview()" class="px-3.5 py-2 rounded border border-[#DEDDD3] text-xs font-semibold text-[#69685E] hover:text-[#252520] hover:border-[#252520]" data-i18n="btn_cancel">Cancelar</button>
+              <button type="button" id="btn-confirm-import" onclick="confirmImportBatch()" class="sword-olive px-4 py-2 rounded text-xs font-semibold" data-i18n="imp_confirm_btn">Confirmar importación</button>
+            </div>
+          </div>
+
+          <!-- Preview Summary Counters -->
+          <div id="import-summary-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+          <!-- Preview Table -->
+          <div class="overflow-x-auto border border-[#DEDDD3] rounded">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead class="bg-[#F5F3ED] border-b border-[#DEDDD3] text-[#69685E]">
+                <tr>
+                  <th class="py-2.5 px-3 w-10 text-center" data-i18n="col_include">Inc.</th>
+                  <th class="py-2.5 px-3" data-i18n="col_cedula">Cédula</th>
+                  <th class="py-2.5 px-3" data-i18n="col_name">Miembro</th>
+                  <th class="py-2.5 px-3 multisite-col hidden" data-i18n="col_branch">Sede</th>
+                  <th class="py-2.5 px-3" data-i18n="col_expiry">Vigencia</th>
+                  <th class="py-2.5 px-3" data-i18n="col_action_result">Acción Upsert</th>
+                </tr>
+              </thead>
+              <tbody id="import-preview-tbody" class="divide-y divide-[#DEDDD3] bg-[#FAF9F5]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Live Members Directory -->
+        <div class="washi-card p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="h2-editorial text-[#252520]" data-i18n="mem_dir_title">Directorio Activo de Miembros</h2>
+            <div class="w-full sm:w-72">
+              <label for="members-search" class="sr-only" data-i18n="search_member_placeholder">Buscar por nombre o cédula</label>
+              <input id="members-search" type="search" class="sem-input" oninput="renderMembers()" data-i18n-placeholder="search_member_placeholder" placeholder="Buscar por nombre o cédula..." />
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead class="border-b border-[#DEDDD3] text-xs uppercase tracking-wider text-[#69685E]">
+                <tr>
+                  <th class="py-2.5 px-3" data-i18n="col_name">Miembro</th>
+                  <th class="py-2.5 px-3" data-i18n="col_cedula">Cédula</th>
+                  <th class="py-2.5 px-3 multisite-col hidden" data-i18n="col_branch">Sede</th>
+                  <th class="py-2.5 px-3" data-i18n="col_trainer">Entrenador</th>
+                  <th class="py-2.5 px-3" data-i18n="col_status">Membresía</th>
+                  <th class="py-2.5 px-3" data-i18n="col_pwa_history">QR PWA / Historial</th>
+                </tr>
+              </thead>
+              <tbody id="members-tbody" class="divide-y divide-[#DEDDD3]"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==============================================================
+           VIEW 3: PAGOS MANUALES (ESTRICTAMENTE SIN IA)
+           ============================================================== -->
+      <section id="panel-payments" role="tabpanel" aria-labelledby="tab-payments" class="hidden view-fade space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <p class="meta-label" data-i18n="pay_eyebrow">Conciliación financiera local</p>
+              <span class="stamp-ink" data-i18n="pay_no_ai_stamp">100 % Manual · Sin IA ni OCR</span>
+            </div>
+            <h1 class="h1-editorial text-[#252520]" data-i18n="pay_title">Control Manual de Pagos y Membresías</h1>
+          </div>
+          <button type="button" onclick="openPaymentModal()" class="sword-terracotta px-4 py-2 rounded text-xs font-semibold inline-flex items-center gap-1.5">
+            <span>+</span>
+            <span data-i18n="pay_register_btn">Registrar pago manual</span>
+          </button>
+        </div>
+
+        <!-- Explicit Manual Rule Notice (Zero AI / Zero OCR) -->
+        <div class="washi-card bg-[#F5F3ED] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#252520]">
+          <p data-i18n="pay_no_ai_notice">
+            Regla operativa SEM: todo cobro (SINPE, transferencia, efectivo o tarjeta) se verifica y registra manualmente con número de referencia. No se utiliza IA ni lectura OCR sobre comprobantes.
+          </p>
+          <span id="pay-month-total" class="font-semibold tabular-nums text-[#45624A]"></span>
+        </div>
+
+        <!-- Filters + Search -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1.5" id="pay-filter-bar" role="group" aria-label="Filtrar estado de membresía"></div>
+          <div class="w-full sm:w-72">
+            <label for="payments-search" class="sr-only" data-i18n="search_member_placeholder">Buscar por nombre o cédula</label>
+            <input id="payments-search" type="search" class="sem-input" oninput="renderPayments()" data-i18n-placeholder="search_member_placeholder" placeholder="Buscar por nombre o cédula..." />
+          </div>
+        </div>
+
+        <!-- Member Billing Status Table -->
+        <div class="washi-card p-5 space-y-3">
+          <h2 class="h2-editorial text-[#252520]" data-i18n="pay_members_status_title">Estado de Vigencia por Miembro</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead class="border-b border-[#DEDDD3] text-xs uppercase tracking-wider text-[#69685E]">
+                <tr>
+                  <th class="py-2.5 px-3" data-i18n="col_name">Miembro</th>
+                  <th class="py-2.5 px-3" data-i18n="col_cedula">Cédula</th>
+                  <th class="py-2.5 px-3 multisite-col hidden" data-i18n="col_branch">Sede</th>
+                  <th class="py-2.5 px-3" data-i18n="col_expiry">Vencimiento</th>
+                  <th class="py-2.5 px-3" data-i18n="col_status">Estado</th>
+                  <th class="py-2.5 px-3 text-right" data-i18n="col_action">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="payments-members-tbody" class="divide-y divide-[#DEDDD3]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Manual Ledger History -->
+        <div class="washi-card p-5 space-y-3">
+          <h2 class="h2-editorial text-[#252520]" data-i18n="pay_ledger_title">Bitácora de Movimientos Manuales</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead class="border-b border-[#DEDDD3] text-xs uppercase tracking-wider text-[#69685E]">
+                <tr>
+                  <th class="py-2.5 px-3" data-i18n="col_date">Fecha</th>
+                  <th class="py-2.5 px-3" data-i18n="col_name">Miembro</th>
+                  <th class="py-2.5 px-3 multisite-col hidden" data-i18n="col_branch">Sede</th>
+                  <th class="py-2.5 px-3" data-i18n="col_method">Método</th>
+                  <th class="py-2.5 px-3" data-i18n="col_ref">Referencia manual</th>
+                  <th class="py-2.5 px-3 text-right" data-i18n="col_amount">Monto</th>
+                  <th class="py-2.5 px-3 text-right" data-i18n="col_receipt_void">Respaldo / Control</th>
+                </tr>
+              </thead>
+              <tbody id="payments-ledger-tbody" class="divide-y divide-[#DEDDD3]"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==============================================================
+           VIEW 4: BUZÓN Y MÁQUINAS (3 SUB-PESTAÑAS)
+           ============================================================== -->
+      <section id="panel-inbox" role="tabpanel" aria-labelledby="tab-inbox" class="hidden view-fade space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="meta-label mb-1" data-i18n="inb_eyebrow">Mantenimiento, voz del cliente y protocolo ético</p>
+            <h1 class="h1-editorial text-[#252520]" data-i18n="inb_title">Buzón Operativo y Estado de Máquinas</h1>
+          </div>
+          <button type="button" onclick="openDialog('dialog-machine-report')" class="sword-ink px-3.5 py-2 rounded text-xs font-semibold" data-i18n="inb_add_machine_btn">+ Reportar avería de máquina</button>
+        </div>
+
+        <!-- 3 Sub-Tabs -->
+        <div class="sem-tablist" role="tablist" aria-label="Categorías del buzón">
+          <button type="button" role="tab" id="subtab-machines" aria-controls="subpanel-machines" aria-selected="true" onclick="switchInboxSubtab('machines')">
+            <span data-i18n="inb_tab_machines">Máquinas y Equipos</span>
+            <span id="badge-sub-machines" class="px-1.5 py-0.5 text-[10px] font-bold rounded-sm bg-[#A52D23] text-[#FAF9F5] tabular-nums">0</span>
+          </button>
+          <button type="button" role="tab" id="subtab-comments" aria-controls="subpanel-comments" aria-selected="false" onclick="switchInboxSubtab('comments')">
+            <span data-i18n="inb_tab_comments">Comentarios del Servicio</span>
+            <span id="badge-sub-comments" class="px-1.5 py-0.5 text-[10px] font-bold rounded-sm bg-[#252520] text-[#FAF9F5] tabular-nums">0</span>
+          </button>
+          <button type="button" role="tab" id="subtab-complaints" aria-controls="subpanel-complaints" aria-selected="false" onclick="switchInboxSubtab('complaints')">
+            <span data-i18n="inb_tab_complaints">Denuncias Anónimas (Solo Gerencia)</span>
+            <span id="badge-sub-complaints" class="px-1.5 py-0.5 text-[10px] font-bold rounded-sm bg-[#B47B2B] text-[#FAF9F5] tabular-nums">0</span>
+          </button>
+        </div>
+
+        <!-- Subpanel A: Máquinas -->
+        <div id="subpanel-machines" role="tabpanel" aria-labelledby="subtab-machines" class="space-y-4">
+          <div class="text-xs text-[#69685E] flex flex-wrap items-center justify-between gap-2">
+            <span data-i18n="inb_machines_hint">Reportes consolidados por equipo (anti-spam +1). Al marcar "Confirmada en Reparación", la app del cliente activa automáticamente el ejercicio alternativo equivalente.</span>
+          </div>
+          <div id="machines-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Subpanel B: Comentarios del servicio -->
+        <div id="subpanel-comments" role="tabpanel" aria-labelledby="subtab-comments" class="hidden space-y-4">
+          <div class="washi-card bg-[#F5F3ED] px-4 py-3 flex items-center gap-3 text-xs text-[#252520]">
+            <span class="stamp-olive shrink-0" data-i18n="inb_direct_stamp">Canal directo</span>
+            <span data-i18n="inb_comments_notice">Estos comentarios viajan directamente de Cliente → Empresa. Nunca son visibles para el entrenador asignado.</span>
+          </div>
+          <div id="comments-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Subpanel C: Denuncias Anónimas (Solo Gerencia) -->
+        <div id="subpanel-complaints" role="tabpanel" aria-labelledby="subtab-complaints" class="hidden space-y-4">
+          <div class="washi-card border-l-4 border-l-[#A52D23] px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="stamp-terracotta" data-i18n="inb_mgmt_only_stamp">🔒 Solo Gerencia</span>
+              <p class="text-xs text-[#252520]" data-i18n="inb_complaints_notice">Buzón confidencial de convivencia y prevención de acoso. Identidad protegida criptográficamente como "Anónimo verificado". Oculto en Modo Recepción.</p>
+            </div>
+          </div>
+          <div id="complaints-list" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- ==============================================================
+           VIEW 5: EVENTOS Y PROMOS
+           ============================================================== -->
+      <section id="panel-events" role="tabpanel" aria-labelledby="tab-events" class="hidden view-fade space-y-6">
+        <div>
+          <p class="meta-label mb-1" data-i18n="ev_eyebrow">Comunicación editorial al miembro</p>
+          <h1 class="h1-editorial text-[#252520]" data-i18n="ev_title">Eventos, Retos y Promociones</h1>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Events List -->
+          <div class="lg:col-span-7 space-y-3" id="events-list"></div>
+
+          <!-- Creator Form + Live Client Card Preview -->
+          <div class="lg:col-span-5 space-y-5">
+            <form id="event-form" onsubmit="handleCreateEvent(event)" class="washi-card p-5 space-y-3.5">
+              <h2 class="h2-editorial text-[#252520]" data-i18n="ev_form_title">Nueva Publicación</h2>
+
+              <div>
+                <label for="ev-title-input" class="meta-label block mb-1" data-i18n="ev_lbl_title">Título</label>
+                <input id="ev-title-input" type="text" required class="sem-input" oninput="updateEventPreview()" data-i18n-placeholder="ev_ph_title" placeholder="Ej. Clínica de Técnica de Sentadilla" />
+              </div>
+
+              <div>
+                <label for="ev-desc-input" class="meta-label block mb-1" data-i18n="ev_lbl_desc">Descripción breve</label>
+                <textarea id="ev-desc-input" rows="2" required class="sem-input" oninput="updateEventPreview()" data-i18n-placeholder="ev_ph_desc" placeholder="Sesión grupal gratuita de movilidad y mecánica de cadera..."></textarea>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="ev-tag-input" class="meta-label block mb-1" data-i18n="ev_lbl_tag">Etiqueta</label>
+                  <select id="ev-tag-input" class="sem-input" onchange="updateEventPreview()">
+                    <option value="Evento">Evento</option>
+                    <option value="Reto">Reto</option>
+                    <option value="Horario">Horario</option>
+                    <option value="Promo">Promo</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="ev-date-input" class="meta-label block mb-1" data-i18n="ev_lbl_date">Fecha / Vigencia</label>
+                  <input id="ev-date-input" type="date" required value="2026-12-18" class="sem-input" onchange="updateEventPreview()" />
+                </div>
+              </div>
+
+              <!-- Scope selector ONLY visible in Chain (3 Sedes) mode -->
+              <div id="ev-scope-group" class="hidden">
+                <label for="ev-scope-input" class="meta-label block mb-1" data-i18n="ev_lbl_scope">Alcance de publicación</label>
+                <select id="ev-scope-input" class="sem-input" onchange="updateEventPreview()">
+                  <option value="all">Toda la cadena (3 sedes)</option>
+                  <option value="central">Solo Sede Central</option>
+                  <option value="escazu">Solo Sede Escazú</option>
+                  <option value="heredia">Solo Sede Heredia</option>
+                </select>
+              </div>
+
+              <button type="submit" class="sword-terracotta w-full py-2.5 rounded text-xs font-semibold" data-i18n="ev_submit_btn">Publicar en app de miembros</button>
+            </form>
+
+            <!-- Miniature Client PWA Card Preview -->
+            <div class="space-y-2">
+              <p class="meta-label" data-i18n="ev_preview_heading">Vista previa · Tarjeta en PWA del Cliente</p>
+              <div id="event-live-preview" class="washi-card p-4 border-l-4 border-l-[#A52D23] space-y-2"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==============================================================
+           VIEW 6: PERSONAL Y CARTERAS (REASIGNACIÓN EN 2 CLICS)
+           ============================================================== -->
+      <section id="panel-staff" role="tabpanel" aria-labelledby="tab-staff" class="hidden view-fade space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="meta-label mb-1" data-i18n="st_eyebrow">Continuidad de acompañamiento sin clientes huérfanos</p>
+            <h1 class="h1-editorial text-[#252520]" data-i18n="st_title">Personal y Reasignación de Carteras</h1>
+          </div>
+          <span class="stamp-olive" data-i18n="st_guarantee_stamp">100 % historial biomecánico conservado</span>
+        </div>
+
+        <!-- Branch Managers Block (HIDDEN IN 1 SEDE MODE — MA-AI) -->
+        <div id="branch-managers-block" class="hidden washi-card p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="h2-editorial text-[#252520]" data-i18n="st_managers_title">Encargados por Sucursal</h2>
+              <p class="text-xs text-[#69685E]" data-i18n="st_managers_sub">Asigna o actualiza al responsable operativo de cada sede de la cadena.</p>
+            </div>
+          </div>
+          <div id="branch-managers-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+        </div>
+
+        <!-- Trainers Portfolio Grid -->
+        <div id="trainers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ====================================================================
+       MODO RECEPCIÓN / KIOSCO AISLADO CON PIN DE 4 DÍGITOS
+       (100% SIN FINANZAS GERENCIALES, SIN DENUNCIAS ANÓNIMAS, SIN AJUSTES)
+       ==================================================================== -->
+  <div id="kiosk-shell" class="hidden min-h-dvh flex flex-col bg-[#F5F3ED]">
+    <header class="sticky top-0 z-30 bg-[#252520] text-[#FAF9F5] border-b border-[#3A3A32]">
+      <div class="max-w-[1360px] mx-auto px-4 sm:px-7 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5">
+          <!-- Light SEM Mark for Kiosk Header -->
+          <svg width="92" height="18" viewBox="0 0 180 34" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SEM">
+            <path d="M46 6.5H19.5C11.5 6.5 7 9.6 7 13.5C7 17.4 11.5 19.5 19.5 19.5H36.5C44.5 19.5 49 21.8 49 25.5C49 29.4 44.5 31.5 36.5 31.5H9.5" stroke="#FAF9F5" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="70" y1="6.5" x2="106" y2="6.5" stroke="#A52D23" stroke-width="5.4" stroke-linecap="round"/>
+            <line x1="70" y1="19" x2="106" y2="19" stroke="#A52D23" stroke-width="5.4" stroke-linecap="round"/>
+            <line x1="70" y1="31.5" x2="106" y2="31.5" stroke="#A52D23" stroke-width="5.4" stroke-linecap="round"/>
+            <path d="M126 31.5V7.5L150 25L174 7.5V31.5" stroke="#FAF9F5" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="h-5 w-px bg-[#FAF9F5]/20"></span>
+          <div class="leading-tight">
+            <p class="text-xs font-semibold tracking-wider uppercase text-[#FAF9F5]" data-i18n="kiosk_header_title">Modo Recepción / Kiosco</p>
+            <p class="text-[11px] text-[#DEDDD3]"><span id="kiosk-branch-label"></span> · <span id="kiosk-clock" class="tabular-nums"></span></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <!-- ES / EN inside Kiosk -->
+          <div class="inline-flex bg-[#3A3A32] rounded p-0.5 gap-0.5" role="group" aria-label="Idioma Kiosco">
+            <button type="button" id="kiosk-lang-es" onclick="setLang('es')" class="px-2.5 py-1 text-xs font-semibold rounded">ES</button>
+            <button type="button" id="kiosk-lang-en" onclick="setLang('en')" class="px-2.5 py-1 text-xs font-semibold rounded">EN</button>
+          </div>
+
+          <button type="button" onclick="openPinExitModal()" class="px-3.5 py-2 rounded border border-[#FAF9F5]/40 hover:bg-[#FAF9F5] hover:text-[#252520] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-i18n="kiosk_exit_pin">Salir a Gerencia (PIN)</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-7 py-6 space-y-5">
+      <h1 class="sr-only" data-i18n="kiosk_header_title">Modo Recepción / Kiosco</h1>
+
+      <!-- Isolation Notice Strip -->
+      <div class="washi-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#69685E]">
+        <span data-i18n="kiosk_isolation_note">Entorno de mostrador aislado: finanzas gerenciales, importador y denuncias anónimas bloqueados por PIN.</span>
+        <span class="font-semibold text-[#252520]" data-i18n="kiosk_powered">Gimnasio Oficial SEM · Powered by SEM</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column: QR Scanner + Cédula Contingency + Biometric Slot -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- QR de Entrada / Asistencia Scanner -->
+          <div class="washi-card p-5 space-y-4">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="meta-label" data-i18n="kiosk_qr_eyebrow">Control de puerta en vivo</p>
+                <h2 class="h2-editorial text-[#252520]" data-i18n="kiosk_qr_title">Escáner QR de Entrada / Asistencia</h2>
+              </div>
+              <span class="stamp-olive" data-i18n="kiosk_qr_rot">Rotativo 60 s</span>
+            </div>
+
+            <!-- Explicit distinction vs QR de Acceso a la PWA -->
+            <p class="text-xs text-[#69685E] bg-[#F5F3ED] border border-[#DEDDD3] rounded px-3 py-2" data-i18n="kiosk_qr_diff">
+              Escanea el <strong>QR de Entrada / Asistencia</strong> del miembro. Es distinto del <em>QR de Acceso a la PWA</em> (que solo sirve para abrir o instalar la app).
+            </p>
+
+            <!-- Scanner Reticle -->
+            <div class="relative rounded-md bg-[#252520] text-[#FAF9F5] h-44 flex flex-col items-center justify-center overflow-hidden border border-[#252520]">
+              <div class="relative w-32 h-32">
+                <span class="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-[#FAF9F5]"></span>
+                <span class="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-[#FAF9F5]"></span>
+                <span class="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-[#FAF9F5]"></span>
+                <span class="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-[#FAF9F5]"></span>
+                <div class="scan-beam absolute inset-x-1 h-0.5 bg-[#A52D23] shadow-[0_0_8px_#A52D23]"></div>
+                <div class="inset-0 absolute flex items-center justify-center opacity-25">
+                  <svg class="w-16 h-16" fill="none" stroke="currentColor" stroke-width="1.3" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zm4 4h3v3h-3zm-4 2h2"/></svg>
+                </div>
+              </div>
+              <span class="mt-2 text-[11px] tracking-widest uppercase text-[#DEDDD3]" data-i18n="kiosk_scanner_ready">Cámara lista · Presente QR de Entrada</span>
+            </div>
+
+            <!-- 4 Quick Simulation Buttons -->
+            <div class="space-y-1.5">
+              <p class="meta-label" data-i18n="kiosk_sim_label">Simulaciones rápidas de puerta</p>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="simulateKioskScan('green')" class="px-3 py-2.5 rounded border border-[#45624A] bg-[#45624A]/10 text-[#45624A] hover:bg-[#45624A] hover:text-[#FAF9F5] text-xs font-semibold transition-colors text-left" data-i18n="sim_qr_green">Simular QR Verde</button>
+                <button type="button" onclick="simulateKioskScan('amber')" class="px-3 py-2.5 rounded border border-[#B47B2B] bg-[#B47B2B]/10 text-[#855818] hover:bg-[#B47B2B] hover:text-[#FAF9F5] text-xs font-semibold transition-colors text-left" data-i18n="sim_qr_amber">Simular QR Ámbar</button>
+                <button type="button" onclick="simulateKioskScan('terracotta')" class="px-3 py-2.5 rounded border border-[#A52D23] bg-[#A52D23]/10 text-[#A52D23] hover:bg-[#A52D23] hover:text-[#FAF9F5] text-xs font-semibold transition-colors text-left" data-i18n="sim_qr_terracotta">Simular QR Terracota</button>
+                <button type="button" onclick="simulateKioskScan('sub_trainer')" class="px-3 py-2.5 rounded border border-[#252520] bg-[#252520]/5 text-[#252520] hover:bg-[#252520] hover:text-[#FAF9F5] text-xs font-semibold transition-colors text-left" data-i18n="sim_sub_trainer">Simular Entrenador Suplente</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cédula Instant Search Contingency -->
+          <div class="washi-card p-5 space-y-3">
+            <label for="kiosk-cedula-input" class="meta-label block" data-i18n="kiosk_cedula_title">Contingencia · Búsqueda por cédula o nombre</label>
+            <input id="kiosk-cedula-input" type="search" class="sem-input" oninput="renderKioskSearch()" data-i18n-placeholder="kiosk_cedula_ph" placeholder="Ej. 1-1428-0391 o Sofía..." />
+            <div id="kiosk-search-results" class="space-y-1.5"></div>
+          </div>
+
+          <!-- Biometric Slot (v1.0 Adapter Prepared) -->
+          <div class="washi-card p-5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-full bg-[#F5F3ED] border border-[#DEDDD3] flex items-center justify-center text-[#69685E] shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04.054-.09A13.916 13.916 0 0 0 8 11a4 4 0 1 1 8 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0 0 15.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 0 0 8 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/></svg>
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-[#252520]" data-i18n="kiosk_bio_title">Slot Biométrico (Huella Digital)</p>
+                <p class="text-xs text-[#69685E]" data-i18n="kiosk_bio_desc">Adaptador preparado — sin SDK físico en v1.0</p>
+              </div>
+            </div>
+            <button type="button" onclick="simulateBiometricRead()" class="sword-ink px-3.5 py-2 rounded text-xs font-semibold" data-i18n="kiosk_bio_btn">Simular lectura biométrica</button>
+          </div>
+        </div>
+
+        <!-- Right Column: 4-Second Verification Card + Live Log + Trainer Shift Controls -->
+        <div class="lg:col-span-7 space-y-4">
+          <!-- 4-Second Anti-Impersonation Verification Card -->
+          <div id="kiosk-verification-stage" class="washi-card p-6 min-h-[280px] flex flex-col justify-center"></div>
+
+          <!-- Trainer Shift Check-In / End-of-Shift Quick Bar -->
+          <div class="washi-card p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="meta-label" data-i18n="kiosk_trainer_shifts">Turnos de Entrenadores en Sede (Ingreso / Fin de turno)</p>
+            </div>
+            <div id="kiosk-trainer-bar" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- Live Door Access Log -->
+          <div class="washi-card p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="h2-editorial text-[#252520]" data-i18n="kiosk_log_title">Bitácora de Ingresos en Vivo</h2>
+              <span id="kiosk-log-count" class="meta-label tabular-nums"></span>
+            </div>
+            <ul id="kiosk-log-list" class="divide-y divide-[#DEDDD3] text-sm"></ul>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ====================================================================
+       MODALES ACCESIBLES (<dialog>)
+       ==================================================================== -->
+
+  <!-- Modal 1: Registrar Pago Manual (100% SIN IA — compartido Empresa y Kiosco) -->
+  <dialog id="dialog-payment" class="sem-dialog" aria-labelledby="dlg-pay-title">
+    <form id="manual-payment-form" onsubmit="handleSaveManualPayment(event)" class="p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-[#DEDDD3] pb-3">
+        <div>
+          <span class="stamp-ink mb-1" data-i18n="pay_no_ai_stamp">100 % Manual · Sin IA ni OCR</span>
+          <h2 id="dlg-pay-title" class="h2-editorial text-[#252520]" data-i18n="dlg_pay_title">Registrar Pago Manual</h2>
+        </div>
+        <button type="button" onclick="closeDialog('dialog-payment')" class="text-[#69685E] hover:text-[#252520] text-lg px-2 py-1" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="pay-member-select" class="meta-label block mb-1" data-i18n="col_name">Miembro</label>
+          <select id="pay-member-select" required class="sem-input"></select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="pay-currency-select" class="meta-label block mb-1" data-i18n="dlg_pay_currency">Moneda</label>
+            <select id="pay-currency-select" class="sem-input" onchange="syncPaymentDefaultAmount()">
+              <option value="CRC">CRC ₡ (Colones)</option>
+              <option value="USD">USD $ (Dólares)</option>
+            </select>
+          </div>
+          <div>
+            <label for="pay-amount-input" class="meta-label block mb-1" data-i18n="col_amount">Monto</label>
+            <input id="pay-amount-input" type="number" min="1" step="any" required value="35000" class="sem-input tabular-nums" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="pay-method-select" class="meta-label block mb-1" data-i18n="col_method">Método de pago</label>
+            <select id="pay-method-select" class="sem-input">
+              <option value="SINPE">SINPE Móvil</option>
+              <option value="Transferencia">Transferencia bancaria</option>
+              <option value="Efectivo">Efectivo en mostrador</option>
+              <option value="Tarjeta">Tarjeta / Datáfono</option>
+            </select>
+          </div>
+          <div>
+            <label for="pay-ref-input" class="meta-label block mb-1" data-i18n="col_ref">Referencia manual</label>
+            <input id="pay-ref-input" type="text" required class="sem-input" placeholder="Ej. SINPE-884120" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="pay-expiry-input" class="meta-label block mb-1" data-i18n="dlg_pay_new_expiry">Nueva fecha de vigencia</label>
+            <input id="pay-expiry-input" type="date" required value="2027-01-03" class="sem-input" />
+          </div>
+          <div>
+            <label for="pay-file-input" class="meta-label block mb-1" data-i18n="dlg_pay_attachment">Respaldo opcional (solo archivo)</label>
+            <input id="pay-file-input" type="file" accept=".pdf,.png,.jpg,.jpeg" class="sem-input text-xs py-1.5" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-[#DEDDD3]">
+        <button type="button" onclick="closeDialog('dialog-payment')" class="px-4 py-2 rounded border border-[#DEDDD3] text-xs font-semibold text-[#69685E]" data-i18n="btn_cancel">Cancelar</button>
+        <button type="submit" class="sword-olive px-5 py-2 rounded text-xs font-semibold" data-i18n="dlg_pay_submit">Confirmar pago manual</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 2: Anular Pago Manual -->
+  <dialog id="dialog-void" class="sem-dialog dialog-sm" aria-labelledby="dlg-void-title">
+    <form onsubmit="handleConfirmVoid(event)" class="p-6 space-y-4">
+      <div class="flex items-start justify-between gap-2 border-b border-[#DEDDD3] pb-3">
+        <h2 id="dlg-void-title" class="h2-editorial text-[#252520]" data-i18n="dlg_void_title">Anular Movimiento Manual</h2>
+        <button type="button" onclick="closeDialog('dialog-void')" class="text-[#69685E] hover:text-[#252520] px-2" aria-label="Cerrar">✕</button>
+      </div>
+      <p id="void-summary" class="text-xs text-[#69685E]"></p>
+      <div>
+        <label for="void-reason-input" class="meta-label block mb-1" data-i18n="dlg_void_reason">Motivo de anulación (obligatorio)</label>
+        <input id="void-reason-input" type="text" required class="sem-input" data-i18n-placeholder="dlg_void_ph" placeholder="Ej. Referencia duplicada o error de monto" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeDialog('dialog-void')" class="px-3.5 py-2 rounded border border-[#DEDDD3] text-xs font-semibold text-[#69685E]" data-i18n="btn_cancel">Cancelar</button>
+        <button type="submit" class="sword-terracotta px-4 py-2 rounded text-xs font-semibold" data-i18n="dlg_void_confirm">Anular movimiento</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 3: Reasignación de Cartera en 2 Clics -->
+  <dialog id="dialog-reassign" class="sem-dialog" aria-labelledby="dlg-reassign-title">
+    <form onsubmit="handleConfirmReassign(event)" class="p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-[#DEDDD3] pb-3">
+        <div>
+          <span class="stamp-olive mb-1" data-i18n="dlg_re_step">Paso 2 de 2 · Cero clientes huérfanos</span>
+          <h2 id="dlg-reassign-title" class="h2-editorial text-[#252520]" data-i18n="dlg_re_title">Reasignar Cartera de Entrenador</h2>
+        </div>
+        <button type="button" onclick="closeDialog('dialog-reassign')" class="text-[#69685E] hover:text-[#252520] px-2" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="reassign-source-info" class="rounded bg-[#F5F3ED] border border-[#DEDDD3] px-4 py-3 text-xs text-[#252520]"></div>
+
+      <!-- Modality: Permanent vs Temporary -->
+      <div class="space-y-2">
+        <p class="meta-label" data-i18n="dlg_re_modality">Modalidad de reasignación</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="washi-card p-3 flex items-start gap-2.5 cursor-pointer has-[:checked]:border-[#A52D23] has-[:checked]:bg-[#A52D23]/5">
+            <input type="radio" name="reassign-modality" value="permanent" checked onchange="toggleReassignReturnDate()" class="mt-0.5 accent-[#A52D23]" />
+            <span>
+              <span class="block text-sm font-semibold text-[#252520]" data-i18n="dlg_re_perm">Permanente</span>
+              <span class="block text-xs text-[#69685E]" data-i18n="dlg_re_perm_desc">Baja laboral o traslado definitivo de sede.</span>
+            </span>
+          </label>
+          <label class="washi-card p-3 flex items-start gap-2.5 cursor-pointer has-[:checked]:border-[#A52D23] has-[:checked]:bg-[#A52D23]/5">
+            <input type="radio" name="reassign-modality" value="temporary" onchange="toggleReassignReturnDate()" class="mt-0.5 accent-[#A52D23]" />
+            <span>
+              <span class="block text-sm font-semibold text-[#252520]" data-i18n="dlg_re_temp">Temporal</span>
+              <span class="block text-xs text-[#69685E]" data-i18n="dlg_re_temp_desc">Vacaciones o incapacidad con fecha de regreso.</span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div id="reassign-return-wrap" class="hidden">
+        <label for="reassign-return-date" class="meta-label block mb-1" data-i18n="dlg_re_return_date">Fecha estimada de regreso</label>
+        <input id="reassign-return-date" type="date" value="2026-12-20" class="sem-input" />
+      </div>
+
+      <!-- Destination: Equitable vs Specific Trainer -->
+      <div class="space-y-2">
+        <p class="meta-label" data-i18n="dlg_re_dest">Destino de los miembros</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="washi-card p-3 flex items-start gap-2.5 cursor-pointer has-[:checked]:border-[#45624A] has-[:checked]:bg-[#45624A]/5">
+            <input type="radio" name="reassign-dest" value="equitable" checked onchange="toggleReassignTargetSelect()" class="mt-0.5 accent-[#45624A]" />
+            <span>
+              <span class="block text-sm font-semibold text-[#252520]" data-i18n="dlg_re_eq">Reparto equitativo automático</span>
+              <span class="block text-xs text-[#69685E]" data-i18n="dlg_re_eq_desc">Balancea la carga entre entrenadores activos.</span>
+            </span>
+          </label>
+          <label class="washi-card p-3 flex items-start gap-2.5 cursor-pointer has-[:checked]:border-[#45624A] has-[:checked]:bg-[#45624A]/5">
+            <input type="radio" name="reassign-dest" value="specific" onchange="toggleReassignTargetSelect()" class="mt-0.5 accent-[#45624A]" />
+            <span>
+              <span class="block text-sm font-semibold text-[#252520]" data-i18n="dlg_re_spec">Entrenador específico</span>
+              <span class="block text-xs text-[#69685E]" data-i18n="dlg_re_spec_desc">Transfiere la cartera completa a una persona.</span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div id="reassign-specific-wrap" class="hidden">
+        <label for="reassign-target-select" class="meta-label block mb-1" data-i18n="dlg_re_pick_trainer">Seleccionar entrenador destino</label>
+        <select id="reassign-target-select" class="sem-input" onchange="updateReassignPreview()"></select>
+      </div>
+
+      <div id="reassign-distribution-preview" class="text-xs text-[#45624A] bg-[#45624A]/8 border border-[#45624A]/30 rounded px-3.5 py-2.5"></div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-[#DEDDD3]">
+        <button type="button" onclick="closeDialog('dialog-reassign')" class="px-4 py-2 rounded border border-[#DEDDD3] text-xs font-semibold text-[#69685E]" data-i18n="btn_cancel">Cancelar</button>
+        <button type="submit" class="sword-olive px-5 py-2 rounded text-xs font-semibold" data-i18n="dlg_re_confirm">Confirmar reasignación</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 4: PIN de 4 Dígitos para salir de Recepción / Kiosco -->
+  <dialog id="dialog-pin" class="sem-dialog dialog-sm" aria-labelledby="dlg-pin-title">
+    <div class="p-6 space-y-4">
+      <div class="flex items-start justify-between gap-2 border-b border-[#DEDDD3] pb-3">
+        <div>
+          <p class="meta-label" data-i18n="pin_eyebrow">Seguridad de mostrador</p>
+          <h2 id="dlg-pin-title" class="h2-editorial text-[#252520]" data-i18n="pin_title">PIN de Gerencia (4 dígitos)</h2>
+        </div>
+        <button type="button" onclick="closeDialog('dialog-pin')" class="text-[#69685E] hover:text-[#252520] px-2" aria-label="Cerrar">✕</button>
+      </div>
+
+      <p class="text-xs text-[#69685E] bg-[#F5F3ED] border border-[#DEDDD3] rounded px-3 py-2" data-i18n="pin_demo_note">
+        Nota de prototipo: el PIN de demostración es <strong class="text-[#252520] tabular-nums">1234</strong>.
+      </p>
+
+      <!-- 4 PIN Dots -->
+      <div id="pin-dots" class="flex items-center justify-center gap-4 py-2" aria-live="polite"></div>
+      <p id="pin-error-msg" role="alert" class="text-xs text-center font-semibold text-[#A52D23] min-h-[18px]"></p>
+
+      <!-- Tactile Numeric Keypad (>= 48px) -->
+      <div class="grid grid-cols-3 gap-2.5" id="pin-keypad">
+        <button type="button" class="pin-key" onclick="pressPinDigit('1')">1</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit('2')">2</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit('3')">3</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit('4')">4</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit('5')">5</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit('6')">6</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit('7')">7</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit('8')">8</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit('9')">9</button>
+        <button type="button" class="pin-key text-sm" onclick="clearPin()" data-i18n="pin_clear">Limpiar</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit('0')">0</button>
+        <button type="button" class="pin-key text-base" onclick="backspacePin()" aria-label="Borrar último dígito">⌫</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal 5: Reportar nueva avería de máquina -->
+  <dialog id="dialog-machine-report" class="sem-dialog dialog-sm" aria-labelledby="dlg-mach-title">
+    <form onsubmit="handleAddMachineIssue(event)" class="p-6 space-y-4">
+      <div class="flex items-start justify-between gap-2 border-b border-[#DEDDD3] pb-3">
+        <h2 id="dlg-mach-title" class="h2-editorial text-[#252520]" data-i18n="dlg_mach_title">Reportar Avería de Máquina</h2>
+        <button type="button" onclick="closeDialog('dialog-machine-report')" class="text-[#69685E] hover:text-[#252520] px-2" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="mach-name-input" class="meta-label block mb-1" data-i18n="dlg_mach_name">Equipo / Máquina</label>
+          <input id="mach-name-input" type="text" required class="sem-input" placeholder="Ej. Polea Alta #2" />
+        </div>
+        <div id="mach-branch-wrap" class="hidden">
+          <label for="mach-branch-select" class="meta-label block mb-1" data-i18n="col_branch">Sede</label>
+          <select id="mach-branch-select" class="sem-input">
+            <option value="central">Sede Central</option>
+            <option value="escazu">Sede Escazú</option>
+            <option value="heredia">Sede Heredia</option>
+          </select>
+        </div>
+        <div>
+          <label for="mach-issue-input" class="meta-label block mb-1" data-i18n="dlg_mach_issue">Detalle de la falla</label>
+          <input id="mach-issue-input" type="text" required class="sem-input" placeholder="Ej. Cable con desgaste cerca del mosquetón" />
+        </div>
+        <div>
+          <label for="mach-alt-input" class="meta-label block mb-1" data-i18n="dlg_mach_alt">Ejercicio alternativo equivalente</label>
+          <input id="mach-alt-input" type="text" required class="sem-input" placeholder="Ej. Dominadas asistidas o Jalón unilateral" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeDialog('dialog-machine-report')" class="px-3.5 py-2 rounded border border-[#DEDDD3] text-xs font-semibold text-[#69685E]" data-i18n="btn_cancel">Cancelar</button>
+        <button type="submit" class="sword-terracotta px-4 py-2 rounded text-xs font-semibold" data-i18n="dlg_mach_submit">Registrar reporte</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Toast Live Region -->
+  <div id="toast-container" aria-live="polite" aria-atomic="true" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <script>
+    /* ====================================================================
+       SEM · EMPRESA Y RECEPCIÓN — ESTADO, I18N Y LÓGICA INTERACTIVA
+       ==================================================================== */
+
+    const USD_RATE = 515;
+    const DEMO_PIN = '1234';
+
+    const I18N = {
+      es: {
+        brand_gym: 'Gimnasio Oficial SEM',
+        mode_single: '1 Sede',
+        mode_chain: 'Cadena (3 Sedes)',
+        btn_kiosk_mode: 'Modo Recepción / Kiosco (PIN)',
+        branch_scope_label: 'Alcance operativo:',
+        branch_all: 'Consolidado Cadena',
+        branch_central: 'Sede Central',
+        branch_escazu: 'Sede Escazú',
+        branch_heredia: 'Sede Heredia',
+        tab_overview: 'Resumen y Saturación',
+        tab_members: 'Miembros e Importador',
+        tab_payments: 'Pagos Manuales',
+        tab_inbox: 'Buzón y Máquinas',
+        tab_events: 'Eventos y Promos',
+        tab_staff: 'Personal y Carteras',
+
+        ov_eyebrow: 'Operación en tiempo real · Ma-ai',
+        ov_title: 'Resumen y Saturación de Sala',
+        ov_chart_title: 'Saturación por Franja Horaria (05:00 – 21:00)',
+        ov_chart_sub: 'Aforo en sala (QR / Huella) cruzado con entrenadores en turno y llamados en cola.',
+        legend_occupancy: 'Aforo en sala',
+        legend_peak: 'Franja sub-cubierta',
+        legend_trainers: 'Entrenadores',
+        legend_calls: 'Llamados cola',
+        ethics_badge: 'Principio ético SEM',
+        ethics_guardrail: 'Cero calificaciones punitivas, estrellas ni puntajes individuales para entrenadores. Esta curva sirve exclusivamente para detectar franjas sub-cubiertas y equilibrar turnos en sala.',
+        kpi_occupancy: 'Aforo en sala ahora',
+        kpi_occupancy_sub: 'TTL auto-cierre 2.5–3 h',
+        kpi_trainers: 'Entrenadores en turno',
+        kpi_trainers_sub: 'Activos en piso ahora',
+        kpi_retention: 'Reactivados este mes',
+        kpi_retention_sub: 'Retención sin presión punitiva',
+        kpi_machines: 'Máquinas en reparación',
+        kpi_machines_sub: 'Con alternativa activa en app',
+        ret_title: 'Retención · Reactivados',
+        ret_sub: 'Miembros que retomaron asistencia tras seguimiento preventivo (≥ 14 días ausentes).',
+        slot_selected: 'Franja seleccionada',
+        slot_ratio: 'Relación personas / entrenador',
+        slot_status_ok: 'Cobertura equilibrada',
+        slot_status_peak: 'Franja sub-cubierta · Reforzar turno',
+        slot_calls_lbl: 'Llamados en cola promedio',
+
+        mem_eyebrow: 'Padrón y migración segura · Upsert por cédula',
+        mem_title: 'Miembros e Importador CSV / Excel',
+        mem_upload_file: 'Subir .CSV / .XLSX',
+        mem_load_sample: 'Cargar lote de ejemplo (12 registros)',
+        mem_drop_title: 'Importación inteligente sin duplicados por número de cédula',
+        mem_drop_desc: 'Los registros nuevos generan cuenta, asignan entrenador equitativamente y preparan su QR de Acceso a la PWA. Las cédulas existentes actualizan plan y vigencia conservando 100 % intacto su historial biomecánico.',
+        mem_upsert_badge: 'Upsert obligatorio · Vista previa previa',
+        imp_preview_stamp: 'Vista Previa Upsert por Cédula',
+        imp_preview_title: 'Revisión antes de aplicar cambios al padrón',
+        imp_confirm_btn: 'Confirmar importación',
+        btn_cancel: 'Cancelar',
+        col_include: 'Inc.',
+        col_cedula: 'Cédula',
+        col_name: 'Miembro',
+        col_branch: 'Sede',
+        col_expiry: 'Vigencia',
+        col_action_result: 'Acción Upsert',
+        col_trainer: 'Entrenador',
+        col_status: 'Membresía',
+        col_pwa_history: 'QR PWA / Historial',
+        col_action: 'Acción',
+        col_date: 'Fecha',
+        col_method: 'Método',
+        col_ref: 'Referencia manual',
+        col_amount: 'Monto',
+        col_receipt_void: 'Respaldo / Control',
+        mem_dir_title: 'Directorio Activo de Miembros',
+        search_member_placeholder: 'Buscar por nombre o cédula...',
+        badge_new_member: 'Nuevo miembro → genera QR Acceso PWA',
+        badge_update_member: 'Actualización por cédula · Sin perder historial biomecánico',
+        badge_warning_member: 'Con observación (editable / excluible)',
+        imp_cnt_new: 'Nuevos miembros',
+        imp_cnt_upd: 'Actualizaciones Upsert',
+        imp_cnt_warn: 'Con observación',
+        imp_cnt_ready: 'Listos a aplicar',
+        imp_fix_btn: 'Corregir fecha',
+        imp_fixed_tag: 'Corregido',
+        sessions_saved: 'sesiones biomecánicas intactas',
+        qr_pwa_ready: 'QR Acceso PWA activo',
+
+        pay_eyebrow: 'Conciliación financiera local',
+        pay_no_ai_stamp: '100 % Manual · Sin IA ni OCR',
+        pay_title: 'Control Manual de Pagos y Membresías',
+        pay_register_btn: 'Registrar pago manual',
+        pay_no_ai_notice: 'Regla operativa SEM: todo cobro (SINPE, transferencia, efectivo o tarjeta) se verifica y registra manualmente con número de referencia. No se utiliza IA ni lectura OCR sobre comprobantes.',
+        pay_members_status_title: 'Estado de Vigencia por Miembro',
+        pay_ledger_title: 'Bitácora de Movimientos Manuales',
+        filter_all: 'Todos',
+        status_ok: 'Al día',
+        status_grace: 'En gracia 1–3 d',
+        status_overdue: 'Vencido',
+        btn_register_short: 'Registrar pago',
+        btn_download_receipt: 'Respaldo',
+        btn_void: 'Anular',
+        voided_label: 'Anulado',
+        dlg_pay_title: 'Registrar Pago Manual',
+        dlg_pay_currency: 'Moneda',
+        dlg_pay_new_expiry: 'Nueva fecha de vigencia',
+        dlg_pay_attachment: 'Respaldo opcional (solo archivo)',
+        dlg_pay_submit: 'Confirmar pago manual',
+        dlg_void_title: 'Anular Movimiento Manual',
+        dlg_void_reason: 'Motivo de anulación (obligatorio)',
+        dlg_void_ph: 'Ej. Referencia duplicada o error de monto',
+        dlg_void_confirm: 'Anular movimiento',
+
+        inb_eyebrow: 'Mantenimiento, voz del cliente y protocolo ético',
+        inb_title: 'Buzón Operativo y Estado de Máquinas',
+        inb_add_machine_btn: '+ Reportar avería de máquina',
+        inb_tab_machines: 'Máquinas y Equipos',
+        inb_tab_comments: 'Comentarios del Servicio',
+        inb_tab_complaints: 'Denuncias Anónimas (Solo Gerencia)',
+        inb_machines_hint: 'Reportes consolidados por equipo (anti-spam +1). Al marcar "Confirmada en Reparación", la app del cliente activa automáticamente el ejercicio alternativo equivalente.',
+        inb_direct_stamp: 'Canal directo',
+        inb_comments_notice: 'Estos comentarios viajan directamente de Cliente → Empresa. Nunca son visibles para el entrenador asignado.',
+        inb_mgmt_only_stamp: '🔒 Solo Gerencia',
+        inb_complaints_notice: 'Buzón confidencial de convivencia y prevención de acoso. Identidad protegida criptográficamente como "Anónimo verificado". Oculto en Modo Recepción.',
+        mach_state_reported: 'Reportada (En verificación)',
+        mach_state_repairing: 'Confirmada en Reparación',
+        mach_state_operational: 'Reparada / Operativa',
+        mach_alt_active: 'Aviso activo en sala — clientes ven ejercicio alternativo:',
+        mach_confirm_plus1: '+1 Confirmar avería',
+        mach_confirmed_by_you: 'Confirmado (+1)',
+        mach_reports_count: 'confirmaciones',
+        comment_pending: 'Pendiente',
+        comment_reviewed: 'Revisado',
+        comment_mark_reviewed: 'Marcar revisado',
+        anon_identity: 'Anónimo verificado',
+        comp_received: 'Recibida',
+        comp_protocol: 'En protocolo',
+        comp_closed: 'Cerrada',
+        dlg_mach_title: 'Reportar Avería de Máquina',
+        dlg_mach_name: 'Equipo / Máquina',
+        dlg_mach_issue: 'Detalle de la falla',
+        dlg_mach_alt: 'Ejercicio alternativo equivalente',
+        dlg_mach_submit: 'Registrar reporte',
+
+        ev_eyebrow: 'Comunicación editorial al miembro',
+        ev_title: 'Eventos, Retos y Promociones',
+        ev_form_title: 'Nueva Publicación',
+        ev_lbl_title: 'Título',
+        ev_ph_title: 'Ej. Clínica de Técnica de Sentadilla',
+        ev_lbl_desc: 'Descripción breve',
+        ev_ph_desc: 'Sesión grupal gratuita de movilidad y mecánica de cadera...',
+        ev_lbl_tag: 'Etiqueta',
+        ev_lbl_date: 'Fecha / Vigencia',
+        ev_lbl_scope: 'Alcance de publicación',
+        ev_submit_btn: 'Publicar en app de miembros',
+        ev_preview_heading: 'Vista previa · Tarjeta en PWA del Cliente',
+        ev_scope_all: 'Toda la cadena',
+
+        st_eyebrow: 'Continuidad de acompañamiento sin clientes huérfanos',
+        st_title: 'Personal y Reasignación de Carteras',
+        st_guarantee_stamp: '100 % historial biomecánico conservado',
+        st_managers_title: 'Encargados por Sucursal',
+        st_managers_sub: 'Asigna o actualiza al responsable operativo de cada sede de la cadena.',
+        st_reassign_btn: 'Reasignar cartera',
+        st_clients_unit: 'clientes activos',
+        st_shift_on: 'En turno',
+        st_shift_off: 'Fuera de turno',
+        st_manager_save: 'Guardar',
+        dlg_re_step: 'Paso 2 de 2 · Cero clientes huérfanos',
+        dlg_re_title: 'Reasignar Cartera de Entrenador',
+        dlg_re_modality: 'Modalidad de reasignación',
+        dlg_re_perm: 'Permanente',
+        dlg_re_perm_desc: 'Baja laboral o traslado definitivo de sede.',
+        dlg_re_temp: 'Temporal',
+        dlg_re_temp_desc: 'Vacaciones o incapacidad con fecha de regreso.',
+        dlg_re_return_date: 'Fecha estimada de regreso',
+        dlg_re_dest: 'Destino de los miembros',
+        dlg_re_eq: 'Reparto equitativo automático',
+        dlg_re_eq_desc: 'Balancea la carga entre entrenadores activos.',
+        dlg_re_spec: 'Entrenador específico',
+        dlg_re_spec_desc: 'Transfiere la cartera completa a una persona.',
+        dlg_re_pick_trainer: 'Seleccionar entrenador destino',
+        dlg_re_confirm: 'Confirmar reasignación',
+
+        kiosk_header_title: 'Modo Recepción / Kiosco',
+        kiosk_exit_pin: 'Salir a Gerencia (PIN)',
+        kiosk_isolation_note: 'Entorno de mostrador aislado: finanzas gerenciales, importador y denuncias anónimas bloqueados por PIN.',
+        kiosk_powered: 'Gimnasio Oficial SEM · Powered by SEM',
+        kiosk_qr_eyebrow: 'Control de puerta en vivo',
+        kiosk_qr_title: 'Escáner QR de Entrada / Asistencia',
+        kiosk_qr_rot: 'Rotativo 60 s',
+        kiosk_qr_diff: 'Escanea el <strong>QR de Entrada / Asistencia</strong> del miembro. Es distinto del <em>QR de Acceso a la PWA</em> (que solo sirve para abrir o instalar la app).',
+        kiosk_scanner_ready: 'Cámara lista · Presente QR de Entrada',
+        kiosk_sim_label: 'Simulaciones rápidas de puerta',
+        sim_qr_green: 'Simular QR Verde',
+        sim_qr_amber: 'Simular QR Ámbar',
+        sim_qr_terracotta: 'Simular QR Terracota',
+        sim_sub_trainer: 'Simular Entrenador Suplente',
+        kiosk_cedula_title: 'Contingencia · Búsqueda por cédula o nombre',
+        kiosk_cedula_ph: 'Ej. 1-1428-0391 o Sofía...',
+        kiosk_bio_title: 'Slot Biométrico (Huella Digital)',
+        kiosk_bio_desc: 'Adaptador preparado — sin SDK físico en v1.0',
+        kiosk_bio_btn: 'Simular lectura biométrica',
+        kiosk_trainer_shifts: 'Turnos de Entrenadores en Sede (Ingreso / Fin de turno)',
+        kiosk_log_title: 'Bitácora de Ingresos en Vivo',
+        kiosk_idle_title: 'Esperando lectura en puerta',
+        kiosk_idle_sub: 'Escanea un QR de Entrada / Asistencia, busca por cédula o prueba el slot biométrico para activar la tarjeta de verificación de 4 segundos.',
+        kiosk_preload_badge: 'Pre-cargando animaciones de rutina de hoy',
+        kiosk_grace_msg: 'Acceso permitido sin frenar la fila · Recordar renovación.',
+        kiosk_overdue_msg: 'Membresía vencida · Requiere regularización o pase de cortesía.',
+        kiosk_authorize_today: 'Autorizar pase por hoy',
+        kiosk_pause_timer: 'Pausar (4 s)',
+        kiosk_resume_timer: 'Reanudar',
+        kiosk_photo_verified: 'Foto oficial verificada',
+        kiosk_today_trainer: 'Entrenador de hoy',
+        kiosk_shift_branch: 'Sede del turno',
+        kiosk_sub_badge: 'Entrenador Suplente · Cobertura activa',
+        kiosk_sub_desc: 'Ingreso autorizado como refuerzo de piso. Cartera temporal sincronizada en Modo Piso.',
+        kiosk_end_shift: 'Fin de turno',
+        kiosk_start_shift: 'Iniciar turno',
+
+        pin_eyebrow: 'Seguridad de mostrador',
+        pin_title: 'PIN de Gerencia (4 dígitos)',
+        pin_demo_note: 'Nota de prototipo: el PIN de demostración es <strong class="text-[#252520] tabular-nums">1234</strong>.',
+        pin_clear: 'Limpiar',
+        pin_wrong: 'PIN incorrecto. Intento registrado.',
+        pin_locked: 'Bloqueo visual temporal (3 s) por intentos fallidos.',
+
+        toast_import_done: 'Importación aplicada: {n} nuevos, {u} actualizados sin perder historial.',
+        toast_payment_saved: 'Pago manual registrado ({ref}). Membresía al día.',
+        toast_payment_voided: 'Movimiento anulado con motivo registrado.',
+        toast_machine_plus1: 'Confirmación +1 registrada sin duplicar ticket.',
+        toast_machine_state: 'Estado de máquina actualizado.',
+        toast_event_added: 'Publicación enviada a la app de miembros.',
+        toast_reassigned: 'Cartera reasignada ({count} miembros). Historial biomecánico 100 % conservado.',
+        toast_manager_saved: 'Encargado de sucursal actualizado.',
+        toast_pass_today: 'Pase por hoy autorizado y registrado en bitácora.',
+        toast_pin_unlocked: 'Acceso gerencial desbloqueado.',
+        toast_shift_toggled: 'Estado de turno actualizado en bitácora.',
+        empty_results: 'No se encontraron registros con este filtro.'
+      },
+      en: {
+        brand_gym: 'Official SEM Gym',
+        mode_single: '1 Location',
+        mode_chain: 'Chain (3 Locations)',
+        btn_kiosk_mode: 'Reception / Kiosk Mode (PIN)',
+        branch_scope_label: 'Operational scope:',
+        branch_all: 'Chain Consolidated',
+        branch_central: 'Central Branch',
+        branch_escazu: 'Escazú Branch',
+        branch_heredia: 'Heredia Branch',
+        tab_overview: 'Overview & Saturation',
+        tab_members: 'Members & Importer',
+        tab_payments: 'Manual Payments',
+        tab_inbox: 'Inbox & Machines',
+        tab_events: 'Events & Promos',
+        tab_staff: 'Staff & Portfolios',
+
+        ov_eyebrow: 'Real-time floor operations · Ma-ai',
+        ov_title: 'Floor Overview & Saturation',
+        ov_chart_title: 'Hourly Floor Saturation (05:00 – 21:00)',
+        ov_chart_sub: 'Live occupancy (QR / Biometric) vs. trainers on shift and queued floor calls.',
+        legend_occupancy: 'Room occupancy',
+        legend_peak: 'Under-covered slot',
+        legend_trainers: 'Trainers',
+        legend_calls: 'Queued calls',
+        ethics_badge: 'SEM Ethical Principle',
+        ethics_guardrail: 'Zero punitive trainer ratings, stars, or individual scores. This chart exists solely to spot under-covered hours and plan fair shift coverage.',
+        kpi_occupancy: 'Floor occupancy now',
+        kpi_occupancy_sub: 'Auto-close TTL 2.5–3 h',
+        kpi_trainers: 'Trainers on shift',
+        kpi_trainers_sub: 'Active on floor now',
+        kpi_retention: 'Reactivated this month',
+        kpi_retention_sub: 'Non-punitive retention',
+        kpi_machines: 'Machines under repair',
+        kpi_machines_sub: 'Alternative exercise active',
+        ret_title: 'Retention · Reactivated',
+        ret_sub: 'Members who resumed training after preventive outreach (≥ 14 days away).',
+        slot_selected: 'Selected time slot',
+        slot_ratio: 'Members / trainer ratio',
+        slot_status_ok: 'Balanced coverage',
+        slot_status_peak: 'Under-covered · Add floor shift',
+        slot_calls_lbl: 'Average queued calls',
+
+        mem_eyebrow: 'Directory & safe migration · ID Upsert',
+        mem_title: 'Members & CSV / Excel Importer',
+        mem_upload_file: 'Upload .CSV / .XLSX',
+        mem_load_sample: 'Load sample batch (12 records)',
+        mem_drop_title: 'Duplicate-free Upsert import by National ID',
+        mem_drop_desc: 'New records create accounts, assign trainers equitably, and prepare their PWA Access QR. Existing IDs update plan & expiry while preserving 100% of biomechanical history.',
+        mem_upsert_badge: 'Mandatory Upsert · Preview before commit',
+        imp_preview_stamp: 'ID Upsert Preview',
+        imp_preview_title: 'Review changes before applying to member directory',
+        imp_confirm_btn: 'Confirm import',
+        btn_cancel: 'Cancel',
+        col_include: 'Inc.',
+        col_cedula: 'National ID',
+        col_name: 'Member',
+        col_branch: 'Branch',
+        col_expiry: 'Valid until',
+        col_action_result: 'Upsert Action',
+        col_trainer: 'Trainer',
+        col_status: 'Membership',
+        col_pwa_history: 'PWA QR / History',
+        col_action: 'Action',
+        col_date: 'Date',
+        col_method: 'Method',
+        col_ref: 'Manual reference',
+        col_amount: 'Amount',
+        col_receipt_void: 'Receipt / Control',
+        mem_dir_title: 'Active Member Directory',
+        search_member_placeholder: 'Search by name or ID...',
+        badge_new_member: 'New member → generates PWA Access QR',
+        badge_update_member: 'ID Upsert · Preserves biomechanical history',
+        badge_warning_member: 'Needs review (editable / excludable)',
+        imp_cnt_new: 'New members',
+        imp_cnt_upd: 'Upsert updates',
+        imp_cnt_warn: 'With warnings',
+        imp_cnt_ready: 'Ready to commit',
+        imp_fix_btn: 'Fix date',
+        imp_fixed_tag: 'Fixed',
+        sessions_saved: 'biomechanical sessions intact',
+        qr_pwa_ready: 'PWA Access QR ready',
+
+        pay_eyebrow: 'Local financial reconciliation',
+        pay_no_ai_stamp: '100% Manual · No AI or OCR',
+        pay_title: 'Manual Payments & Membership Control',
+        pay_register_btn: 'Register manual payment',
+        pay_no_ai_notice: 'SEM business rule: every payment (SINPE, bank transfer, cash, or card) is verified and logged manually with a reference number. No AI or OCR receipt scanning is used.',
+        pay_members_status_title: 'Membership Standing by Member',
+        pay_ledger_title: 'Manual Payment Ledger',
+        filter_all: 'All',
+        status_ok: 'Current',
+        status_grace: 'Grace 1–3 d',
+        status_overdue: 'Overdue',
+        btn_register_short: 'Log payment',
+        btn_download_receipt: 'Receipt',
+        btn_void: 'Void',
+        voided_label: 'Voided',
+        dlg_pay_title: 'Register Manual Payment',
+        dlg_pay_currency: 'Currency',
+        dlg_pay_new_expiry: 'New expiry date',
+        dlg_pay_attachment: 'Optional attachment (archival only)',
+        dlg_pay_submit: 'Confirm manual payment',
+        dlg_void_title: 'Void Manual Transaction',
+        dlg_void_reason: 'Void reason (required)',
+        dlg_void_ph: 'E.g. Duplicate reference or wrong amount',
+        dlg_void_confirm: 'Void transaction',
+
+        inb_eyebrow: 'Maintenance, member feedback & ethical protocol',
+        inb_title: 'Operational Inbox & Equipment Status',
+        inb_add_machine_btn: '+ Report equipment issue',
+        inb_tab_machines: 'Machines & Equipment',
+        inb_tab_comments: 'Service Comments',
+        inb_tab_complaints: 'Anonymous Reports (Management Only)',
+        inb_machines_hint: 'Consolidated per-machine cards (anti-spam +1). Setting "Confirmed Under Repair" automatically displays an equivalent alternative exercise in the client app.',
+        inb_direct_stamp: 'Direct channel',
+        inb_comments_notice: 'Comments go directly from Client → Management. They are never visible to the assigned trainer.',
+        inb_mgmt_only_stamp: '🔒 Management Only',
+        inb_complaints_notice: 'Confidential coexistence & harassment protocol inbox. Identity protected as "Verified Anonymous". Hidden in Reception Mode.',
+        mach_state_reported: 'Reported (Verifying)',
+        mach_state_repairing: 'Confirmed Under Repair',
+        mach_state_operational: 'Repaired / Operational',
+        mach_alt_active: 'Active floor alert — clients see equivalent exercise:',
+        mach_confirm_plus1: '+1 Confirm issue',
+        mach_confirmed_by_you: 'Confirmed (+1)',
+        mach_reports_count: 'confirmations',
+        comment_pending: 'Pending',
+        comment_reviewed: 'Reviewed',
+        comment_mark_reviewed: 'Mark reviewed',
+        anon_identity: 'Verified Anonymous',
+        comp_received: 'Received',
+        comp_protocol: 'In Protocol',
+        comp_closed: 'Closed',
+        dlg_mach_title: 'Report Equipment Issue',
+        dlg_mach_name: 'Equipment / Machine',
+        dlg_mach_issue: 'Issue details',
+        dlg_mach_alt: 'Equivalent alternative exercise',
+        dlg_mach_submit: 'Submit report',
+
+        ev_eyebrow: 'Editorial communication to members',
+        ev_title: 'Events, Challenges & Promotions',
+        ev_form_title: 'New Announcement',
+        ev_lbl_title: 'Title',
+        ev_ph_title: 'E.g. Squat Mechanics Clinic',
+        ev_lbl_desc: 'Short description',
+        ev_ph_desc: 'Complimentary mobility and hip-hinge technique session...',
+        ev_lbl_tag: 'Tag',
+        ev_lbl_date: 'Date / Valid until',
+        ev_lbl_scope: 'Target scope',
+        ev_submit_btn: 'Publish to member app',
+        ev_preview_heading: 'Live Preview · Client PWA Card',
+        ev_scope_all: 'Entire chain',
+
+        st_eyebrow: 'Continuity of coaching with zero orphaned clients',
+        st_title: 'Staff & Portfolio Reassignment',
+        st_guarantee_stamp: '100% biomechanical history preserved',
+        st_managers_title: 'Branch Managers',
+        st_managers_sub: 'Assign or update the operational lead for each branch in the chain.',
+        st_reassign_btn: 'Reassign portfolio',
+        st_clients_unit: 'active clients',
+        st_shift_on: 'On shift',
+        st_shift_off: 'Off shift',
+        st_manager_save: 'Save',
+        dlg_re_step: 'Step 2 of 2 · Zero orphaned clients',
+        dlg_re_title: 'Reassign Trainer Portfolio',
+        dlg_re_modality: 'Reassignment type',
+        dlg_re_perm: 'Permanent',
+        dlg_re_perm_desc: 'Departure or permanent branch transfer.',
+        dlg_re_temp: 'Temporary',
+        dlg_re_temp_desc: 'Vacation or medical leave with return date.',
+        dlg_re_return_date: 'Estimated return date',
+        dlg_re_dest: 'Client destination',
+        dlg_re_eq: 'Automatic equitable split',
+        dlg_re_eq_desc: 'Balances caseload across active trainers.',
+        dlg_re_spec: 'Specific trainer',
+        dlg_re_spec_desc: 'Transfers entire portfolio to one trainer.',
+        dlg_re_pick_trainer: 'Select destination trainer',
+        dlg_re_confirm: 'Confirm reassignment',
+
+        kiosk_header_title: 'Reception / Kiosk Mode',
+        kiosk_exit_pin: 'Exit to Management (PIN)',
+        kiosk_isolation_note: 'Isolated front-desk environment: financial ledger, importer, and anonymous reports locked behind PIN.',
+        kiosk_powered: 'Official SEM Gym · Powered by SEM',
+        kiosk_qr_eyebrow: 'Live door verification',
+        kiosk_qr_title: 'Entry / Attendance QR Scanner',
+        kiosk_qr_rot: '60 s Rotating',
+        kiosk_qr_diff: 'Scans the member\'s <strong>Entry / Attendance QR</strong>. Separate from the <em>PWA Access QR</em> (used only to open or install the app).',
+        kiosk_scanner_ready: 'Camera ready · Present Entry QR',
+        kiosk_sim_label: 'Quick door simulations',
+        sim_qr_green: 'Simulate Green QR',
+        sim_qr_amber: 'Simulate Amber QR',
+        sim_qr_terracotta: 'Simulate Terracotta QR',
+        sim_sub_trainer: 'Simulate Substitute Trainer',
+        kiosk_cedula_title: 'Contingency · Search by ID or name',
+        kiosk_cedula_ph: 'E.g. 1-1428-0391 or Sofía...',
+        kiosk_bio_title: 'Biometric Slot (Fingerprint)',
+        kiosk_bio_desc: 'Adapter ready — no physical SDK in v1.0',
+        kiosk_bio_btn: 'Simulate biometric scan',
+        kiosk_trainer_shifts: 'Trainer Branch Shifts (Check-in / End Shift)',
+        kiosk_log_title: 'Live Entry Log',
+        kiosk_idle_title: 'Awaiting door scan',
+        kiosk_idle_sub: 'Scan an Entry / Attendance QR, search by ID, or test the biometric slot to open the 4-second verification card.',
+        kiosk_preload_badge: 'Pre-caching today\'s workout animations',
+        kiosk_grace_msg: 'Entry allowed without slowing the line · Remind renewal.',
+        kiosk_overdue_msg: 'Membership expired · Requires manual payment or courtesy pass.',
+        kiosk_authorize_today: 'Authorize pass for today',
+        kiosk_pause_timer: 'Pause (4 s)',
+        kiosk_resume_timer: 'Resume',
+        kiosk_photo_verified: 'Official photo verified',
+        kiosk_today_trainer: 'Today\'s trainer',
+        kiosk_shift_branch: 'Shift branch',
+        kiosk_sub_badge: 'Substitute Trainer · Coverage active',
+        kiosk_sub_desc: 'Authorized for floor shift coverage. Temporary portfolio synced to Floor Mode.',
+        kiosk_end_shift: 'End shift',
+        kiosk_start_shift: 'Start shift',
+
+        pin_eyebrow: 'Front-desk security',
+        pin_title: 'Management PIN (4 digits)',
+        pin_demo_note: 'Prototype note: demo PIN is <strong class="text-[#252520] tabular-nums">1234</strong>.',
+        pin_clear: 'Clear',
+        pin_wrong: 'Incorrect PIN. Attempt logged.',
+        pin_locked: 'Temporary visual lockout (3 s) after failed attempts.',
+
+        toast_import_done: 'Import committed: {n} new, {u} updated without losing history.',
+        toast_payment_saved: 'Manual payment recorded ({ref}). Membership is current.',
+        toast_payment_voided: 'Transaction voided with recorded reason.',
+        toast_machine_plus1: '+1 confirmation added without duplicating ticket.',
+        toast_machine_state: 'Machine status updated.',
+        toast_event_added: 'Announcement published to member app.',
+        toast_reassigned: 'Portfolio reassigned ({count} members). 100% biomechanical history preserved.',
+        toast_manager_saved: 'Branch manager updated.',
+        toast_pass_today: 'Courtesy pass for today authorized and logged.',
+        toast_pin_unlocked: 'Management panel unlocked.',
+        toast_shift_toggled: 'Trainer shift status updated in log.',
+        empty_results: 'No records match the current filter.'
+      }
+    };
+
+    /* ====================================================================
+       SEED DATA (REALISTIC SEM MULTI-SITE OPERATION)
+       ==================================================================== */
+    const state = {
+      lang: 'es',
+      currency: 'CRC',
+      orgMode: 'single',      // 'single' | 'chain'
+      selectedBranch: 'central', // 'all' | 'central' | 'escazu' | 'heredia'
+      activeTab: 'overview',
+      inboxSubtab: 'machines',
+      paymentFilter: 'all',
+      selectedSlotHour: '18:00',
+      kioskActive: false,
+
+      branches: [
+        { id: 'central', nameEs: 'Sede Central', nameEn: 'Central Branch', manager: 'Camila Rojas' },
+        { id: 'escazu', nameEs: 'Sede Escazú', nameEn: 'Escazú Branch', manager: 'Andrés Solís' },
+        { id: 'heredia', nameEs: 'Sede Heredia', nameEn: 'Heredia Branch', manager: 'Valeria Méndez' }
+      ],
+      managerCandidates: ['Camila Rojas', 'Andrés Solís', 'Valeria Méndez', 'Diego Navarro', 'Lucía Vargas'],
+
+      trainers: [
+        { id: 't1', name: 'Sofía Morales', initials: 'SM', specialtyEs: 'Fuerza y Biomecánica', specialtyEn: 'Strength & Biomechanics', branch: 'central', onShift: true, tempUntil: null },
+        { id: 't2', name: 'Mateo Castro', initials: 'MC', specialtyEs: 'Hipertrofia y Movilidad', specialtyEn: 'Hypertrophy & Mobility', branch: 'central', onShift: true, tempUntil: null },
+        { id: 't3', name: 'Elena Vargas', initials: 'EV', specialtyEs: 'Readaptación Funcional', specialtyEn: 'Functional Readaptation', branch: 'escazu', onShift: true, tempUntil: null },
+        { id: 't4', name: 'Daniel Quesada', initials: 'DQ', specialtyEs: 'Acondicionamiento', specialtyEn: 'Conditioning', branch: 'escazu', onShift: false, tempUntil: null },
+        { id: 't5', name: 'Paula Jiménez', initials: 'PJ', specialtyEs: 'Entrenamiento Base', specialtyEn: 'Foundational Training', branch: 'heredia', onShift: true, tempUntil: null },
+        { id: 't6', name: 'Ricardo Alfaro', initials: 'RA', specialtyEs: 'Suplente Multi-Sede', specialtyEn: 'Multi-Branch Substitute', branch: 'central', onShift: false, isSubstitute: true, tempUntil: null }
+      ],
+
+      members: [
+        { id: 'm1', cedula: '1-1428-0391', name: 'Mariana Chaves', branch: 'central', trainerId: 't1', status: 'ok', graceDay: 0, expiry: '2026-12-28', sessions: 64, avatarBg: '#45624A', skin: '#E6C2A3', hair: '#2B241F' },
+        { id: 'm2', cedula: '1-1654-0820', name: 'Carlos Alvarado', branch: 'central', trainerId: 't1', status: 'grace', graceDay: 2, expiry: '2026-12-01', sessions: 38, avatarBg: '#B47B2B', skin: '#D9AE8B', hair: '#1E1E1B' },
+        { id: 'm3', cedula: '2-0719-0455', name: 'Andrea Brenes', branch: 'central', trainerId: 't2', status: 'overdue', graceDay: 0, expiry: '2026-11-24', sessions: 51, avatarBg: '#A52D23', skin: '#ECCBB0', hair: '#4A3123' },
+        { id: 'm4', cedula: '1-1305-0912', name: 'Esteban Monge', branch: 'central', trainerId: 't2', status: 'ok', graceDay: 0, expiry: '2027-01-05', sessions: 89, avatarBg: '#252520', skin: '#C89875', hair: '#24221F' },
+        { id: 'm5', cedula: '1-1802-0144', name: 'Gabriela Soto', branch: 'central', trainerId: 't1', status: 'ok', graceDay: 0, expiry: '2026-12-22', sessions: 27, avatarBg: '#45624A', skin: '#E5BEA0', hair: '#3B281E' },
+        { id: 'm6', cedula: '1-1511-0673', name: 'Felipe Ureña', branch: 'escazu', trainerId: 't3', status: 'ok', graceDay: 0, expiry: '2026-12-30', sessions: 44, avatarBg: '#45624A', skin: '#D6A885', hair: '#252520' },
+        { id: 'm7', cedula: '1-1740-0288', name: 'Natalia Cordero', branch: 'escazu', trainerId: 't3', status: 'grace', graceDay: 1, expiry: '2026-12-02', sessions: 19, avatarBg: '#B47B2B', skin: '#EED0B5', hair: '#5A3A24' },
+        { id: 'm8', cedula: '3-0492-0118', name: 'Jorge Picado', branch: 'escazu', trainerId: 't4', status: 'overdue', graceDay: 0, expiry: '2026-11-20', sessions: 73, avatarBg: '#A52D23', skin: '#C99B78', hair: '#2C2A27' },
+        { id: 'm9', cedula: '4-0225-0794', name: 'Laura Herrera', branch: 'heredia', trainerId: 't5', status: 'ok', graceDay: 0, expiry: '2026-12-29', sessions: 56, avatarBg: '#45624A', skin: '#E4C0A2', hair: '#29221E' },
+        { id: 'm10', cedula: '4-0261-0530', name: 'Sebastián Mora', branch: 'heredia', trainerId: 't5', status: 'grace', graceDay: 3, expiry: '2026-11-30', sessions: 31, avatarBg: '#B47B2B', skin: '#D8AB89', hair: '#1F1F1D' }
+      ],
+
+      reactivated: [
+        { name: 'Esteban Monge', branch: 'central', daysAway: 24, returned: '2026-12-01' },
+        { name: 'Mariana Chaves', branch: 'central', daysAway: 18, returned: '2026-11-29' },
+        { name: 'Felipe Ureña', branch: 'escazu', daysAway: 22, returned: '2026-12-02' },
+        { name: 'Laura Herrera', branch: 'heredia', daysAway: 16, returned: '2026-11-28' },
+        { name: 'Gabriela Soto', branch: 'central', daysAway: 27, returned: '2026-12-03' }
+      ],
+
+      saturationByBranch: {
+        central: [
+          { hour: '05:00', occ: 18, trainers: 1, calls: 2 },
+          { hour: '07:00', occ: 42, trainers: 2, calls: 6 },
+          { hour: '09:00', occ: 24, trainers: 2, calls: 2 },
+          { hour: '11:00', occ: 16, trainers: 1, calls: 1 },
+          { hour: '13:00', occ: 21, trainers: 1, calls: 3 },
+          { hour: '15:00', occ: 28, trainers: 2, calls: 2 },
+          { hour: '17:00', occ: 54, trainers: 2, calls: 9 },
+          { hour: '18:00', occ: 62, trainers: 2, calls: 12 },
+          { hour: '19:00', occ: 46, trainers: 2, calls: 6 },
+          { hour: '21:00', occ: 14, trainers: 1, calls: 1 }
+        ],
+        escazu: [
+          { hour: '05:00', occ: 12, trainers: 1, calls: 1 },
+          { hour: '07:00', occ: 34, trainers: 2, calls: 4 },
+          { hour: '09:00', occ: 22, trainers: 2, calls: 2 },
+          { hour: '11:00', occ: 15, trainers: 1, calls: 1 },
+          { hour: '13:00', occ: 18, trainers: 1, calls: 2 },
+          { hour: '15:00', occ: 20, trainers: 1, calls: 2 },
+          { hour: '17:00', occ: 44, trainers: 2, calls: 7 },
+          { hour: '18:00', occ: 49, trainers: 2, calls: 8 },
+          { hour: '19:00', occ: 31, trainers: 1, calls: 5 },
+          { hour: '21:00', occ: 9, trainers: 1, calls: 0 }
+        ],
+        heredia: [
+          { hour: '05:00', occ: 10, trainers: 1, calls: 1 },
+          { hour: '07:00', occ: 26, trainers: 1, calls: 5 },
+          { hour: '09:00', occ: 17, trainers: 1, calls: 1 },
+          { hour: '11:00', occ: 11, trainers: 1, calls: 0 },
+          { hour: '13:00', occ: 14, trainers: 1, calls: 1 },
+          { hour: '15:00', occ: 19, trainers: 1, calls: 2 },
+          { hour: '17:00', occ: 36, trainers: 1, calls: 7 },
+          { hour: '18:00', occ: 39, trainers: 1, calls: 8 },
+          { hour: '19:00', occ: 25, trainers: 1, calls: 3 },
+          { hour: '21:00', occ: 8, trainers: 1, calls: 0 }
+        ]
+      },
+
+      payments: [
+        { id: 'p1', date: '2026-12-03', memberId: 'm1', memberName: 'Mariana Chaves', branch: 'central', method: 'SINPE', ref: 'SINPE-904821', amountCrc: 35000, attachment: 'sinpe_mariana.jpg', voided: false, voidReason: '' },
+        { id: 'p2', date: '2026-12-02', memberId: 'm4', memberName: 'Esteban Monge', branch: 'central', method: 'Tarjeta', ref: 'POS-441209', amountCrc: 35000, attachment: '', voided: false, voidReason: '' },
+        { id: 'p3', date: '2026-12-02', memberId: 'm6', memberName: 'Felipe Ureña', branch: 'escazu', method: 'Transferencia', ref: 'BAC-772190', amountCrc: 40000, attachment: 'bac_felipe.pdf', voided: false, voidReason: '' },
+        { id: 'p4', date: '2026-12-01', memberId: 'm9', memberName: 'Laura Herrera', branch: 'heredia', method: 'Efectivo', ref: 'CAJA-00184', amountCrc: 32000, attachment: '', voided: false, voidReason: '' }
+      ],
+
+      machines: [
+        { id: 'eq1', name: 'Prensa Inclinada 45° #1', branch: 'central', issueEs: 'Rodamiento derecho con fricción al bajar carga.', issueEn: 'Right carriage bearing binds under load.', altEs: 'Sentadilla Hack o Sentadilla Goblet con mancuerna', altEn: 'Hack Squat or Dumbbell Goblet Squat', state: 'repairing', confirmations: 4, userConfirmed: false, updatedAt: 'Hoy 08:15' },
+        { id: 'eq2', name: 'Remo en Polea Baja #2', branch: 'central', issueEs: 'Recubrimiento de cable deshilachado en tope.', issueEn: 'Cable coating frayed near stopper.', altEs: 'Remo con mancuerna apoyado en banco', altEn: 'Chest-Supported Dumbbell Row', state: 'reported', confirmations: 2, userConfirmed: false, updatedAt: 'Hoy 10:40' },
+        { id: 'eq3', name: 'Extensión de Cuádriceps #1', branch: 'escazu', issueEs: 'Pasador selector de placas flojo.', issueEn: 'Weight stack selector pin loose.', altEs: 'Desplante búlgaro asistido', altEn: 'Assisted Bulgarian Split Squat', state: 'repairing', confirmations: 3, userConfirmed: false, updatedAt: 'Ayer 18:20' },
+        { id: 'eq4', name: 'Caminadora Comercial #4', branch: 'heredia', issueEs: 'Banda calibrada y lubricada tras revisión.', issueEn: 'Belt calibrated and lubricated after service.', altEs: 'Bicicleta estática o Elíptica', altEn: 'Stationary Bike or Elliptical', state: 'operational', confirmations: 1, userConfirmed: false, updatedAt: 'Ayer 14:05' }
+      ],
+
+      comments: [
+        { id: 'c1', date: '2026-12-03 09:20', branch: 'central', categoryEs: 'Limpieza y ambiente', categoryEn: 'Cleanliness & space', textEs: 'Excelente orden en la zona de peso libre desde las 6:00 a. m. Se agradece la música moderada.', textEn: 'Great order in the free-weight area since 6:00 AM. Moderate music volume is appreciated.', reviewed: false },
+        { id: 'c2', date: '2026-12-02 18:45', branch: 'escazu', categoryEs: 'Horarios', categoryEn: 'Hours', textEs: 'Sería ideal sumar 15 minutos extra los domingos en la tarde para terminar estiramientos con calma.', textEn: 'Adding 15 extra minutes on Sunday afternoons would help finish mobility calmly.', reviewed: false },
+        { id: 'c3', date: '2026-12-01 12:10', branch: 'heredia', categoryEs: 'Equipamiento', categoryEn: 'Equipment', textEs: 'Los nuevos discos fraccionales de 1.25 kg han ayudado mucho en sobrecarga progresiva.', textEn: 'The new 1.25 kg fractional plates have really helped with progressive overload.', reviewed: true }
+      ],
+
+      complaints: [
+        { id: 'a1', date: '2026-12-02 19:15', branch: 'central', categoryEs: 'Convivencia en sala', categoryEn: 'Floor conduct', textEs: 'Un usuario grabó con celular en dirección a la zona de estiramiento sin consentimiento. Se solicita reforzar señalética de privacidad.', textEn: 'A user filmed toward the stretching zone without consent. Requesting clearer privacy signage.', status: 'protocol', note: 'Señalética actualizada y aviso en recepción.' },
+        { id: 'a2', date: '2026-11-29 17:40', branch: 'escazu', categoryEs: 'Protocolo de respeto', categoryEn: 'Respect protocol', textEs: 'Comentarios incómodos reiterados cerca del rack de sentadilla durante la franja de 17:00.', textEn: 'Repeated uncomfortable remarks near the squat rack during the 17:00 slot.', status: 'received', note: '' }
+      ],
+
+      events: [
+        { id: 'e1', titleEs: 'Taller de Mecánica de Bisagra de Cadera', titleEn: 'Hip-Hinge Mechanics Workshop', descEs: 'Sesión práctica de 45 min para perfeccionar peso muerto rumano y cuidar zona lumbar.', descEn: '45-min practical session to refine Romanian deadlift and protect lower back.', tag: 'Evento', date: '2026-12-14', scope: 'all', active: true },
+        { id: 'e2', titleEs: 'Reto Constancia 12 Sesiones en Diciembre', titleEn: 'December 12-Session Consistency Challenge', descEs: 'Cumple 12 ingresos registrados por QR y participa por una valoración de movilidad.', descEn: 'Complete 12 QR check-ins and earn a complimentary mobility assessment.', tag: 'Reto', date: '2026-12-31', scope: 'central', active: true },
+        { id: 'e3', titleEs: 'Horario Especial Feriado', titleEn: 'Holiday Special Schedule', descEs: 'Abierto de 07:00 a 14:00 en horario continuo.', descEn: 'Open continuously from 07:00 to 14:00.', tag: 'Horario', date: '2026-12-25', scope: 'escazu', active: true }
+      ],
+
+      importStaging: null,
+      voidTargetId: null,
+      reassignTrainerId: null,
+
+      // Kiosk State
+      kioskCard: null,
+      kioskTimerMs: 4000,
+      kioskTimerPaused: false,
+      kioskTimerInterval: null,
+      kioskLog: [
+        { time: '14:22', name: 'Mariana Chaves', method: 'QR Entrada', status: 'green', noteEs: 'Al día · Animaciones pre-cargadas', noteEn: 'Current · Animations pre-cached' },
+        { time: '14:16', name: 'Carlos Alvarado', method: 'QR Entrada', status: 'amber', noteEs: 'Gracia Día 2 de 3 · Acceso fluido', noteEn: 'Grace Day 2 of 3 · Smooth entry' }
+      ],
+
+      // PIN State
+      pinBuffer: '',
+      pinFailedAttempts: 0,
+      pinLockedUntil: 0,
+      lastFocusedEl: null
+    };
+
+    /* ====================================================================
+       UTILITIES (I18N, CURRENCY, ESCAPE HTML, TOASTS, DIALOGS)
+       ==================================================================== */
+    function t(key, params = {}) {
+      let text = (I18N[state.lang] && I18N[state.lang][key]) || I18N.es[key] || key;
+      Object.entries(params).forEach(([k, v]) => {
+        text = text.replace(`{${k}}`, String(v));
+      });
+      return text;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatMoney(crcAmount) {
+      if (state.currency === 'USD') {
+        const usd = Math.round((crcAmount / USD_RATE) * 100) / 100;
+        return `$${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
+      return `₡${Math.round(crcAmount).toLocaleString('es-CR')}`;
+    }
+
+    function getBranchName(branchId) {
+      if (branchId === 'all') return t('branch_all');
+      const b = state.branches.find(x => x.id === branchId);
+      if (!b) return branchId;
+      return state.lang === 'en' ? b.nameEn : b.nameEs;
+    }
+
+    function getEffectiveBranchFilter() {
+      return state.orgMode === 'single' ? 'central' : state.selectedBranch;
+    }
+
+    function matchesBranch(itemBranch) {
+      const f = getEffectiveBranchFilter();
+      if (f === 'all') return true;
+      return itemBranch === f || itemBranch === 'all';
+    }
+
+    function getTrainerName(trainerId) {
+      const tr = state.trainers.find(x => x.id === trainerId);
+      return tr ? tr.name : '—';
+    }
+
+    function showToast(message, tone = 'ink') {
+      const wrap = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const border = tone === 'olive' ? 'border-l-[#45624A]' : tone === 'terracotta' ? 'border-l-[#A52D23]' : 'border-l-[#252520]';
+      el.className = `pointer-events-auto washi-card border-l-4 ${border} px-4 py-3 text-xs font-medium text-[#252520] shadow-lg view-fade`;
+      el.textContent = message;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 200ms ease';
+        setTimeout(() => el.remove(), 220);
+      }, 3400);
+    }
+
+    function openDialog(id) {
+      state.lastFocusedEl = document.activeElement;
+      const dlg = document.getElementById(id);
+      if (dlg && !dlg.open) dlg.showModal();
+    }
+
+    function closeDialog(id) {
+      const dlg = document.getElementById(id);
+      if (dlg && dlg.open) dlg.close();
+      if (state.lastFocusedEl && typeof state.lastFocusedEl.focus === 'function') {
+        state.lastFocusedEl.focus();
+      }
+    }
+
+    /* ====================================================================
+       GLOBAL CONTROLS: ORG MODE (1 SEDE / CADENA), BRANCH, CURRENCY, LANG
+       ==================================================================== */
+    function setOrgMode(mode) {
+      state.orgMode = mode;
+      state.selectedBranch = mode === 'single' ? 'central' : 'all';
+      document.getElementById('btn-mode-single').setAttribute('aria-pressed', String(mode === 'single'));
+      document.getElementById('btn-mode-chain').setAttribute('aria-pressed', String(mode === 'chain'));
+
+      // Adaptive Ma-ai visibility
+      const isChain = mode === 'chain';
+      document.getElementById('multisite-bar').classList.toggle('hidden', !isChain);
+      document.getElementById('ev-scope-group').classList.toggle('hidden', !isChain);
+      document.getElementById('branch-managers-block').classList.toggle('hidden', !isChain);
+      document.getElementById('mach-branch-wrap').classList.toggle('hidden', !isChain);
+      document.querySelectorAll('.multisite-col').forEach(el => el.classList.toggle('hidden', !isChain));
+
+      renderAll();
+    }
+
+    function setBranch(branchId) {
+      state.selectedBranch = branchId;
+      renderAll();
+    }
+
+    function setCurrency(cur) {
+      state.currency = cur;
+      document.getElementById('btn-cur-crc').setAttribute('aria-pressed', String(cur === 'CRC'));
+      document.getElementById('btn-cur-usd').setAttribute('aria-pressed', String(cur === 'USD'));
+      const sel = document.getElementById('pay-currency-select');
+      if (sel) { sel.value = cur; syncPaymentDefaultAmount(); }
+      renderAll();
+    }
+
+    function setLang(lang) {
+      state.lang = lang;
+      document.documentElement.lang = lang;
+      document.getElementById('btn-lang-es').setAttribute('aria-pressed', String(lang === 'es'));
+      document.getElementById('btn-lang-en').setAttribute('aria-pressed', String(lang === 'en'));
+
+      // Kiosk language pill active styling
+      const kes = document.getElementById('kiosk-lang-es');
+      const ken = document.getElementById('kiosk-lang-en');
+      if (kes && ken) {
+        kes.className = lang === 'es' ? 'px-2.5 py-1 text-xs font-semibold rounded bg-[#FAF9F5] text-[#252520]' : 'px-2.5 py-1 text-xs font-semibold rounded text-[#DEDDD3]';
+        ken.className = lang === 'en' ? 'px-2.5 py-1 text-xs font-semibold rounded bg-[#FAF9F5] text-[#252520]' : 'px-2.5 py-1 text-xs font-semibold rounded text-[#DEDDD3]';
+      }
+
+      applyStaticI18n();
+      renderAll();
+    }
+
+    function applyStaticI18n() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        const val = t(key);
+        if (val.includes('<strong>') || val.includes('<em>')) {
+          el.innerHTML = val;
+        } else {
+          el.textContent = val;
+        }
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+      });
+    }
+
+    function renderMultisiteBar() {
+      const wrap = document.getElementById('branch-selector-pills');
+      const options = [
+        { id: 'all', label: t('branch_all') },
+        { id: 'central', label: t('branch_central') },
+        { id: 'escazu', label: t('branch_escazu') },
+        { id: 'heredia', label: t('branch_heredia') }
+      ];
+      wrap.innerHTML = options.map(opt => {
+        const active = state.selectedBranch === opt.id;
+        return `<button type="button" onclick="setBranch('${opt.id}')" aria-pressed="${active}" class="px-3 py-1 rounded text-xs font-semibold border transition-colors ${active ? 'bg-[#252520] text-[#FAF9F5] border-[#252520]' : 'bg-[#FAF9F5] text-[#69685E] border-[#DEDDD3] hover:border-[#252520] hover:text-[#252520]'}">${escapeHtml(opt.label)}</button>`;
+      }).join('');
+
+      const pill = document.getElementById('branch-manager-pill');
+      if (state.selectedBranch === 'all') {
+        pill.textContent = state.lang === 'en' ? '3 active branches · Consolidated metrics' : '3 sucursales activas · Vista consolidada';
+      } else {
+        const b = state.branches.find(x => x.id === state.selectedBranch);
+        pill.textContent = state.lang === 'en' ? `Branch Manager: ${b.manager}` : `Encargado de sede: ${b.manager}`;
+      }
+    }
+
+    /* ====================================================================
+       MAIN TABS & KEYBOARD NAVIGATION
+       ==================================================================== */
+    const TAB_ORDER = ['overview', 'members', 'payments', 'inbox', 'events', 'staff'];
+
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      TAB_ORDER.forEach(id => {
+        const btn = document.getElementById(`tab-${id}`);
+        const panel = document.getElementById(`panel-${id}`);
+        const active = id === tabId;
+        btn.setAttribute('aria-selected', String(active));
+        btn.tabIndex = active ? 0 : -1;
+        panel.classList.toggle('hidden', !active);
+      });
+    }
+
+    function setupTabKeyboardNav() {
+      const tablist = document.getElementById('main-tablist');
+      tablist.addEventListener('keydown', (e) => {
+        const idx = TAB_ORDER.indexOf(state.activeTab);
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          const next = TAB_ORDER[(idx + 1) % TAB_ORDER.length];
+          switchTab(next);
+          document.getElementById(`tab-${next}`).focus();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const prev = TAB_ORDER[(idx - 1 + TAB_ORDER.length) % TAB_ORDER.length];
+          switchTab(prev);
+          document.getElementById(`tab-${prev}`).focus();
+        }
+      });
+    }
+
+    function updateNavBadges() {
+      const scopedMembers = state.members.filter(m => matchesBranch(m.branch));
+      const overdue = scopedMembers.filter(m => m.status === 'overdue').length;
+      const activeMachines = state.machines.filter(m => matchesBranch(m.branch) && m.state !== 'operational').length;
+      const openComments = state.comments.filter(c => matchesBranch(c.branch) && !c.reviewed).length;
+      const openComplaints = state.complaints.filter(c => matchesBranch(c.branch) && c.status !== 'closed').length;
+
+      document.getElementById('badge-members').textContent = scopedMembers.length;
+      document.getElementById('badge-overdue').textContent = overdue;
+      document.getElementById('badge-inbox').textContent = activeMachines + openComments + openComplaints;
+
+      document.getElementById('badge-sub-machines').textContent = activeMachines;
+      document.getElementById('badge-sub-comments').textContent = openComments;
+      document.getElementById('badge-sub-complaints').textContent = openComplaints;
+    }
+
+    /* ====================================================================
+       VIEW 1: RESUMEN Y SATURACIÓN
+       ==================================================================== */
+    function getAggregatedSaturation() {
+      const f = getEffectiveBranchFilter();
+      if (f !== 'all') return state.saturationByBranch[f];
+      const base = state.saturationByBranch.central;
+      return base.map((slot, i) => ({
+        hour: slot.hour,
+        occ: state.saturationByBranch.central[i].occ + state.saturationByBranch.escazu[i].occ + state.saturationByBranch.heredia[i].occ,
+        trainers: state.saturationByBranch.central[i].trainers + state.saturationByBranch.escazu[i].trainers + state.saturationByBranch.heredia[i].trainers,
+        calls: state.saturationByBranch.central[i].calls + state.saturationByBranch.escazu[i].calls + state.saturationByBranch.heredia[i].calls
+      }));
+    }
+
+    function renderOverview() {
+      const f = getEffectiveBranchFilter();
+      document.getElementById('ov-context-caption').textContent =
+        state.orgMode === 'single' ? getBranchName('central') : getBranchName(f);
+
+      const slots = getAggregatedSaturation();
+      const currentSlot = slots.find(s => s.hour === '17:00') || slots[0];
+      const trainersOn = state.trainers.filter(tr => matchesBranch(tr.branch) && tr.onShift).length;
+      const reactivatedScoped = state.reactivated.filter(r => matchesBranch(r.branch));
+      const machinesRepairing = state.machines.filter(m => matchesBranch(m.branch) && m.state === 'repairing').length;
+
+      // 4 Editorial KPI Cards
+      const kpis = [
+        { label: t('kpi_occupancy'), value: currentSlot.occ, sub: t('kpi_occupancy_sub'), accent: 'text-[#252520]' },
+        { label: t('kpi_trainers'), value: trainersOn, sub: t('kpi_trainers_sub'), accent: 'text-[#45624A]' },
+        { label: t('kpi_retention'), value: `+${reactivatedScoped.length}`, sub: t('kpi_retention_sub'), accent: 'text-[#45624A]' },
+        { label: t('kpi_machines'), value: machinesRepairing, sub: t('kpi_machines_sub'), accent: machinesRepairing > 0 ? 'text-[#A52D23]' : 'text-[#252520]' }
+      ];
+
+      document.getElementById('ov-kpi-grid').innerHTML = kpis.map(k => `
+        <article class="washi-card p-5 space-y-1.5">
+          <p class="meta-label">${escapeHtml(k.label)}</p>
+          <p class="font-editorial text-3xl sm:text-4xl tabular-nums ${k.accent}">${escapeHtml(k.value)}</p>
+          <p class="text-xs text-[#69685E]">${escapeHtml(k.sub)}</p>
+        </article>
+      `).join('');
+
+      // Saturation Chart (Clean Interactive SVG/CSS)
+      const maxOcc = Math.max(...slots.map(s => s.occ), 1);
+      const chartHtml = `
+        <div class="grid grid-cols-5 sm:grid-cols-10 gap-2 items-end pt-4 pb-2" role="list" aria-label="Franjas horarias">
+          ${slots.map(s => {
+            const ratio = s.trainers > 0 ? s.occ / s.trainers : s.occ;
+            const isPeak = ratio >= 24 || s.calls >= 7;
+            const heightPct = Math.max(14, Math.round((s.occ / maxOcc) * 100));
+            const selected = s.hour === state.selectedSlotHour;
+            return `
+              <button type="button" onclick="selectSaturationSlot('${s.hour}')" class="group flex flex-col items-center gap-1.5 p-1.5 rounded transition-colors ${selected ? 'bg-[#F5F3ED] ring-1 ring-[#A52D23]' : 'hover:bg-[#F5F3ED]/70'}" aria-pressed="${selected}">
+                <span class="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full ${s.calls >= 6 ? 'bg-[#B47B2B]/15 text-[#855818]' : 'text-[#69685E]'}" title="${escapeHtml(t('legend_calls'))}">${s.calls}</span>
+                <div class="w-full h-36 flex items-end justify-center px-1">
+                  <div class="w-full max-w-[30px] rounded-t transition-all ${isPeak ? 'bg-[#A52D23]' : 'bg-[#252520]'}" style="height:${heightPct}%"></div>
+                </div>
+                <span class="text-[10px] font-semibold tabular-nums text-[#45624A]" title="${escapeHtml(t('legend_trainers'))}">${s.trainers} E</span>
+                <span class="text-[11px] font-medium tabular-nums text-[#252520]">${s.hour}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+      document.getElementById('saturation-chart').innerHTML = chartHtml;
+
+      // Selected Slot Detail Card
+      const activeSlot = slots.find(s => s.hour === state.selectedSlotHour) || slots[0];
+      const ratioVal = activeSlot.trainers > 0 ? Math.round(activeSlot.occ / activeSlot.trainers) : activeSlot.occ;
+      const isPeak = ratioVal >= 24 || activeSlot.calls >= 7;
+
+      document.getElementById('slot-detail-card').innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="meta-label">${escapeHtml(t('slot_selected'))}</span>
+          <span class="font-editorial text-xl tabular-nums text-[#252520]">${activeSlot.hour}</span>
+        </div>
+        <div>
+          <span class="${isPeak ? 'stamp-terracotta' : 'stamp-olive'}">${escapeHtml(isPeak ? t('slot_status_peak') : t('slot_status_ok'))}</span>
+        </div>
+        <dl class="grid grid-cols-2 gap-3 pt-2 border-t border-[#DEDDD3] text-xs">
+          <div>
+            <dt class="text-[#69685E]">${escapeHtml(t('legend_occupancy'))}</dt>
+            <dd class="text-lg font-semibold tabular-nums text-[#252520]">${activeSlot.occ}</dd>
+          </div>
+          <div>
+            <dt class="text-[#69685E]">${escapeHtml(t('legend_trainers'))}</dt>
+            <dd class="text-lg font-semibold tabular-nums text-[#45624A]">${activeSlot.trainers}</dd>
+          </div>
+          <div>
+            <dt class="text-[#69685E]">${escapeHtml(t('slot_ratio'))}</dt>
+            <dd class="text-base font-semibold tabular-nums text-[#252520]">${ratioVal} : 1</dd>
+          </div>
+          <div>
+            <dt class="text-[#69685E]">${escapeHtml(t('slot_calls_lbl'))}</dt>
+            <dd class="text-base font-semibold tabular-nums text-[#855818]">${activeSlot.calls}</dd>
+          </div>
+        </dl>
+      `;
+
+      // Retention List
+      document.getElementById('ret-count-stamp').textContent = `+${reactivatedScoped.length}`;
+      document.getElementById('retention-list').innerHTML = reactivatedScoped.length
+        ? reactivatedScoped.map(r => `
+            <li class="py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <p class="font-medium text-[#252520]">${escapeHtml(r.name)}</p>
+                <p class="text-[11px] text-[#69685E]">${state.orgMode === 'chain' ? escapeHtml(getBranchName(r.branch)) + ' · ' : ''}${r.daysAway} d → ${r.returned}</p>
+              </div>
+              <span class="text-[11px] font-semibold text-[#45624A]">✓</span>
+            </li>
+          `).join('')
+        : `<li class="py-4 text-xs text-[#69685E]">${escapeHtml(t('empty_results'))}</li>`;
+    }
+
+    function selectSaturationSlot(hour) {
+      state.selectedSlotHour = hour;
+      renderOverview();
+    }
+
+    /* ====================================================================
+       VIEW 2: MIEMBROS E IMPORTADOR CSV / EXCEL (UPSERT POR CÉDULA)
+       ==================================================================== */
+    function buildSampleImportBatch() {
+      const targetBranch = state.orgMode === 'single' ? 'central' : (state.selectedBranch === 'all' ? 'central' : state.selectedBranch);
+      const raw = [
+        { cedula: '1-1901-0311', name: 'Valeria Córdoba', branch: targetBranch, expiry: '2027-01-15' },
+        { cedula: '1-1428-0391', name: 'Mariana Chaves', branch: 'central', expiry: '2027-02-01' }, // Existing -> Upsert
+        { cedula: '1-1934-0772', name: 'Tomás Valverde', branch: targetBranch, expiry: '2027-01-10' },
+        { cedula: '1-1654-0820', name: 'Carlos Alvarado', branch: 'central', expiry: '2027-01-20' }, // Existing -> Upsert
+        { cedula: '2-0812-0490', name: 'Rebeca Paniagua', branch: 'escazu', expiry: '2027-01-18' },
+        { cedula: '2-0719-0455', name: 'Andrea Brenes', branch: 'central', expiry: '2027-01-25' }, // Existing -> Upsert
+        { cedula: '1-1889-0205', name: 'Ignacio Salas', branch: 'heredia', expiry: '31/02/2026', noteEs: 'Fecha inválida (31/02/2026)', noteEn: 'Invalid date (31/02/2026)' }, // Warning editable
+        { cedula: '1-1511-0673', name: 'Felipe Ureña', branch: 'escazu', expiry: '2027-02-05' }, // Existing -> Upsert
+        { cedula: '1-1960-0419', name: 'Daniela Araya', branch: targetBranch, expiry: '2027-01-12' },
+        { cedula: '4-0225-0794', name: 'Laura Herrera', branch: 'heredia', expiry: '2027-02-02' }, // Existing -> Upsert
+        { cedula: '1-1901-0311', name: 'Valeria Córdoba (dup.)', branch: targetBranch, expiry: '2027-01-15', noteEs: 'Cédula duplicada dentro del archivo', noteEn: 'Duplicate ID inside file' }, // Warning excludable
+        { cedula: '1-1975-0642', name: 'Adrián Céspedes', branch: targetBranch, expiry: '2027-01-28' }
+      ];
+      return classifyImportRows(raw);
+    }
+
+    function classifyImportRows(rawRows) {
+      const seenInFile = new Set();
+      return rawRows.map((row, idx) => {
+        const dupInFile = seenInFile.has(row.cedula);
+        seenInFile.add(row.cedula);
+        const validDate = /^\d{4}-\d{2}-\d{2}$/.test(row.expiry);
+        const existing = state.members.find(m => m.cedula === row.cedula);
+
+        let kind = existing ? 'update' : 'new';
+        let warningEs = '';
+        let warningEn = '';
+        if (dupInFile) {
+          kind = 'warning';
+          warningEs = row.noteEs || 'Cédula duplicada en el archivo';
+          warningEn = row.noteEn || 'Duplicate ID inside file';
+        } else if (!validDate) {
+          kind = 'warning';
+          warningEs = row.noteEs || 'Formato de fecha inválido (use AAAA-MM-DD)';
+          warningEn = row.noteEn || 'Invalid date format (use YYYY-MM-DD)';
+        }
+
+        return {
+          rowId: `imp-${idx}`,
+          cedula: row.cedula,
+          name: row.name,
+          branch: state.orgMode === 'single' ? 'central' : (row.branch || 'central'),
+          expiry: row.expiry,
+          kind,
+          warningEs,
+          warningEn,
+          canFixDate: !validDate && !dupInFile,
+          included: kind !== 'warning',
+          existingSessions: existing ? existing.sessions : 0
+        };
+      });
+    }
+
+    function loadSampleImportBatch() {
+      state.importStaging = buildSampleImportBatch();
+      renderImportPreview();
+      document.getElementById('import-preview-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function handleCsvFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '').trim();
+        const lines = text.split(/\r?\n/).filter(Boolean);
+        if (lines.length < 2) {
+          // Fallback to sample batch if Excel binary or empty CSV
+          state.importStaging = buildSampleImportBatch();
+        } else {
+          const parsed = lines.slice(1, 25).map(line => {
+            const cols = line.split(/[,;]/).map(s => s.trim());
+            return {
+              cedula: cols[0] || '1-0000-0000',
+              name: cols[1] || 'Miembro CSV',
+              branch: ['central', 'escazu', 'heredia'].includes(cols[2]) ? cols[2] : 'central',
+              expiry: cols[3] || '2027-01-15'
+            };
+          });
+          state.importStaging = classifyImportRows(parsed);
+        }
+        renderImportPreview();
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function toggleImportRow(rowId) {
+      if (!state.importStaging) return;
+      const r = state.importStaging.find(x => x.rowId === rowId);
+      if (r) r.included = !r.included;
+      renderImportPreview();
+    }
+
+    function fixImportRowDate(rowId) {
+      if (!state.importStaging) return;
+      const r = state.importStaging.find(x => x.rowId === rowId);
+      if (!r) return;
+      r.expiry = '2027-01-20';
+      const existing = state.members.find(m => m.cedula === r.cedula);
+      r.kind = existing ? 'update' : 'new';
+      r.canFixDate = false;
+      r.included = true;
+      r.warningEs = '';
+      r.warningEn = '';
+      renderImportPreview();
+    }
+
+    function cancelImportPreview() {
+      state.importStaging = null;
+      document.getElementById('import-preview-panel').classList.add('hidden');
+    }
+
+    function confirmImportBatch() {
+      if (!state.importStaging) return;
+      const toApply = state.importStaging.filter(r => r.included && r.kind !== 'warning');
+      let added = 0;
+      let updated = 0;
+
+      toApply.forEach(r => {
+        const existing = state.members.find(m => m.cedula === r.cedula);
+        if (existing) {
+          existing.expiry = r.expiry;
+          existing.status = 'ok';
+          existing.graceDay = 0;
+          updated++;
+        } else {
+          // Equitable trainer assignment in target branch
+          const eligible = state.trainers.filter(tr => !tr.isSubstitute && (state.orgMode === 'single' ? tr.branch === 'central' : tr.branch === r.branch));
+          const pool = eligible.length ? eligible : state.trainers.filter(tr => !tr.isSubstitute);
+          pool.sort((a, b) => countTrainerClients(a.id) - countTrainerClients(b.id));
+          const assignedTrainer = pool[0] ? pool[0].id : 't1';
+
+          state.members.unshift({
+            id: `m-imp-${Date.now()}-${added}`,
+            cedula: r.cedula,
+            name: r.name,
+            branch: r.branch,
+            trainerId: assignedTrainer,
+            status: 'ok',
+            graceDay: 0,
+            expiry: r.expiry,
+            sessions: 0,
+            avatarBg: '#45624A',
+            skin: '#E3BEA0',
+            hair: '#252520'
+          });
+          added++;
+        }
+      });
+
+      state.importStaging = null;
+      document.getElementById('import-preview-panel').classList.add('hidden');
+      renderAll();
+      showToast(t('toast_import_done', { n: added, u: updated }), 'olive');
+    }
+
+    function renderImportPreview() {
+      const panel = document.getElementById('import-preview-panel');
+      if (!state.importStaging) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+
+      const cntNew = state.importStaging.filter(r => r.kind === 'new').length;
+      const cntUpd = state.importStaging.filter(r => r.kind === 'update').length;
+      const cntWarn = state.importStaging.filter(r => r.kind === 'warning').length;
+      const cntReady = state.importStaging.filter(r => r.included && r.kind !== 'warning').length;
+
+      document.getElementById('import-summary-bar').innerHTML = `
+        <div class="rounded border border-[#DEDDD3] bg-[#F5F3ED] p-3"><p class="meta-label">${escapeHtml(t('imp_cnt_new'))}</p><p class="font-editorial text-2xl tabular-nums text-[#252520]">${cntNew}</p></div>
+        <div class="rounded border border-[#DEDDD3] bg-[#F5F3ED] p-3"><p class="meta-label">${escapeHtml(t('imp_cnt_upd'))}</p><p class="font-editorial text-2xl tabular-nums text-[#45624A]">${cntUpd}</p></div>
+        <div class="rounded border border-[#DEDDD3] bg-[#F5F3ED] p-3"><p class="meta-label">${escapeHtml(t('imp_cnt_warn'))}</p><p class="font-editorial text-2xl tabular-nums text-[#A52D23]">${cntWarn}</p></div>
+        <div class="rounded border border-[#45624A]/40 bg-[#45624A]/8 p-3"><p class="meta-label">${escapeHtml(t('imp_cnt_ready'))}</p><p class="font-editorial text-2xl tabular-nums text-[#45624A]">${cntReady}</p></div>
+      `;
+
+      document.getElementById('btn-confirm-import').disabled = cntReady === 0;
+
+      const isChain = state.orgMode === 'chain';
+      document.getElementById('import-preview-tbody').innerHTML = state.importStaging.map(r => {
+        let badge = '';
+        if (r.kind === 'new') {
+          badge = `<span class="stamp-ink">${escapeHtml(t('badge_new_member'))}</span>`;
+        } else if (r.kind === 'update') {
+          badge = `<span class="stamp-olive">${escapeHtml(t('badge_update_member'))} (${r.existingSessions} ses.)</span>`;
+        } else {
+          const warnTxt = state.lang === 'en' ? r.warningEn : r.warningEs;
+          badge = `
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="stamp-amber">${escapeHtml(t('badge_warning_member'))}</span>
+              <span class="text-xs text-[#A52D23]">${escapeHtml(warnTxt)}</span>
+              ${r.canFixDate ? `<button type="button" onclick="fixImportRowDate('${r.rowId}')" class="px-2 py-0.5 rounded border border-[#252520] text-[11px] font-semibold hover:bg-[#252520] hover:text-[#FAF9F5]">${escapeHtml(t('imp_fix_btn'))}</button>` : ''}
+            </div>
+          `;
+        }
+
+        return `
+          <tr class="${!r.included ? 'opacity-50' : ''}">
+            <td class="py-2.5 px-3 text-center">
+              <input type="checkbox" ${r.included ? 'checked' : ''} ${r.kind === 'warning' ? 'disabled' : ''} onchange="toggleImportRow('${r.rowId}')" class="accent-[#45624A] w-4 h-4" aria-label="Incluir ${escapeHtml(r.name)}" />
+            </td>
+            <td class="py-2.5 px-3 font-mono text-xs tabular-nums">${escapeHtml(r.cedula)}</td>
+            <td class="py-2.5 px-3 font-medium text-[#252520]">${escapeHtml(r.name)}</td>
+            <td class="py-2.5 px-3 multisite-col ${isChain ? '' : 'hidden'} text-xs text-[#69685E]">${escapeHtml(getBranchName(r.branch))}</td>
+            <td class="py-2.5 px-3 tabular-nums text-xs">${escapeHtml(r.expiry)}</td>
+            <td class="py-2.5 px-3">${badge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderMembers() {
+      const q = (document.getElementById('members-search').value || '').trim().toLowerCase();
+      const isChain = state.orgMode === 'chain';
+      const rows = state.members.filter(m =>
+        matchesBranch(m.branch) &&
+        (!q || m.name.toLowerCase().includes(q) || m.cedula.toLowerCase().includes(q))
+      );
+
+      document.getElementById('members-tbody').innerHTML = rows.length
+        ? rows.map(m => `
+            <tr class="hover:bg-[#F5F3ED]/60">
+              <td class="py-3 px-3 font-medium text-[#252520]">${escapeHtml(m.name)}</td>
+              <td class="py-3 px-3 font-mono text-xs tabular-nums text-[#69685E]">${escapeHtml(m.cedula)}</td>
+              <td class="py-3 px-3 multisite-col ${isChain ? '' : 'hidden'} text-xs text-[#69685E]">${escapeHtml(getBranchName(m.branch))}</td>
+              <td class="py-3 px-3 text-xs text-[#252520]">${escapeHtml(getTrainerName(m.trainerId))}</td>
+              <td class="py-3 px-3">${renderMembershipStamp(m)}</td>
+              <td class="py-3 px-3 text-xs text-[#69685E]">
+                <span class="font-medium text-[#45624A]">${escapeHtml(t('qr_pwa_ready'))}</span> ·
+                <span class="tabular-nums">${m.sessions} ${escapeHtml(t('sessions_saved'))}</span>
+              </td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="6" class="py-8 text-center text-xs text-[#69685E]">${escapeHtml(t('empty_results'))}</td></tr>`;
+
+      renderImportPreview();
+    }
+
+    function renderMembershipStamp(m) {
+      if (m.status === 'ok') return `<span class="stamp-olive">${escapeHtml(t('status_ok'))}</span>`;
+      if (m.status === 'grace') {
+        const dayLbl = state.lang === 'en' ? `Grace · Day ${m.graceDay}/3` : `Gracia · Día ${m.graceDay}/3`;
+        return `<span class="stamp-amber">${escapeHtml(dayLbl)}</span>`;
+      }
+      return `<span class="stamp-terracotta">${escapeHtml(t('status_overdue'))}</span>`;
+    }
+
+    /* ====================================================================
+       VIEW 3: PAGOS MANUALES (STRICTLY NO AI)
+       ==================================================================== */
+    function setPaymentFilter(filter) {
+      state.paymentFilter = filter;
+      renderPayments();
+    }
+
+    function renderPayments() {
+      const scopedMembers = state.members.filter(m => matchesBranch(m.branch));
+      const counts = {
+        all: scopedMembers.length,
+        ok: scopedMembers.filter(m => m.status === 'ok').length,
+        grace: scopedMembers.filter(m => m.status === 'grace').length,
+        overdue: scopedMembers.filter(m => m.status === 'overdue').length
+      };
+
+      const filters = [
+        { id: 'all', label: t('filter_all') },
+        { id: 'ok', label: t('status_ok') },
+        { id: 'grace', label: t('status_grace') },
+        { id: 'overdue', label: t('status_overdue') }
+      ];
+
+      document.getElementById('pay-filter-bar').innerHTML = filters.map(f => {
+        const active = state.paymentFilter === f.id;
+        return `<button type="button" onclick="setPaymentFilter('${f.id}')" aria-pressed="${active}" class="px-3 py-1.5 rounded text-xs font-semibold border transition-colors ${active ? 'bg-[#252520] text-[#FAF9F5] border-[#252520]' : 'bg-[#FAF9F5] text-[#69685E] border-[#DEDDD3] hover:border-[#252520]'}">${escapeHtml(f.label)} <span class="opacity-75 tabular-nums">(${counts[f.id]})</span></button>`;
+      }).join('');
+
+      const q = (document.getElementById('payments-search').value || '').trim().toLowerCase();
+      const isChain = state.orgMode === 'chain';
+
+      const filteredMembers = scopedMembers.filter(m =>
+        (state.paymentFilter === 'all' || m.status === state.paymentFilter) &&
+        (!q || m.name.toLowerCase().includes(q) || m.cedula.toLowerCase().includes(q))
+      );
+
+      document.getElementById('payments-members-tbody').innerHTML = filteredMembers.length
+        ? filteredMembers.map(m => `
+            <tr class="hover:bg-[#F5F3ED]/60">
+              <td class="py-3 px-3 font-medium text-[#252520]">${escapeHtml(m.name)}</td>
+              <td class="py-3 px-3 font-mono text-xs tabular-nums text-[#69685E]">${escapeHtml(m.cedula)}</td>
+              <td class="py-3 px-3 multisite-col ${isChain ? '' : 'hidden'} text-xs text-[#69685E]">${escapeHtml(getBranchName(m.branch))}</td>
+              <td class="py-3 px-3 tabular-nums text-xs text-[#252520]">${escapeHtml(m.expiry)}</td>
+              <td class="py-3 px-3">${renderMembershipStamp(m)}</td>
+              <td class="py-3 px-3 text-right">
+                <button type="button" onclick="openPaymentModal('${m.id}')" class="sword-ink px-3 py-1 rounded text-xs font-semibold">${escapeHtml(t('btn_register_short'))}</button>
+              </td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="6" class="py-8 text-center text-xs text-[#69685E]">${escapeHtml(t('empty_results'))}</td></tr>`;
+
+      // Ledger
+      const scopedLedger = state.payments.filter(p => matchesBranch(p.branch));
+      const validSum = scopedLedger.filter(p => !p.voided).reduce((acc, p) => acc + p.amountCrc, 0);
+      document.getElementById('pay-month-total').textContent =
+        (state.lang === 'en' ? 'Manual reconciled total: ' : 'Total conciliado manual: ') + formatMoney(validSum);
+
+      document.getElementById('payments-ledger-tbody').innerHTML = scopedLedger.length
+        ? scopedLedger.map(p => `
+            <tr class="${p.voided ? 'opacity-55 line-through' : 'hover:bg-[#F5F3ED]/60'}">
+              <td class="py-3 px-3 tabular-nums text-xs text-[#69685E]">${escapeHtml(p.date)}</td>
+              <td class="py-3 px-3 font-medium text-[#252520]">${escapeHtml(p.memberName)}</td>
+              <td class="py-3 px-3 multisite-col ${isChain ? '' : 'hidden'} text-xs text-[#69685E]">${escapeHtml(getBranchName(p.branch))}</td>
+              <td class="py-3 px-3 text-xs">${escapeHtml(p.method)}</td>
+              <td class="py-3 px-3 font-mono text-xs text-[#252520]">${escapeHtml(p.ref)}${p.voided ? ` <span class="no-underline inline-block ml-1 stamp-terracotta">${escapeHtml(t('voided_label'))}: ${escapeHtml(p.voidReason)}</span>` : ''}</td>
+              <td class="py-3 px-3 text-right font-semibold tabular-nums">${escapeHtml(formatMoney(p.amountCrc))}</td>
+              <td class="py-3 px-3 text-right">
+                <div class="inline-flex items-center gap-2">
+                  <button type="button" onclick="downloadReceiptStub('${p.id}')" class="text-xs font-semibold text-[#45624A] hover:underline">${escapeHtml(t('btn_download_receipt'))}</button>
+                  ${!p.voided ? `<button type="button" onclick="openVoidModal('${p.id}')" class="text-xs font-semibold text-[#A52D23] hover:underline">${escapeHtml(t('btn_void'))}</button>` : ''}
+                </div>
+              </td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="7" class="py-8 text-center text-xs text-[#69685E]">${escapeHtml(t('empty_results'))}</td></tr>`;
+    }
+
+    function openPaymentModal(preselectMemberId = null) {
+      const sel = document.getElementById('pay-member-select');
+      const scoped = state.members.filter(m => matchesBranch(m.branch));
+      const list = scoped.length ? scoped : state.members;
+      sel.innerHTML = list.map(m => `<option value="${m.id}">${escapeHtml(m.name)} (${escapeHtml(m.cedula)})</option>`).join('');
+      if (preselectMemberId && list.some(m => m.id === preselectMemberId)) {
+        sel.value = preselectMemberId;
+      }
+      document.getElementById('pay-currency-select').value = state.currency;
+      syncPaymentDefaultAmount();
+      document.getElementById('pay-ref-input').value = '';
+      document.getElementById('pay-file-input').value = '';
+      if (state.kioskActive && state.kioskCard) {
+        pauseKioskTimer();
+      }
+      openDialog('dialog-payment');
+    }
+
+    function syncPaymentDefaultAmount() {
+      const cur = document.getElementById('pay-currency-select').value;
+      document.getElementById('pay-amount-input').value = cur === 'USD' ? 68 : 35000;
+    }
+
+    function handleSaveManualPayment(event) {
+      event.preventDefault();
+      const memberId = document.getElementById('pay-member-select').value;
+      const cur = document.getElementById('pay-currency-select').value;
+      const rawAmount = parseFloat(document.getElementById('pay-amount-input').value) || 0;
+      const amountCrc = cur === 'USD' ? Math.round(rawAmount * USD_RATE) : Math.round(rawAmount);
+      const method = document.getElementById('pay-method-select').value;
+      const ref = document.getElementById('pay-ref-input').value.trim();
+      const expiry = document.getElementById('pay-expiry-input').value;
+      const fileEl = document.getElementById('pay-file-input');
+      const attachment = fileEl.files && fileEl.files[0] ? fileEl.files[0].name : '';
+
+      const member = state.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      member.status = 'ok';
+      member.graceDay = 0;
+      member.expiry = expiry;
+
+      state.payments.unshift({
+        id: `p-${Date.now()}`,
+        date: '2026-12-03',
+        memberId: member.id,
+        memberName: member.name,
+        branch: member.branch,
+        method,
+        ref,
+        amountCrc,
+        attachment,
+        voided: false,
+        voidReason: ''
+      });
+
+      closeDialog('dialog-payment');
+
+      // If recorded from Kiosk mode, immediately upgrade the active verification card to Green!
+      if (state.kioskActive && state.kioskCard && state.kioskCard.memberId === member.id) {
+        openKioskMemberCard(member, state.lang === 'en' ? 'Manual Payment' : 'Pago Manual');
+      }
+
+      renderAll();
+      showToast(t('toast_payment_saved', { ref }), 'olive');
+    }
+
+    function openVoidModal(paymentId) {
+      state.voidTargetId = paymentId;
+      const p = state.payments.find(x => x.id === paymentId);
+      if (!p) return;
+      document.getElementById('void-summary').textContent = `${p.memberName} · ${p.method} · ${p.ref} · ${formatMoney(p.amountCrc)}`;
+      document.getElementById('void-reason-input').value = '';
+      openDialog('dialog-void');
+    }
+
+    function handleConfirmVoid(event) {
+      event.preventDefault();
+      const reason = document.getElementById('void-reason-input').value.trim();
+      const p = state.payments.find(x => x.id === state.voidTargetId);
+      if (p && reason) {
+        p.voided = true;
+        p.voidReason = reason;
+      }
+      closeDialog('dialog-void');
+      renderAll();
+      showToast(t('toast_payment_voided'), 'terracotta');
+    }
+
+    function downloadReceiptStub(paymentId) {
+      const p = state.payments.find(x => x.id === paymentId);
+      if (!p) return;
+      const content = [
+        'GIMNASIO OFICIAL SEM · COMPROBANTE MANUAL (SIN IA)',
+        '--------------------------------------------------',
+        `Fecha: ${p.date}`,
+        `Miembro: ${p.memberName}`,
+        `Sede: ${getBranchName(p.branch)}`,
+        `Método: ${p.method}`,
+        `Referencia manual: ${p.ref}`,
+        `Monto: ${formatMoney(p.amountCrc)}`,
+        `Respaldo adjunto: ${p.attachment || 'N/A'}`,
+        `Estado: ${p.voided ? 'ANULADO (' + p.voidReason + ')' : 'CONCILIADO MANUALMENTE'}`
+      ].join('\n');
+
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SEM-recibo-${p.ref}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    /* ====================================================================
+       VIEW 4: BUZÓN Y MÁQUINAS (3 SUB-PESTAÑAS)
+       ==================================================================== */
+    function switchInboxSubtab(subId) {
+      state.inboxSubtab = subId;
+      ['machines', 'comments', 'complaints'].forEach(id => {
+        document.getElementById(`subtab-${id}`).setAttribute('aria-selected', String(id === subId));
+        document.getElementById(`subpanel-${id}`).classList.toggle('hidden', id !== subId);
+      });
+    }
+
+    function renderInbox() {
+      const isChain = state.orgMode === 'chain';
+
+      // A. Machines
+      const scopedMachines = state.machines.filter(m => matchesBranch(m.branch));
+      document.getElementById('machines-grid').innerHTML = scopedMachines.length
+        ? scopedMachines.map(m => {
+            const issue = state.lang === 'en' ? m.issueEn : m.issueEs;
+            const alt = state.lang === 'en' ? m.altEn : m.altEs;
+            const stateBadge = m.state === 'reported'
+              ? `<span class="stamp-amber">${escapeHtml(t('mach_state_reported'))}</span>`
+              : m.state === 'repairing'
+              ? `<span class="stamp-terracotta">${escapeHtml(t('mach_state_repairing'))}</span>`
+              : `<span class="stamp-olive">${escapeHtml(t('mach_state_operational'))}</span>`;
+
+            return `
+              <article class="washi-card p-5 space-y-3.5 flex flex-col justify-between">
+                <div class="space-y-2.5">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 class="font-editorial text-lg text-[#252520]">${escapeHtml(m.name)}</h3>
+                      <p class="text-[11px] text-[#69685E]">${isChain ? escapeHtml(getBranchName(m.branch)) + ' · ' : ''}${escapeHtml(m.updatedAt)}</p>
+                    </div>
+                    ${stateBadge}
+                  </div>
+                  <p class="text-sm text-[#252520]">${escapeHtml(issue)}</p>
+                  ${m.state === 'repairing' ? `
+                    <div class="rounded border border-[#A52D23]/30 bg-[#A52D23]/6 px-3 py-2 text-xs text-[#252520]">
+                      <span class="font-semibold text-[#A52D23]">${escapeHtml(t('mach_alt_active'))}</span> ${escapeHtml(alt)}
+                    </div>
+                  ` : ''}
+                </div>
+
+                <div class="pt-3 border-t border-[#DEDDD3] flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" onclick="confirmMachinePlus1('${m.id}')" ${m.userConfirmed || m.state === 'operational' ? 'disabled' : ''} class="px-3 py-1.5 rounded border text-xs font-semibold transition-colors ${m.userConfirmed ? 'border-[#45624A] text-[#45624A] bg-[#45624A]/8' : 'border-[#252520] text-[#252520] hover:bg-[#252520] hover:text-[#FAF9F5]'} disabled:opacity-60">
+                    ${escapeHtml(m.userConfirmed ? t('mach_confirmed_by_you') : t('mach_confirm_plus1'))} · <span class="tabular-nums">${m.confirmations}</span>
+                  </button>
+
+                  <label class="inline-flex items-center gap-1.5 text-xs">
+                    <span class="sr-only">Estado de máquina</span>
+                    <select onchange="changeMachineState('${m.id}', this.value)" class="sem-input py-1 text-xs w-auto">
+                      <option value="reported" ${m.state === 'reported' ? 'selected' : ''}>${escapeHtml(t('mach_state_reported'))}</option>
+                      <option value="repairing" ${m.state === 'repairing' ? 'selected' : ''}>${escapeHtml(t('mach_state_repairing'))}</option>
+                      <option value="operational" ${m.state === 'operational' ? 'selected' : ''}>${escapeHtml(t('mach_state_operational'))}</option>
+                    </select>
+                  </label>
+                </div>
+              </article>
+            `;
+          }).join('')
+        : `<p class="text-xs text-[#69685E]">${escapeHtml(t('empty_results'))}</p>`;
+
+      // B. Service Comments (Client -> Company)
+      const scopedComments = state.comments.filter(c => matchesBranch(c.branch));
+      document.getElementById('comments-list').innerHTML = scopedComments.length
+        ? scopedComments.map(c => `
+            <article class="washi-card p-4 sm:p-5 flex flex-wrap items-start justify-between gap-4">
+              <div class="space-y-1.5 max-w-3xl">
+                <div class="flex flex-wrap items-center gap-2 text-xs text-[#69685E]">
+                  <span class="font-semibold text-[#252520]">${escapeHtml(state.lang === 'en' ? c.categoryEn : c.categoryEs)}</span>
+                  ${isChain ? `<span>· ${escapeHtml(getBranchName(c.branch))}</span>` : ''}
+                  <span class="tabular-nums">· ${escapeHtml(c.date)}</span>
+                </div>
+                <p class="text-sm text-[#252520]">${escapeHtml(state.lang === 'en' ? c.textEn : c.textEs)}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                ${c.reviewed
+                  ? `<span class="stamp-olive">${escapeHtml(t('comment_reviewed'))}</span>`
+                  : `<button type="button" onclick="markCommentReviewed('${c.id}')" class="sword-ink px-3 py-1.5 rounded text-xs font-semibold">${escapeHtml(t('comment_mark_reviewed'))}</button>`}
+              </div>
+            </article>
+          `).join('')
+        : `<p class="text-xs text-[#69685E]">${escapeHtml(t('empty_results'))}</p>`;
+
+      // C. Anonymous Complaints (Management Only)
+      const scopedComplaints = state.complaints.filter(c => matchesBranch(c.branch));
+      document.getElementById('complaints-list').innerHTML = scopedComplaints.length
+        ? scopedComplaints.map(c => {
+            const stamp = c.status === 'received'
+              ? `<span class="stamp-terracotta">${escapeHtml(t('comp_received'))}</span>`
+              : c.status === 'protocol'
+              ? `<span class="stamp-amber">${escapeHtml(t('comp_protocol'))}</span>`
+              : `<span class="stamp-olive">${escapeHtml(t('comp_closed'))}</span>`;
+
+            return `
+              <article class="washi-card p-5 space-y-3 border-l-4 border-l-[#252520]">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="stamp-ink">${escapeHtml(t('anon_identity'))}</span>
+                    <span class="text-xs font-semibold text-[#252520]">${escapeHtml(state.lang === 'en' ? c.categoryEn : c.categoryEs)}</span>
+                    ${isChain ? `<span class="text-xs text-[#69685E]">· ${escapeHtml(getBranchName(c.branch))}</span>` : ''}
+                    <span class="text-xs text-[#69685E] tabular-nums">· ${escapeHtml(c.date)}</span>
+                  </div>
+                  ${stamp}
+                </div>
+                <p class="text-sm text-[#252520]">${escapeHtml(state.lang === 'en' ? c.textEn : c.textEs)}</p>
+                <div class="pt-3 border-t border-[#DEDDD3] flex flex-wrap items-center justify-between gap-3">
+                  <p class="text-xs text-[#69685E]">${c.note ? escapeHtml(c.note) : (state.lang === 'en' ? 'Internal management protocol log' : 'Seguimiento interno confidencial')}</p>
+                  <div class="inline-flex items-center gap-1.5">
+                    <button type="button" onclick="setComplaintStatus('${c.id}', 'received')" class="px-2.5 py-1 rounded text-xs font-semibold border ${c.status === 'received' ? 'bg-[#A52D23] text-[#FAF9F5] border-[#A52D23]' : 'border-[#DEDDD3] text-[#69685E]'}">${escapeHtml(t('comp_received'))}</button>
+                    <button type="button" onclick="setComplaintStatus('${c.id}', 'protocol')" class="px-2.5 py-1 rounded text-xs font-semibold border ${c.status === 'protocol' ? 'bg-[#B47B2B] text-[#FAF9F5] border-[#B47B2B]' : 'border-[#DEDDD3] text-[#69685E]'}">${escapeHtml(t('comp_protocol'))}</button>
+                    <button type="button" onclick="setComplaintStatus('${c.id}', 'closed')" class="px-2.5 py-1 rounded text-xs font-semibold border ${c.status === 'closed' ? 'bg-[#45624A] text-[#FAF9F5] border-[#45624A]' : 'border-[#DEDDD3] text-[#69685E]'}">${escapeHtml(t('comp_closed'))}</button>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')
+        : `<p class="text-xs text-[#69685E]">${escapeHtml(t('empty_results'))}</p>`;
+    }
+
+    function confirmMachinePlus1(id) {
+      const m = state.machines.find(x => x.id === id);
+      if (!m || m.userConfirmed) return;
+      m.confirmations += 1;
+      m.userConfirmed = true;
+      renderAll();
+      showToast(t('toast_machine_plus1'), 'ink');
+    }
+
+    function changeMachineState(id, newState) {
+      const m = state.machines.find(x => x.id === id);
+      if (!m) return;
+      m.state = newState;
+      m.updatedAt = state.lang === 'en' ? 'Just now' : 'Ahora mismo';
+      renderAll();
+      showToast(t('toast_machine_state'), newState === 'operational' ? 'olive' : 'terracotta');
+    }
+
+    function handleAddMachineIssue(event) {
+      event.preventDefault();
+      const name = document.getElementById('mach-name-input').value.trim();
+      const issue = document.getElementById('mach-issue-input').value.trim();
+      const alt = document.getElementById('mach-alt-input').value.trim();
+      const branch = state.orgMode === 'chain' ? document.getElementById('mach-branch-select').value : 'central';
+      state.machines.unshift({
+        id: `eq-${Date.now()}`,
+        name,
+        branch,
+        issueEs: issue,
+        issueEn: issue,
+        altEs: alt,
+        altEn: alt,
+        state: 'reported',
+        confirmations: 1,
+        userConfirmed: true,
+        updatedAt: state.lang === 'en' ? 'Just now' : 'Ahora mismo'
+      });
+      event.target.reset();
+      closeDialog('dialog-machine-report');
+      renderAll();
+      showToast(t('toast_machine_state'), 'ink');
+    }
+
+    function markCommentReviewed(id) {
+      const c = state.comments.find(x => x.id === id);
+      if (c) c.reviewed = true;
+      renderAll();
+    }
+
+    function setComplaintStatus(id, status) {
+      const c = state.complaints.find(x => x.id === id);
+      if (!c) return;
+      c.status = status;
+      if (status === 'protocol' && !c.note) {
+        c.note = state.lang === 'en' ? 'Management protocol initiated.' : 'Protocolo interno de gerencia activado.';
+      }
+      renderAll();
+    }
+
+    /* ====================================================================
+       VIEW 5: EVENTOS Y PROMOS
+       ==================================================================== */
+    function renderEvents() {
+      const isChain = state.orgMode === 'chain';
+      const scoped = state.events.filter(ev => matchesBranch(ev.scope));
+
+      document.getElementById('events-list').innerHTML = scoped.length
+        ? scoped.map(ev => `
+            <article class="washi-card p-5 space-y-2.5 ${ev.active ? '' : 'opacity-60'}">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="stamp-terracotta">${escapeHtml(ev.tag)}</span>
+                  ${isChain ? `<span class="stamp-ink">${escapeHtml(ev.scope === 'all' ? t('ev_scope_all') : getBranchName(ev.scope))}</span>` : ''}
+                </div>
+                <span class="text-xs text-[#69685E] tabular-nums">${escapeHtml(ev.date)}</span>
+              </div>
+              <h3 class="font-editorial text-xl text-[#252520]">${escapeHtml(state.lang === 'en' ? ev.titleEn : ev.titleEs)}</h3>
+              <p class="text-sm text-[#69685E]">${escapeHtml(state.lang === 'en' ? ev.descEn : ev.descEs)}</p>
+              <div class="pt-2 flex justify-end gap-2">
+                <button type="button" onclick="toggleEventActive('${ev.id}')" class="px-3 py-1 rounded border border-[#DEDDD3] text-xs font-semibold text-[#252520] hover:border-[#252520]">
+                  ${ev.active ? (state.lang === 'en' ? 'Pause' : 'Pausar') : (state.lang === 'en' ? 'Activate' : 'Activar')}
+                </button>
+              </div>
+            </article>
+          `).join('')
+        : `<p class="text-xs text-[#69685E]">${escapeHtml(t('empty_results'))}</p>`;
+
+      updateEventPreview();
+    }
+
+    function updateEventPreview() {
+      const title = document.getElementById('ev-title-input').value.trim() || (state.lang === 'en' ? 'Squat Mechanics Clinic' : 'Clínica de Técnica de Sentadilla');
+      const desc = document.getElementById('ev-desc-input').value.trim() || (state.lang === 'en' ? 'Complimentary mobility and hip-hinge session for members.' : 'Sesión grupal gratuita de movilidad y mecánica de cadera.');
+      const tag = document.getElementById('ev-tag-input').value;
+      const date = document.getElementById('ev-date-input').value || '2026-12-18';
+      const scopeVal = document.getElementById('ev-scope-input').value;
+      const isChain = state.orgMode === 'chain';
+
+      document.getElementById('event-live-preview').innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="stamp-terracotta">${escapeHtml(tag)}</span>
+          <span class="text-[11px] text-[#69685E] tabular-nums">${escapeHtml(date)}</span>
+        </div>
+        <h3 class="font-editorial text-lg text-[#252520]">${escapeHtml(title)}</h3>
+        <p class="text-xs text-[#69685E] leading-relaxed">${escapeHtml(desc)}</p>
+        <div class="pt-2 border-t border-[#DEDDD3] flex items-center justify-between text-[11px] text-[#69685E]">
+          <span>${escapeHtml(t('brand_gym'))}${isChain ? ' · ' + escapeHtml(scopeVal === 'all' ? t('ev_scope_all') : getBranchName(scopeVal)) : ''}</span>
+          <span class="font-semibold text-[#A52D23]">SEM</span>
+        </div>
+      `;
+    }
+
+    function handleCreateEvent(event) {
+      event.preventDefault();
+      const title = document.getElementById('ev-title-input').value.trim();
+      const desc = document.getElementById('ev-desc-input').value.trim();
+      const tag = document.getElementById('ev-tag-input').value;
+      const date = document.getElementById('ev-date-input').value;
+      const scope = state.orgMode === 'chain' ? document.getElementById('ev-scope-input').value : 'central';
+
+      state.events.unshift({
+        id: `ev-${Date.now()}`,
+        titleEs: title,
+        titleEn: title,
+        descEs: desc,
+        descEn: desc,
+        tag,
+        date,
+        scope,
+        active: true
+      });
+      event.target.reset();
+      document.getElementById('ev-date-input').value = '2026-12-20';
+      renderEvents();
+      showToast(t('toast_event_added'), 'olive');
+    }
+
+    function toggleEventActive(id) {
+      const ev = state.events.find(x => x.id === id);
+      if (ev) ev.active = !ev.active;
+      renderEvents();
+    }
+
+    /* ====================================================================
+       VIEW 6: PERSONAL Y CARTERAS (REASIGNACIÓN EN 2 CLICS)
+       ==================================================================== */
+    function countTrainerClients(trainerId) {
+      return state.members.filter(m => m.trainerId === trainerId).length;
+    }
+
+    function renderStaff() {
+      const isChain = state.orgMode === 'chain';
+
+      // Branch Managers (Chain mode only)
+      if (isChain) {
+        document.getElementById('branch-managers-grid').innerHTML = state.branches.map(b => `
+          <div class="rounded border border-[#DEDDD3] bg-[#F5F3ED] p-3.5 space-y-2">
+            <p class="meta-label">${escapeHtml(state.lang === 'en' ? b.nameEn : b.nameEs)}</p>
+            <div class="flex items-center gap-2">
+              <label for="mgr-${b.id}" class="sr-only">${escapeHtml(b.nameEs)}</label>
+              <select id="mgr-${b.id}" class="sem-input py-1.5 text-xs">
+                ${state.managerCandidates.map(c => `<option value="${escapeHtml(c)}" ${c === b.manager ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              </select>
+              <button type="button" onclick="saveBranchManager('${b.id}')" class="sword-ink px-3 py-1.5 rounded text-xs font-semibold shrink-0">${escapeHtml(t('st_manager_save'))}</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Trainers Grid
+      const scopedTrainers = state.trainers.filter(tr => matchesBranch(tr.branch));
+      document.getElementById('trainers-grid').innerHTML = scopedTrainers.map(tr => {
+        const count = countTrainerClients(tr.id);
+        return `
+          <article class="washi-card p-5 flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-full bg-[#252520] text-[#FAF9F5] font-semibold text-sm flex items-center justify-center shrink-0">${escapeHtml(tr.initials)}</div>
+                  <div>
+                    <h3 class="font-editorial text-lg text-[#252520]">${escapeHtml(tr.name)}</h3>
+                    <p class="text-xs text-[#69685E]">${escapeHtml(state.lang === 'en' ? tr.specialtyEn : tr.specialtyEs)}</p>
+                  </div>
+                </div>
+                <span class="${tr.onShift ? 'stamp-olive' : 'stamp-ink'}">${escapeHtml(tr.onShift ? t('st_shift_on') : t('st_shift_off'))}</span>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DEDDD3] text-xs">
+                ${isChain ? `<span class="text-[#69685E]">${escapeHtml(getBranchName(tr.branch))}</span>` : `<span class="text-[#69685E]">SEM</span>`}
+                <span class="font-semibold tabular-nums text-[#252520]">${count} ${escapeHtml(t('st_clients_unit'))}</span>
+              </div>
+
+              ${tr.tempUntil ? `<p class="text-[11px] text-[#855818] bg-[#B47B2B]/10 rounded px-2.5 py-1">${state.lang === 'en' ? 'Temporary leave until' : 'Cobertura temporal hasta'} ${escapeHtml(tr.tempUntil)}</p>` : ''}
+            </div>
+
+            <button type="button" onclick="openReassignModal('${tr.id}')" ${count === 0 ? 'disabled' : ''} class="sword-terracotta w-full py-2 rounded text-xs font-semibold disabled:opacity-45 disabled:cursor-not-allowed">
+              ${escapeHtml(t('st_reassign_btn'))} (${count})
+            </button>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function saveBranchManager(branchId) {
+      const sel = document.getElementById(`mgr-${branchId}`);
+      const b = state.branches.find(x => x.id === branchId);
+      if (b && sel) {
+        b.manager = sel.value;
+        renderMultisiteBar();
+        showToast(t('toast_manager_saved'), 'olive');
+      }
+    }
+
+    // Click 1: Open 2-Click Reassignment Modal
+    function openReassignModal(trainerId) {
+      state.reassignTrainerId = trainerId;
+      const tr = state.trainers.find(x => x.id === trainerId);
+      if (!tr) return;
+      const clients = state.members.filter(m => m.trainerId === trainerId);
+
+      document.getElementById('reassign-source-info').innerHTML =
+        `<strong>${escapeHtml(tr.name)}</strong> · <span class="tabular-nums">${clients.length} ${escapeHtml(t('st_clients_unit'))}</span> — ${state.lang === 'en' ? '100% of biomechanical records and routines remain intact.' : 'El 100 % de las rutinas e historial biomecánico se conserva intacto.'}`;
+
+      // Reset radio defaults
+      document.querySelector('input[name="reassign-modality"][value="permanent"]').checked = true;
+      document.querySelector('input[name="reassign-dest"][value="equitable"]').checked = true;
+      toggleReassignReturnDate();
+
+      // Populate specific trainers
+      const others = state.trainers.filter(x => x.id !== trainerId);
+      document.getElementById('reassign-target-select').innerHTML = others
+        .map(o => `<option value="${o.id}">${escapeHtml(o.name)} (${countTrainerClients(o.id)} ${escapeHtml(t('st_clients_unit'))})</option>`)
+        .join('');
+
+      toggleReassignTargetSelect();
+      openDialog('dialog-reassign');
+    }
+
+    function toggleReassignReturnDate() {
+      const val = document.querySelector('input[name="reassign-modality"]:checked').value;
+      document.getElementById('reassign-return-wrap').classList.toggle('hidden', val !== 'temporary');
+    }
+
+    function toggleReassignTargetSelect() {
+      const val = document.querySelector('input[name="reassign-dest"]:checked').value;
+      document.getElementById('reassign-specific-wrap').classList.toggle('hidden', val !== 'specific');
+      updateReassignPreview();
+    }
+
+    function updateReassignPreview() {
+      const clients = state.members.filter(m => m.trainerId === state.reassignTrainerId);
+      const destMode = document.querySelector('input[name="reassign-dest"]:checked').value;
+      const previewEl = document.getElementById('reassign-distribution-preview');
+
+      if (destMode === 'specific') {
+        const targetId = document.getElementById('reassign-target-select').value;
+        const target = state.trainers.find(x => x.id === targetId);
+        previewEl.textContent = state.lang === 'en'
+          ? `${clients.length} clients will be assigned to ${target ? target.name : ''}. Zero orphaned clients.`
+          : `${clients.length} clientes pasarán directamente a ${target ? target.name : ''}. Cero clientes huérfanos.`;
+      } else {
+        const pool = getEquitablePool(state.reassignTrainerId);
+        const splits = {};
+        pool.forEach(p => { splits[p.name] = 0; });
+        clients.forEach((_, idx) => {
+          const target = pool[idx % pool.length];
+          if (target) splits[target.name]++;
+        });
+        const summary = Object.entries(splits).map(([n, c]) => `${n} (+${c})`).join(' · ');
+        previewEl.textContent = (state.lang === 'en' ? 'Equitable split preview: ' : 'Vista previa equitativa: ') + summary;
+      }
+    }
+
+    function getEquitablePool(excludeId) {
+      const src = state.trainers.find(x => x.id === excludeId);
+      let pool = state.trainers.filter(x => x.id !== excludeId && !x.isSubstitute && (state.orgMode === 'single' ? x.branch === 'central' : x.branch === (src ? src.branch : 'central')));
+      if (!pool.length) pool = state.trainers.filter(x => x.id !== excludeId);
+      return pool;
+    }
+
+    // Click 2: Confirm Reassignment
+    function handleConfirmReassign(event) {
+      event.preventDefault();
+      const src = state.trainers.find(x => x.id === state.reassignTrainerId);
+      const clients = state.members.filter(m => m.trainerId === state.reassignTrainerId);
+      const modality = document.querySelector('input[name="reassign-modality"]:checked').value;
+      const destMode = document.querySelector('input[name="reassign-dest"]:checked').value;
+
+      if (destMode === 'specific') {
+        const targetId = document.getElementById('reassign-target-select').value;
+        clients.forEach(m => { m.trainerId = targetId; });
+      } else {
+        const pool = getEquitablePool(state.reassignTrainerId);
+        clients.forEach((m, idx) => {
+          m.trainerId = pool[idx % pool.length].id;
+        });
+      }
+
+      if (src) {
+        src.tempUntil = modality === 'temporary' ? document.getElementById('reassign-return-date').value : null;
+        if (modality === 'temporary') src.onShift = false;
+      }
+
+      closeDialog('dialog-reassign');
+      renderAll();
+      showToast(t('toast_reassigned', { count: clients.length }), 'olive');
+    }
+
+    /* ====================================================================
+       MODO RECEPCIÓN / KIOSCO AISLADO + PIN DE 4 DÍGITOS
+       ==================================================================== */
+    function enterKioskMode() {
+      state.kioskActive = true;
+      document.getElementById('admin-shell').classList.add('hidden');
+      document.getElementById('kiosk-shell').classList.remove('hidden');
+      clearKioskTimer();
+      state.kioskCard = null;
+      renderKiosk();
+    }
+
+    function openPinExitModal() {
+      state.pinBuffer = '';
+      document.getElementById('pin-error-msg').textContent = '';
+      renderPinDots();
+      openDialog('dialog-pin');
+    }
+
+    function pressPinDigit(d) {
+      if (Date.now() < state.pinLockedUntil) return;
+      if (state.pinBuffer.length >= 4) return;
+      state.pinBuffer += d;
+      renderPinDots();
+
+      if (state.pinBuffer.length === 4) {
+        if (state.pinBuffer === DEMO_PIN) {
+          state.pinFailedAttempts = 0;
+          closeDialog('dialog-pin');
+          exitKioskMode();
+        } else {
+          state.pinFailedAttempts += 1;
+          const dots = document.getElementById('pin-dots');
+          dots.classList.remove('shake-error');
+          void dots.offsetWidth;
+          dots.classList.add('shake-error');
+
+          if (state.pinFailedAttempts >= 3) {
+            state.pinLockedUntil = Date.now() + 3000;
+            document.getElementById('pin-error-msg').textContent = t('pin_locked');
+            setPinKeypadDisabled(true);
+            setTimeout(() => {
+              state.pinFailedAttempts = 0;
+              state.pinBuffer = '';
+              setPinKeypadDisabled(false);
+              document.getElementById('pin-error-msg').textContent = '';
+              renderPinDots();
+            }, 3000);
+          } else {
+            document.getElementById('pin-error-msg').textContent = t('pin_wrong');
+            setTimeout(() => {
+              state.pinBuffer = '';
+              renderPinDots();
+            }, 350);
+          }
+        }
+      }
+    }
+
+    function setPinKeypadDisabled(disabled) {
+      document.querySelectorAll('#pin-keypad .pin-key').forEach(btn => { btn.disabled = disabled; });
+    }
+
+    function backspacePin() {
+      if (Date.now() < state.pinLockedUntil) return;
+      state.pinBuffer = state.pinBuffer.slice(0, -1);
+      renderPinDots();
+    }
+
+    function clearPin() {
+      if (Date.now() < state.pinLockedUntil) return;
+      state.pinBuffer = '';
+      document.getElementById('pin-error-msg').textContent = '';
+      renderPinDots();
+    }
+
+    function renderPinDots() {
+      const wrap = document.getElementById('pin-dots');
+      wrap.innerHTML = [0, 1, 2, 3].map(i => `
+        <span class="w-4 h-4 rounded-full border-2 transition-colors ${i < state.pinBuffer.length ? 'bg-[#A52D23] border-[#A52D23]' : 'bg-transparent border-[#252520]/40'}"></span>
+      `).join('');
+    }
+
+    function exitKioskMode() {
+      state.kioskActive = false;
+      clearKioskTimer();
+      document.getElementById('kiosk-shell').classList.add('hidden');
+      document.getElementById('admin-shell').classList.remove('hidden');
+      renderAll();
+      showToast(t('toast_pin_unlocked'), 'olive');
+    }
+
+    // Kiosk Door Operations
+    function simulateKioskScan(type) {
+      const scoped = state.members.filter(m => matchesBranch(m.branch));
+      const pool = scoped.length ? scoped : state.members;
+
+      if (type === 'sub_trainer') {
+        const sub = state.trainers.find(tr => tr.isSubstitute) || state.trainers[0];
+        sub.onShift = true;
+        openKioskTrainerCard(sub);
+        return;
+      }
+
+      const desiredStatus = type === 'green' ? 'ok' : type === 'amber' ? 'grace' : 'overdue';
+      const member = pool.find(m => m.status === desiredStatus) || state.members.find(m => m.status === desiredStatus) || pool[0];
+      openKioskMemberCard(member, state.lang === 'en' ? 'Entry QR' : 'QR Entrada');
+    }
+
+    function simulateBiometricRead() {
+      const scoped = state.members.filter(m => matchesBranch(m.branch));
+      const member = scoped.find(m => m.status === 'ok') || state.members[0];
+      openKioskMemberCard(member, state.lang === 'en' ? 'Biometric (Adapter)' : 'Biometría (Adaptador)');
+    }
+
+    function openKioskMemberCard(member, methodLabel) {
+      const traffic = member.status === 'ok' ? 'green' : member.status === 'grace' ? 'amber' : 'terracotta';
+      state.kioskCard = {
+        kind: 'member',
+        memberId: member.id,
+        name: member.name,
+        cedula: member.cedula,
+        branch: member.branch,
+        trainerName: getTrainerName(member.trainerId),
+        status: traffic,
+        graceDay: member.graceDay || 2,
+        expiry: member.expiry,
+        avatarBg: member.avatarBg,
+        skin: member.skin,
+        hair: member.hair,
+        methodLabel,
+        passGrantedToday: false
+      };
+
+      const nowStr = getTimeHHMM();
+      if (traffic !== 'terracotta') {
+        state.kioskLog.unshift({
+          time: nowStr,
+          name: member.name,
+          method: methodLabel,
+          status: traffic,
+          noteEs: traffic === 'green' ? 'Al día · Animaciones pre-cargadas' : `Gracia Día ${member.graceDay || 2} de 3 · Acceso fluido`,
+          noteEn: traffic === 'green' ? 'Current · Animations pre-cached' : `Grace Day ${member.graceDay || 2} of 3 · Smooth entry`
+        });
+      }
+
+      startKioskTimer();
+      renderKiosk();
+    }
+
+    function openKioskTrainerCard(trainer) {
+      state.kioskCard = {
+        kind: 'trainer',
+        trainerId: trainer.id,
+        name: trainer.name,
+        branch: getEffectiveBranchFilter() === 'all' ? trainer.branch : getEffectiveBranchFilter(),
+        initials: trainer.initials
+      };
+
+      state.kioskLog.unshift({
+        time: getTimeHHMM(),
+        name: `${trainer.name} (${state.lang === 'en' ? 'Sub Trainer' : 'Entrenador Suplente'})`,
+        method: state.lang === 'en' ? 'Shift QR' : 'QR Turno',
+        status: 'green',
+        noteEs: 'Cobertura de turno iniciada en sede',
+        noteEn: 'Floor shift coverage started'
+      });
+
+      startKioskTimer();
+      renderKiosk();
+    }
+
+    function authorizePassForToday() {
+      if (!state.kioskCard || state.kioskCard.kind !== 'member') return;
+      pauseKioskTimer();
+      state.kioskCard.passGrantedToday = true;
+      state.kioskLog.unshift({
+        time: getTimeHHMM(),
+        name: state.kioskCard.name,
+        method: state.lang === 'en' ? 'Courtesy Pass' : 'Pase por hoy',
+        status: 'amber',
+        noteEs: 'Pase excepcional por 1 día autorizado en recepción',
+        noteEn: '1-day courtesy pass authorized at front desk'
+      });
+      renderKiosk();
+      showToast(t('toast_pass_today'), 'ink');
+    }
+
+    function toggleTrainerShiftFromKiosk(trainerId) {
+      const tr = state.trainers.find(x => x.id === trainerId);
+      if (!tr) return;
+      tr.onShift = !tr.onShift;
+      state.kioskLog.unshift({
+        time: getTimeHHMM(),
+        name: tr.name,
+        method: state.lang === 'en' ? 'Staff Shift' : 'Turno Staff',
+        status: 'green',
+        noteEs: tr.onShift ? 'Inicio de turno en sala' : 'Fin de turno registrado',
+        noteEn: tr.onShift ? 'Floor shift started' : 'End of shift logged'
+      });
+      renderKiosk();
+      showToast(t('toast_shift_toggled'), 'olive');
+    }
+
+    function startKioskTimer() {
+      clearKioskTimer();
+      state.kioskTimerMs = 4000;
+      state.kioskTimerPaused = false;
+      state.kioskTimerInterval = setInterval(() => {
+        if (state.kioskTimerPaused) return;
+        state.kioskTimerMs = Math.max(0, state.kioskTimerMs - 100);
+        updateKioskTimerBarOnly();
+        if (state.kioskTimerMs <= 0) {
+          clearKioskTimer();
+          state.kioskCard = null;
+          renderKioskVerificationCard();
+        }
+      }, 100);
+    }
+
+    function pauseKioskTimer() {
+      state.kioskTimerPaused = true;
+      updateKioskTimerBarOnly();
+    }
+
+    function toggleKioskTimerPause() {
+      state.kioskTimerPaused = !state.kioskTimerPaused;
+      renderKioskVerificationCard();
+    }
+
+    function clearKioskTimer() {
+      if (state.kioskTimerInterval) {
+        clearInterval(state.kioskTimerInterval);
+        state.kioskTimerInterval = null;
+      }
+    }
+
+    function updateKioskTimerBarOnly() {
+      const bar = document.getElementById('kiosk-countdown-fill');
+      const sec = document.getElementById('kiosk-countdown-sec');
+      if (bar) bar.style.width = `${(state.kioskTimerMs / 4000) * 100}%`;
+      if (sec) sec.textContent = `${(state.kioskTimerMs / 1000).toFixed(1)} s`;
+    }
+
+    function renderOfficialPortraitSvg(skin = '#E4C0A2', hair = '#252520', bg = '#45624A') {
+      return `
+        <svg viewBox="0 0 120 120" class="w-full h-full" role="img" aria-label="Foto oficial verificada">
+          <rect width="120" height="120" rx="8" fill="${bg}" fill-opacity="0.16"/>
+          <circle cx="60" cy="46" r="22" fill="${skin}"/>
+          <path d="M38 44C38 28 48 20 60 20C72 20 82 28 82 44C78 36 70 33 60 33C50 33 42 36 38 44Z" fill="${hair}"/>
+          <circle cx="52" cy="46" r="2.2" fill="#252520"/>
+          <circle cx="68" cy="46" r="2.2" fill="#252520"/>
+          <path d="M54 55C57 58 63 58 66 55" stroke="#252520" stroke-width="2" stroke-linecap="round" fill="none"/>
+          <path d="M26 112C29 88 43 76 60 76C77 76 91 88 94 112" fill="${bg}"/>
+        </svg>
+      `;
+    }
+
+    function renderKioskVerificationCard() {
+      const stage = document.getElementById('kiosk-verification-stage');
+      const card = state.kioskCard;
+
+      if (!card) {
+        stage.innerHTML = `
+          <div class="text-center py-8 space-y-2">
+            <div class="w-12 h-12 rounded-full mx-auto bg-[#F5F3ED] border border-[#DEDDD3] flex items-center justify-center text-[#69685E]">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3 class="h2-editorial text-[#252520]">${escapeHtml(t('kiosk_idle_title'))}</h3>
+            <p class="text-xs text-[#69685E] max-w-md mx-auto">${escapeHtml(t('kiosk_idle_sub'))}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const pct = (state.kioskTimerMs / 4000) * 100;
+
+      if (card.kind === 'trainer') {
+        stage.innerHTML = `
+          <div class="space-y-4 view-fade">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="stamp-olive">${escapeHtml(t('kiosk_sub_badge'))}</span>
+              <div class="flex items-center gap-2">
+                <span id="kiosk-countdown-sec" class="text-xs font-semibold tabular-nums text-[#69685E]">${(state.kioskTimerMs / 1000).toFixed(1)} s</span>
+                <button type="button" onclick="toggleKioskTimerPause()" class="px-2.5 py-1 rounded border border-[#DEDDD3] text-[11px] font-semibold text-[#252520]">${escapeHtml(state.kioskTimerPaused ? t('kiosk_resume_timer') : t('kiosk_pause_timer'))}</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-5">
+              <div class="w-24 h-24 rounded-lg bg-[#252520] text-[#FAF9F5] font-editorial text-3xl flex items-center justify-center shrink-0">${escapeHtml(card.initials)}</div>
+              <div class="space-y-1">
+                <h3 class="h1-editorial text-[#252520]">${escapeHtml(card.name)}</h3>
+                <p class="text-xs text-[#69685E]">${escapeHtml(t('kiosk_shift_branch'))}: <strong class="text-[#252520]">${escapeHtml(getBranchName(card.branch))}</strong></p>
+                <p class="text-xs text-[#45624A] pt-1">${escapeHtml(t('kiosk_sub_desc'))}</p>
+              </div>
+            </div>
+            <div class="h-1.5 rounded-full bg-[#DEDDD3] overflow-hidden">
+              <div id="kiosk-countdown-fill" class="h-full bg-[#45624A] transition-all duration-100" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Member Verification Card (3-State Traffic Light)
+      const borderColor = card.status === 'green' ? 'border-[#45624A]' : card.status === 'amber' ? 'border-[#B47B2B]' : 'border-[#A52D23]';
+      const barColor = card.status === 'green' ? 'bg-[#45624A]' : card.status === 'amber' ? 'bg-[#B47B2B]' : 'bg-[#A52D23]';
+
+      let trafficHtml = '';
+      if (card.status === 'green') {
+        trafficHtml = `
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="stamp-olive">${escapeHtml(t('status_ok'))} · ✓</span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#45624A]/10 text-[#45624A] text-xs font-semibold">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#45624A]"></span>
+              ${escapeHtml(t('kiosk_preload_badge'))}
+            </span>
+          </div>
+        `;
+      } else if (card.status === 'amber') {
+        const dayText = state.lang === 'en' ? `Grace Day ${card.graceDay} of 3` : `Día de gracia ${card.graceDay} de 3`;
+        trafficHtml = `
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="stamp-amber">${escapeHtml(dayText)}</span>
+              <span class="text-xs text-[#855818] font-medium">${escapeHtml(t('kiosk_grace_msg'))}</span>
+            </div>
+            <div>
+              <button type="button" onclick="openPaymentModal('${card.memberId}')" class="sword-ink px-3.5 py-1.5 rounded text-xs font-semibold">${escapeHtml(t('pay_register_btn'))}</button>
+            </div>
+          </div>
+        `;
+      } else {
+        trafficHtml = `
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="stamp-terracotta">${escapeHtml(t('status_overdue'))}</span>
+              <span class="text-xs text-[#A52D23] font-medium">${escapeHtml(card.passGrantedToday ? t('toast_pass_today') : t('kiosk_overdue_msg'))}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openPaymentModal('${card.memberId}')" class="sword-terracotta px-4 py-2 rounded text-xs font-semibold">${escapeHtml(t('pay_register_btn'))}</button>
+              <button type="button" onclick="authorizePassForToday()" ${card.passGrantedToday ? 'disabled' : ''} class="sword-ink px-4 py-2 rounded text-xs font-semibold disabled:opacity-50">${escapeHtml(t('kiosk_authorize_today'))}</button>
+            </div>
+          </div>
+        `;
+      }
+
+      stage.innerHTML = `
+        <div class="space-y-4 view-fade border-l-4 ${borderColor} pl-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="meta-label">${escapeHtml(card.methodLabel)} · ${escapeHtml(t('kiosk_photo_verified'))}</span>
+            <div class="flex items-center gap-2">
+              <span id="kiosk-countdown-sec" class="text-xs font-semibold tabular-nums text-[#69685E]">${(state.kioskTimerMs / 1000).toFixed(1)} s</span>
+              <button type="button" onclick="toggleKioskTimerPause()" class="px-2.5 py-1 rounded border border-[#DEDDD3] text-[11px] font-semibold text-[#252520]">${escapeHtml(state.kioskTimerPaused ? t('kiosk_resume_timer') : t('kiosk_pause_timer'))}</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+            <div class="w-28 h-28 rounded-lg border-2 ${borderColor} overflow-hidden shrink-0 bg-[#F5F3ED]">
+              ${renderOfficialPortraitSvg(card.skin, card.hair, card.avatarBg)}
+            </div>
+            <div class="space-y-1.5 flex-1 min-w-0">
+              <h3 class="h1-editorial text-[#252520]">${escapeHtml(card.name)}</h3>
+              <p class="text-xs font-mono text-[#69685E] tabular-nums">${escapeHtml(card.cedula)} · ${escapeHtml(t('col_expiry'))}: ${escapeHtml(card.expiry)}</p>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#252520] pt-0.5">
+                <span><span class="text-[#69685E]">${escapeHtml(t('kiosk_today_trainer'))}:</span> <strong>${escapeHtml(card.trainerName)}</strong></span>
+                <span><span class="text-[#69685E]">${escapeHtml(t('kiosk_shift_branch'))}:</span> <strong>${escapeHtml(getBranchName(card.branch))}</strong></span>
+              </div>
+              <div class="pt-2">${trafficHtml}</div>
+            </div>
+          </div>
+
+          <div class="h-1.5 rounded-full bg-[#DEDDD3] overflow-hidden">
+            <div id="kiosk-countdown-fill" class="h-full ${barColor} transition-all duration-100" style="width:${pct}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderKioskSearch() {
+      const q = (document.getElementById('kiosk-cedula-input').value || '').trim().toLowerCase();
+      const wrap = document.getElementById('kiosk-search-results');
+      if (!q) {
+        wrap.innerHTML = '';
+        return;
+      }
+      const matches = state.members.filter(m =>
+        matchesBranch(m.branch) &&
+        (m.cedula.toLowerCase().includes(q) || m.name.toLowerCase().includes(q))
+      ).slice(0, 5);
+
+      wrap.innerHTML = matches.length
+        ? matches.map(m => `
+            <button type="button" onclick="selectKioskMemberById('${m.id}')" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded border border-[#DEDDD3] bg-[#F5F3ED] hover:border-[#252520] text-left text-xs transition-colors">
+              <span><strong class="text-[#252520]">${escapeHtml(m.name)}</strong> <span class="font-mono text-[#69685E]">${escapeHtml(m.cedula)}</span></span>
+              ${renderMembershipStamp(m)}
+            </button>
+          `).join('')
+        : `<p class="text-xs text-[#69685E] py-1">${escapeHtml(t('empty_results'))}</p>`;
+    }
+
+    function selectKioskMemberById(memberId) {
+      const m = state.members.find(x => x.id === memberId);
+      if (!m) return;
+      document.getElementById('kiosk-cedula-input').value = '';
+      document.getElementById('kiosk-search-results').innerHTML = '';
+      openKioskMemberCard(m, state.lang === 'en' ? 'National ID Search' : 'Búsqueda Cédula');
+    }
+
+    function renderKiosk() {
+      const branchLabel = getBranchName(getEffectiveBranchFilter() === 'all' ? 'central' : getEffectiveBranchFilter());
+      document.getElementById('kiosk-branch-label').textContent = branchLabel;
+      document.getElementById('kiosk-clock').textContent = getTimeHHMM();
+
+      renderKioskVerificationCard();
+      renderKioskSearch();
+
+      // Trainer Shift Quick Toggle Bar
+      const trainers = state.trainers.filter(tr => matchesBranch(tr.branch));
+      document.getElementById('kiosk-trainer-bar').innerHTML = trainers.map(tr => `
+        <button type="button" onclick="toggleTrainerShiftFromKiosk('${tr.id}')" class="px-3 py-1.5 rounded border text-xs font-semibold inline-flex items-center gap-2 transition-colors ${tr.onShift ? 'border-[#45624A] bg-[#45624A]/10 text-[#45624A]' : 'border-[#DEDDD3] bg-[#F5F3ED] text-[#69685E] hover:border-[#252520]'}">
+          <span class="w-2 h-2 rounded-full ${tr.onShift ? 'bg-[#45624A]' : 'bg-[#69685E]'}"></span>
+          <span>${escapeHtml(tr.name)}</span>
+          <span class="text-[10px] uppercase tracking-wider opacity-80">· ${escapeHtml(tr.onShift ? t('kiosk_end_shift') : t('kiosk_start_shift'))}</span>
+        </button>
+      `).join('');
+
+      // Live Access Log
+      document.getElementById('kiosk-log-count').textContent = `${state.kioskLog.length}`;
+      document.getElementById('kiosk-log-list').innerHTML = state.kioskLog.slice(0, 8).map(entry => {
+        const dot = entry.status === 'green' ? 'bg-[#45624A]' : entry.status === 'amber' ? 'bg-[#B47B2B]' : 'bg-[#A52D23]';
+        return `
+          <li class="py-2.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0 ${dot}"></span>
+              <div class="min-w-0">
+                <p class="font-medium text-[#252520] truncate">${escapeHtml(entry.name)}</p>
+                <p class="text-xs text-[#69685E] truncate">${escapeHtml(state.lang === 'en' ? entry.noteEn : entry.noteEs)}</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-xs font-semibold tabular-nums text-[#252520]">${escapeHtml(entry.time)}</p>
+              <p class="text-[10px] uppercase tracking-wider text-[#69685E]">${escapeHtml(entry.method)}</p>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function getTimeHHMM() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    /* ====================================================================
+       KEYBOARD SUPPORT FOR PIN DIALOG + MASTER RENDER
+       ==================================================================== */
+    document.addEventListener('keydown', (e) => {
+      const pinDlg = document.getElementById('dialog-pin');
+      if (pinDlg && pinDlg.open) {
+        if (/^[0-9]$/.test(e.key)) {
+          e.preventDefault();
+          pressPinDigit(e.key);
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          backspacePin();
+        }
+      }
+    });
+
+    function renderAll() {
+      renderMultisiteBar();
+      updateNavBadges();
+      renderOverview();
+      renderMembers();
+      renderPayments();
+      renderInbox();
+      renderEvents();
+      renderStaff();
+      if (state.kioskActive) renderKiosk();
+    }
+
+    // Boot
+    setupTabKeyboardNav();
+    setLang('es');
+    setOrgMode('single');
+    setInterval(() => {
+      if (state.kioskActive) {
+        const clk = document.getElementById('kiosk-clock');
+        if (clk) clk.textContent = getTimeHHMM();
+      }
+    }, 15000);
+  </script>
+</body>
+</html>

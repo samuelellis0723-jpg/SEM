@@ -1,0 +1,4420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SEM · Consola Plataforma (Nosotros)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23FAF9F5'/%3E%3Crect x='4' y='4' width='56' height='56' rx='7' fill='none' stroke='%23A52D23' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Georgia,serif' font-size='24' font-weight='600' fill='%23252520' letter-spacing='1'%3ESEM%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       SEM DESIGN SYSTEM · LIBRO DE MARCA + WABI-SABI DIGITAL (MA-AI)
+       CONSOLA PLATAFORMA (NOSOTROS) · PLATFORM_SUPER_ADMIN
+       ========================================================================== */
+    :root {
+      --bg-paper: #F5F3ED;
+      --bg-surface: #FAF9F5;
+      --bg-subtle: #EFECE3;
+      --ink-primary: #252520;
+      --accent-terracotta: #A52D23;
+      --accent-terracotta-soft: rgba(165, 45, 35, 0.08);
+      --border-line: #DEDDD3;
+      --border-strong: #C6C4B7;
+      --text-secondary: #69685E;
+      /* Colores semánticos INTOCABLES del sistema */
+      --status-olive: #45624A;
+      --status-olive-soft: rgba(69, 98, 74, 0.1);
+      --status-amber: #B47B2B;
+      --status-amber-soft: rgba(180, 123, 43, 0.11);
+      --status-clinical-red: #B42318;
+      --status-clinical-red-soft: rgba(180, 35, 24, 0.09);
+
+      --font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+      --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --shadow-washi: 0 1px 2px rgba(37, 37, 32, 0.04), 0 8px 24px rgba(37, 37, 32, 0.04);
+      --shadow-elevated: 0 12px 32px rgba(37, 37, 32, 0.12);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      color-scheme: light;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Skip Link & Visually Hidden */
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .skip-link:focus-visible {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 9999;
+      background: var(--ink-primary);
+      color: var(--bg-surface);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    /* Focus Visible WCAG 2.2 AA */
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+      outline: 3px solid var(--accent-terracotta);
+      outline-offset: 2px;
+    }
+
+    /* Typography */
+    .font-editorial {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      letter-spacing: -0.01em;
+    }
+
+    .h1-editorial {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: clamp(1.55rem, 1.25rem + 1vw, 2.05rem);
+      line-height: 1.18;
+      letter-spacing: -0.015em;
+      text-wrap: balance;
+      margin: 0;
+    }
+
+    .h2-editorial {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: clamp(1.18rem, 1.04rem + 0.45vw, 1.42rem);
+      line-height: 1.25;
+      text-wrap: balance;
+      margin: 0;
+    }
+
+    .h3-editorial {
+      font-family: var(--font-serif);
+      font-weight: 500;
+      font-size: 1.06rem;
+      line-height: 1.3;
+      margin: 0;
+    }
+
+    .meta-label {
+      font-size: 0.69rem;
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    /* Washi Surfaces & Ma-ai Dividers */
+    .washi-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-washi);
+    }
+
+    .washi-card-subtle {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-md);
+    }
+
+    .ma-ai-divider {
+      height: 1px;
+      background-color: var(--border-line);
+      border: 0;
+      margin: 1rem 0;
+    }
+
+    /* Hanko Stamps */
+    .stamp {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      border-radius: 2px;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .stamp-terracotta {
+      border: 1.5px solid var(--accent-terracotta);
+      color: var(--accent-terracotta);
+      background-color: rgba(165, 45, 35, 0.06);
+    }
+
+    .stamp-olive {
+      border: 1.5px solid var(--status-olive);
+      color: var(--status-olive);
+      background-color: var(--status-olive-soft);
+    }
+
+    .stamp-amber {
+      border: 1.5px solid var(--status-amber);
+      color: #875918;
+      background-color: var(--status-amber-soft);
+    }
+
+    .stamp-clinical {
+      border: 1.5px solid var(--status-clinical-red);
+      color: var(--status-clinical-red);
+      background-color: var(--status-clinical-red-soft);
+    }
+
+    .stamp-ink {
+      border: 1.5px solid var(--ink-primary);
+      color: var(--ink-primary);
+      background-color: rgba(37, 37, 32, 0.05);
+    }
+
+    .stamp-muted {
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      background-color: var(--bg-subtle);
+    }
+
+    /* Corte de Espada Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 0.48rem 0.95rem;
+      font-family: var(--font-sans);
+      font-size: 0.83rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      text-decoration: none;
+      position: relative;
+      overflow: hidden;
+      z-index: 1;
+      transition: color 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms ease, background-color 150ms ease, opacity 150ms ease;
+    }
+
+    .btn-sm {
+      min-height: 31px;
+      padding: 0.32rem 0.72rem;
+      font-size: 0.77rem;
+    }
+
+    .btn:disabled,
+    .btn[aria-disabled="true"] {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .sword-ink {
+      background-color: var(--bg-surface);
+      color: var(--ink-primary);
+      border: 1px solid var(--ink-primary);
+    }
+
+    .sword-ink::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-color: var(--ink-primary);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+      z-index: -1;
+    }
+
+    .sword-ink:not(:disabled):not([aria-disabled="true"]):hover::before {
+      transform: scaleX(1);
+    }
+
+    .sword-ink:not(:disabled):not([aria-disabled="true"]):hover {
+      color: var(--bg-surface);
+    }
+
+    .sword-terracotta {
+      background-color: var(--accent-terracotta);
+      color: var(--bg-surface);
+      border: 1px solid var(--accent-terracotta);
+    }
+
+    .sword-terracotta:not(:disabled):not([aria-disabled="true"]):hover {
+      background-color: #88231A;
+      border-color: #88231A;
+    }
+
+    .sword-olive {
+      background-color: var(--status-olive);
+      color: var(--bg-surface);
+      border: 1px solid var(--status-olive);
+    }
+
+    .sword-olive:not(:disabled):not([aria-disabled="true"]):hover {
+      background-color: #364F3A;
+      border-color: #364F3A;
+    }
+
+    .btn-ghost {
+      background-color: transparent;
+      color: var(--ink-primary);
+      border: 1px solid var(--border-strong);
+    }
+
+    .btn-ghost:not(:disabled):hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--ink-primary);
+    }
+
+    .btn-danger-outline {
+      background-color: transparent;
+      color: var(--status-clinical-red);
+      border: 1px solid var(--status-clinical-red);
+    }
+
+    .btn-danger-outline:not(:disabled):hover {
+      background-color: var(--status-clinical-red);
+      color: var(--bg-surface);
+    }
+
+    /* Form Controls */
+    .field-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+      margin-bottom: 4px;
+    }
+
+    .field-hint {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .washi-input,
+    .washi-select,
+    .washi-textarea {
+      width: 100%;
+      background-color: var(--bg-surface);
+      color: var(--ink-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 0.48rem 0.68rem;
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      line-height: 1.4;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .washi-input:hover,
+    .washi-select:hover,
+    .washi-textarea:hover {
+      border-color: var(--ink-primary);
+    }
+
+    .washi-textarea {
+      resize: vertical;
+      min-height: 76px;
+    }
+
+    /* Header / Top Bar */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: rgba(245, 243, 237, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-line);
+    }
+
+    .top-bar-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .hanko-mark {
+      width: 38px;
+      height: 38px;
+      border: 2px solid var(--accent-terracotta);
+      border-radius: 3px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-serif);
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--accent-terracotta);
+      background-color: var(--bg-surface);
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+
+    .brand-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-kicker {
+      font-size: 0.73rem;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--ink-primary);
+    }
+
+    .isolation-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .top-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .pending-counter-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 0.35rem 0.72rem;
+      font-size: 0.78rem;
+      color: var(--ink-primary);
+      cursor: pointer;
+    }
+
+    .pending-counter-btn:hover {
+      border-color: var(--accent-terracotta);
+    }
+
+    .pending-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background-color: var(--accent-terracotta);
+      display: inline-block;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface);
+      overflow: hidden;
+    }
+
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 0.36rem 0.65rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      min-width: 38px;
+      min-height: 32px;
+    }
+
+    .lang-btn[aria-pressed="true"] {
+      background-color: var(--ink-primary);
+      color: var(--bg-surface);
+    }
+
+    /* Main Tabs Navigation */
+    .tabs-bar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-line);
+    }
+
+    .tabs-bar-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+      display: flex;
+      align-items: stretch;
+      gap: 0.25rem;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      border-bottom: 2.5px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 0.85rem 1rem;
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink-primary);
+      background-color: rgba(245, 243, 237, 0.7);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      color: var(--ink-primary);
+      border-bottom-color: var(--accent-terracotta);
+    }
+
+    .tab-index {
+      font-family: var(--font-serif);
+      font-size: 0.85rem;
+      color: var(--accent-terracotta);
+    }
+
+    .tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background-color: var(--bg-subtle);
+      color: var(--ink-primary);
+      border: 1px solid var(--border-line);
+    }
+
+    .tab-btn[aria-selected="true"] .tab-badge {
+      background-color: var(--accent-terracotta);
+      color: var(--bg-surface);
+      border-color: var(--accent-terracotta);
+    }
+
+    /* Main Layout */
+    main {
+      flex: 1;
+      max-width: 1480px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+    }
+
+    .module-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.35rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border-line);
+    }
+
+    .module-subtitle {
+      margin: 0.35rem 0 0;
+      color: var(--text-secondary);
+      max-width: 72ch;
+      font-size: 0.88rem;
+    }
+
+    /* Filter Bars & Pills */
+    .filter-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1.15rem;
+    }
+
+    .filter-chip {
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      padding: 0.34rem 0.72rem;
+      border-radius: 999px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 31px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-chip:hover {
+      border-color: var(--ink-primary);
+      color: var(--ink-primary);
+    }
+
+    .filter-chip[aria-pressed="true"] {
+      background-color: var(--ink-primary);
+      border-color: var(--ink-primary);
+      color: var(--bg-surface);
+    }
+
+    /* Split Master-Detail Grids */
+    .split-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.05fr) minmax(360px, 1.25fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .split-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Lead / Request List Cards */
+    .list-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .item-card-btn {
+      width: 100%;
+      text-align: left;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-line);
+      border-left: 3px solid transparent;
+      border-radius: var(--radius-md);
+      padding: 0.9rem 1rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .item-card-btn:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-washi);
+    }
+
+    .item-card-btn[aria-current="true"] {
+      border-color: var(--border-strong);
+      border-left: 4px solid var(--accent-terracotta);
+      background-color: #FFFFFF;
+      box-shadow: 0 6px 18px rgba(37, 37, 32, 0.06);
+    }
+
+    /* Lifecycle Stepper */
+    .lifecycle-track {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin: 0.85rem 0;
+    }
+
+    @media (max-width: 640px) {
+      .lifecycle-track {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .filter-chip {
+        min-height: 44px;
+        max-width: 100%;
+      }
+    }
+
+    .lifecycle-step {
+      padding: 0.5rem 0.55rem;
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-paper);
+      font-size: 0.74rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .lifecycle-step.done {
+      border-color: var(--status-olive);
+      background-color: var(--status-olive-soft);
+    }
+
+    .lifecycle-step.current {
+      border-color: var(--accent-terracotta);
+      background-color: var(--accent-terracotta-soft);
+      font-weight: 700;
+    }
+
+    /* Mixed Trainer Alert */
+    .mixed-trainer-box {
+      border: 1.5px solid var(--status-amber);
+      background-color: var(--status-amber-soft);
+      border-radius: var(--radius-md);
+      padding: 0.8rem 0.95rem;
+      margin: 0.85rem 0;
+      display: flex;
+      gap: 0.7rem;
+      align-items: flex-start;
+    }
+
+    /* Checklist */
+    .checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      margin: 0.5rem 0;
+    }
+
+    .checklist-item {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 0.83rem;
+      padding: 0.35rem 0.5rem;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-paper);
+      border: 1px solid var(--border-line);
+      cursor: pointer;
+    }
+
+    .checklist-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--status-olive);
+      cursor: pointer;
+    }
+
+    /* Module 2: Tenants & AI Quotas */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+
+    @media (max-width: 960px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 540px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      padding: 0.95rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .kpi-value {
+      font-family: var(--font-serif);
+      font-size: 1.75rem;
+      line-height: 1.1;
+      color: var(--ink-primary);
+    }
+
+    .flagship-card {
+      background: linear-gradient(135deg, #FAF9F5 0%, #F3EFE3 100%);
+      border: 1.5px solid var(--ink-primary);
+      border-left: 5px solid var(--accent-terracotta);
+      border-radius: var(--radius-md);
+      padding: 1.15rem 1.25rem;
+      margin-bottom: 1.15rem;
+      box-shadow: var(--shadow-washi);
+    }
+
+    .tenant-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    @media (max-width: 960px) {
+      .tenant-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .tenant-card {
+      padding: 1.05rem 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    .quota-bar-track {
+      height: 10px;
+      width: 100%;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-line);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .quota-seg-rutinas { background-color: var(--accent-terracotta); }
+    .quota-seg-copiloto { background-color: var(--ink-primary); }
+    .quota-seg-readapt { background-color: var(--status-olive); }
+    .quota-seg-inbody { background-color: var(--status-amber); }
+
+    .quota-breakdown {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.45rem 0.75rem;
+      font-size: 0.77rem;
+    }
+
+    @media (max-width: 520px) {
+      .quota-breakdown {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .quota-legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+      margin-right: 5px;
+      flex-shrink: 0;
+    }
+
+    /* Module 3: Brand Studio 3-Column Layout */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: minmax(290px, 0.92fr) minmax(380px, 1.22fr) minmax(320px, 0.96fr);
+      gap: 1.15rem;
+      align-items: start;
+    }
+
+    @media (max-width: 1260px) {
+      .studio-grid {
+        grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.15fr);
+      }
+      .studio-col-preview {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .studio-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .studio-panel {
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    .preset-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0.5rem 0.6rem;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      cursor: pointer;
+      text-align: left;
+      font-size: 0.76rem;
+      font-weight: 600;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--ink-primary);
+    }
+
+    .preset-btn[aria-pressed="true"] {
+      border-color: var(--accent-terracotta);
+      background-color: #FFFFFF;
+      box-shadow: inset 0 0 0 1px var(--accent-terracotta);
+    }
+
+    .preset-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      border: 1px solid rgba(0, 0, 0, 0.16);
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 0.6rem;
+      font-weight: 700;
+    }
+
+    .scheme-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background-color: var(--bg-paper);
+    }
+
+    .scheme-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 0.48rem 0.6rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 36px;
+    }
+
+    .scheme-btn[aria-pressed="true"] {
+      background-color: var(--ink-primary);
+      color: var(--bg-surface);
+    }
+
+    /* OKLCH Swatches & WCAG Table */
+    .token-swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    @media (max-width: 520px) {
+      .token-swatch-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .swatch-tile {
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background-color: var(--bg-paper);
+      font-size: 0.72rem;
+    }
+
+    .swatch-color-bar {
+      height: 30px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      forced-color-adjust: none;
+    }
+
+    .swatch-meta {
+      padding: 0.35rem 0.45rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .wcag-pair-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.6rem 0.72rem;
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-paper);
+      flex-wrap: wrap;
+    }
+
+    .wcag-sample-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 9px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      min-width: 56px;
+      forced-color-adjust: none;
+    }
+
+    /* feColorMatrix Live Lab */
+    .anatomy-lab-stage {
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      padding: 1rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    @media (max-width: 560px) {
+      .anatomy-lab-stage {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .anatomy-plate {
+      border-radius: var(--radius-sm);
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45rem;
+      border: 1px dashed rgba(128, 128, 120, 0.4);
+    }
+
+    .matrix-code-box {
+      background-color: #1F1F1B;
+      color: #EFECE3;
+      border-radius: var(--radius-sm);
+      padding: 0.6rem 0.75rem;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Mobile Preview Mockup (/g/:slug) */
+    .phone-frame {
+      width: 100%;
+      max-width: 348px;
+      margin: 0 auto;
+      border: 2px solid var(--ink-primary);
+      border-radius: 26px;
+      padding: 10px;
+      background-color: #1E1E1A;
+      box-shadow: var(--shadow-elevated);
+    }
+
+    .phone-screen {
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 515px;
+      transition: background-color 180ms ease, color 180ms ease;
+      forced-color-adjust: none;
+    }
+
+    .phone-url-bar {
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--pv-border);
+      background-color: var(--pv-surface);
+      color: var(--pv-secondary);
+    }
+
+    .phone-body {
+      padding: 14px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      background-color: var(--pv-paper);
+      color: var(--pv-ink);
+    }
+
+    .phone-card {
+      background-color: var(--pv-surface);
+      border: 1px solid var(--pv-border);
+      border-radius: 8px;
+      padding: 11px;
+    }
+
+    .phone-footer {
+      padding: 9px 14px;
+      border-top: 1px solid var(--pv-border);
+      background-color: var(--pv-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: var(--pv-secondary);
+    }
+
+    /* Activation 48h Box */
+    .activation-box {
+      border: 1.5px solid var(--status-olive);
+      background-color: var(--status-olive-soft);
+      border-radius: var(--radius-md);
+      padding: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    /* Module 4: Animation Queue SVG Motion */
+    @keyframes sem-biomech-pulse {
+      0%, 100% { opacity: 0.88; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.025); }
+    }
+
+    @keyframes sem-arm-press {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-10px) rotate(-6deg); }
+    }
+
+    .anim-running .biomech-muscle-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: sem-biomech-pulse 1.8s ease-in-out infinite;
+    }
+
+    .anim-running .biomech-limb-motion {
+      transform-box: fill-box;
+      transform-origin: bottom center;
+      animation: sem-arm-press 1.8s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .anim-running .biomech-muscle-pulse,
+      .anim-running .biomech-limb-motion {
+        animation: none !important;
+      }
+    }
+
+    /* Native Modal <dialog> per Modern Web Guidance */
+    dialog {
+      border: 1.5px solid var(--ink-primary);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      color: var(--ink-primary);
+      padding: 0;
+      width: min(520px, calc(100vw - 2rem));
+      box-shadow: var(--shadow-elevated);
+    }
+
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+      background-color: rgba(37, 37, 32, 0.55);
+      backdrop-filter: blur(3px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .dialog-inner {
+      padding: 1.3rem 1.4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      margin-top: 0.35rem;
+    }
+
+    /* Details / Manifest Collapsible */
+    details.washi-details {
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-paper);
+    }
+
+    details.washi-details > summary {
+      padding: 0.6rem 0.8rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--ink-primary);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details.washi-details > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.washi-details[open] > summary {
+      border-bottom: 1px solid var(--border-line);
+    }
+
+    .manifest-pre {
+      margin: 0;
+      padding: 0.75rem 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      max-height: 240px;
+      color: var(--ink-primary);
+    }
+
+    /* Toast Notification */
+    .toast-region {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 60;
+      max-width: min(400px, calc(100vw - 2.5rem));
+      pointer-events: none;
+    }
+
+    .toast-banner {
+      pointer-events: auto;
+      background-color: var(--ink-primary);
+      color: var(--bg-surface);
+      border: 1px solid var(--accent-terracotta);
+      border-left: 4px solid var(--accent-terracotta);
+      border-radius: var(--radius-sm);
+      padding: 0.72rem 1rem;
+      font-size: 0.82rem;
+      box-shadow: var(--shadow-elevated);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Footer */
+    footer.console-footer {
+      border-top: 1px solid var(--border-line);
+      background-color: var(--bg-surface);
+      padding: 0.9rem 1.25rem;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .footer-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    /* Utility Flex Helpers */
+    .row { display: flex; align-items: center; gap: 0.55rem; }
+    .row-wrap { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; flex-wrap: wrap; }
+    .col { display: flex; flex-direction: column; gap: 0.55rem; }
+    .muted { color: var(--text-secondary); }
+    .small { font-size: 0.79rem; }
+    .xs { font-size: 0.72rem; }
+    .bold { font-weight: 600; }
+
+    @media (pointer: coarse) {
+      .btn, .filter-chip, .tab-btn, .lang-btn, .scheme-btn {
+        min-height: 44px;
+      }
+    }
+
+    @media (forced-colors: active) {
+      .washi-card, .flagship-card, .item-card-btn, .stamp {
+        border: 1px solid CanvasText;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden" id="skip-link">Saltar al contenido principal</a>
+
+  <!-- Global SVG Filters (Dynamic Brand Studio Matrix + Terracotta Official Matrix) -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="sem-brand-muscle-filter" color-interpolation-filters="sRGB">
+        <feColorMatrix id="brand-fe-matrix" type="matrix"
+          values="0.772 0.114 0.114 0 0  0.066 0.467 0.467 0 0  0.006 0.497 0.497 0 0  0 0 0 1 0" />
+      </filter>
+      <filter id="sem-terracotta-filter" color-interpolation-filters="sRGB">
+        <feColorMatrix id="terracotta-fe-matrix" type="matrix"
+          values="0.772 0.114 0.114 0 0  0.066 0.467 0.467 0 0  0.006 0.497 0.497 0 0  0 0 0 1 0" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Fixed Header -->
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <div class="brand-lockup">
+        <div class="hanko-mark" aria-hidden="true">SEM</div>
+        <div class="brand-title-group">
+          <div class="brand-kicker" data-i18n="header.kicker">SEM · CONSOLA PLATAFORMA (NOSOTROS)</div>
+          <div class="isolation-pill">
+            <span class="stamp stamp-ink">PLATFORM_SUPER_ADMIN</span>
+            <span data-i18n="header.isolation">Aislado de Gimnasio Oficial SEM #1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-bar-actions">
+        <button type="button" class="pending-counter-btn tabular" id="header-pending-btn">
+          <span class="pending-dot" aria-hidden="true"></span>
+          <span id="header-pending-label">Pendientes: 6</span>
+        </button>
+
+        <div class="lang-toggle" role="group" aria-label="Idioma / Language">
+          <button type="button" class="lang-btn" id="lang-es" aria-pressed="true">ES</button>
+          <button type="button" class="lang-btn" id="lang-en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Primary Module Navigation (role="tablist") -->
+    <nav class="tabs-bar" aria-label="Módulos de Consola Plataforma">
+      <div class="tabs-bar-inner" role="tablist" id="main-tablist">
+        <button type="button" class="tab-btn" role="tab" id="tab-concierge" aria-selected="true" aria-controls="panel-concierge" data-tab="concierge">
+          <span class="tab-index" aria-hidden="true">01</span>
+          <span data-i18n="tabs.concierge">Bandeja Concierge</span>
+          <span class="tab-badge tabular" id="badge-concierge">0</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" id="tab-tenants" aria-selected="false" aria-controls="panel-tenants" tabindex="-1" data-tab="tenants">
+          <span class="tab-index" aria-hidden="true">02</span>
+          <span data-i18n="tabs.tenants">Gimnasios y Entrenadores</span>
+          <span class="tab-badge tabular" id="badge-tenants">0</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" id="tab-brand" aria-selected="false" aria-controls="panel-brand" tabindex="-1" data-tab="brand">
+          <span class="tab-index" aria-hidden="true">03</span>
+          <span data-i18n="tabs.brand">Estudio de Marca</span>
+          <span class="tab-badge" id="badge-brand">OKLCH</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" id="tab-animations" aria-selected="false" aria-controls="panel-animations" tabindex="-1" data-tab="animations">
+          <span class="tab-index" aria-hidden="true">04</span>
+          <span data-i18n="tabs.animations">Solicitudes de Animaciones</span>
+          <span class="tab-badge tabular" id="badge-animations">0</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    <h1 class="visually-hidden" id="page-main-h1">SEM · Consola Plataforma Super-Admin</h1>
+
+    <!-- ======================================================================
+         MÓDULO 1: BANDEJA CONCIERGE (DESDE LANDING OFICIAL)
+         ====================================================================== -->
+    <section id="panel-concierge" role="tabpanel" aria-labelledby="tab-concierge">
+      <div class="module-header">
+        <div>
+          <div class="meta-label" data-i18n="concierge.kicker">MÓDULO 01 · ALTA CONCIERGE DESDE LANDING OFICIAL</div>
+          <h2 class="h1-editorial" data-i18n="concierge.title">Bandeja Concierge</h2>
+          <p class="module-subtitle" data-i18n="concierge.subtitle">
+            Solicitudes ligeras recibidas desde la Landing Oficial de SEM. Gestiona el ciclo completo, detecta entrenadores mixtos sin duplicar cuentas y abre cada gimnasio directo en el Estudio de Marca.
+          </p>
+        </div>
+        <div class="row-wrap">
+          <span class="stamp stamp-olive" data-i18n="concierge.badgeNoDup">Anti-duplicación activa</span>
+          <span class="stamp stamp-muted" data-i18n="concierge.badgeHistory">Historial biomecánico intacto</span>
+        </div>
+      </div>
+
+      <div class="filter-strip" id="concierge-status-filters" role="group" aria-label="Filtrar solicitudes por estado"></div>
+      <div class="row-between" style="margin-bottom: 1rem;">
+        <div class="row-wrap" id="concierge-type-filters" role="group" aria-label="Filtrar solicitudes por tipo"></div>
+        <div style="min-width: 240px; flex: 0 1 300px;">
+          <label for="concierge-search" class="visually-hidden" data-i18n="concierge.searchLabel">Buscar solicitud</label>
+          <input id="concierge-search" type="search" class="washi-input" placeholder="Buscar por nombre, correo o cédula..." />
+        </div>
+      </div>
+
+      <div class="split-layout">
+        <div>
+          <ul class="list-stack" id="concierge-list" role="list"></ul>
+        </div>
+        <aside class="washi-card" style="padding: 1.2rem;" id="concierge-detail" aria-live="polite"></aside>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         MÓDULO 2: GIMNASIOS Y ENTRENADORES (LISTADO MAESTRO + CUOTAS IA)
+         ====================================================================== -->
+    <section id="panel-tenants" role="tabpanel" aria-labelledby="tab-tenants" hidden>
+      <div class="module-header">
+        <div>
+          <div class="meta-label" data-i18n="tenants.kicker">MÓDULO 02 · LISTADO MAESTRO Y GOBERNANZA DE CUOTAS IA</div>
+          <h2 class="h1-editorial" data-i18n="tenants.title">Gimnasios y Entrenadores</h2>
+          <p class="module-subtitle" data-i18n="tenants.subtitle">
+            Control multi-tenant con aislamiento estricto de Gimnasio Oficial SEM #1 y monitoreo mensual de operaciones IA. Los pagos se gestionan 100 % manuales ($0 / Sin IA).
+          </p>
+        </div>
+        <div class="row-wrap">
+          <span class="stamp stamp-olive" data-i18n="tenants.paymentsZeroBadge">Pagos: $0 / Sin IA</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="tenants-kpis"></div>
+
+      <!-- Flagship Pinned Card -->
+      <div id="flagship-container"></div>
+
+      <div class="row-between" style="margin-bottom: 1rem;">
+        <div class="row-wrap" id="tenants-filters"></div>
+        <div style="min-width: 240px; flex: 0 1 300px;">
+          <label for="tenants-search" class="visually-hidden" data-i18n="tenants.searchLabel">Buscar tenant</label>
+          <input id="tenants-search" type="search" class="washi-input" placeholder="Buscar gimnasio, entrenador o slug..." />
+        </div>
+      </div>
+
+      <div class="tenant-grid" id="tenants-list"></div>
+    </section>
+
+    <!-- ======================================================================
+         MÓDULO 3: ESTUDIO DE MARCA (OKLCH + WCAG 2.2 AA + <feColorMatrix>)
+         ====================================================================== -->
+    <section id="panel-brand" role="tabpanel" aria-labelledby="tab-brand" hidden>
+      <div class="module-header">
+        <div>
+          <div class="meta-label" data-i18n="brand.kicker">MÓDULO 03 · MOTOR MATEMÁTICO OKLCH ($0) + WCAG 2.2 AA + &lt;feColorMatrix&gt;</div>
+          <h2 class="h1-editorial" data-i18n="brand.title">Estudio de Marca</h2>
+          <p class="module-subtitle" data-i18n="brand.subtitle">
+            Normalización editorial en espacio OKLCH, verificación automática de contraste WCAG 2.2 AA y laboratorio anatómico SVG en tiempo real. El diseño queda bloqueado para el gimnasio cliente.
+          </p>
+        </div>
+        <div class="row-wrap">
+          <span class="stamp stamp-ink" data-i18n="brand.lockedStamp">🔒 Diseño bloqueado para el gimnasio</span>
+          <span class="stamp stamp-terracotta">Powered by SEM</span>
+        </div>
+      </div>
+
+      <div class="studio-grid">
+        <!-- PANEL IZQUIERDO: CONTROLES -->
+        <div class="washi-card studio-panel">
+          <div class="row-between">
+            <h3 class="h2-editorial" data-i18n="brand.controlsTitle">Configuración del Tenant</h3>
+            <span class="stamp stamp-olive" data-i18n="brand.mathZero">$0 Matemático</span>
+          </div>
+
+          <div>
+            <label for="bs-tenant-select" class="field-label" data-i18n="brand.tenantLabel">Tenant en configuración</label>
+            <select id="bs-tenant-select" class="washi-select"></select>
+          </div>
+
+          <div>
+            <label for="bs-slug-input" class="field-label" data-i18n="brand.slugLabel">Ruta única PWA (/g/:slug)</label>
+            <div class="row" style="gap: 0;">
+              <span class="mono" style="padding: 0.48rem 0.6rem; background: var(--bg-subtle); border: 1px solid var(--border-strong); border-right: 0; border-radius: 4px 0 0 4px; color: var(--text-secondary);">/g/</span>
+              <input id="bs-slug-input" type="text" class="washi-input mono" style="border-radius: 0 4px 4px 0;" value="sem-flagship" />
+            </div>
+          </div>
+
+          <hr class="ma-ai-divider" style="margin: 0.25rem 0;" />
+
+          <div>
+            <div class="field-label" data-i18n="brand.presetsLabel">Presets rápidos de prueba</div>
+            <div class="preset-grid" id="bs-presets"></div>
+          </div>
+
+          <div>
+            <label for="bs-logo-file" class="field-label" data-i18n="brand.logoLabel">Logotipo del gimnasio (FileReader local)</label>
+            <span class="field-hint" data-i18n="brand.logoHint">Sube PNG, SVG o WebP para aplicarlo al instante en el preview /g/:slug y manifest.</span>
+            <div class="row-wrap">
+              <input id="bs-logo-file" type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" class="washi-input" style="padding: 0.35rem;" />
+              <button type="button" class="btn btn-ghost btn-sm" id="bs-logo-reset" data-i18n="brand.logoReset">Usar monograma</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="row-between" style="margin-bottom: 4px;">
+              <label for="bs-hex-input" class="field-label" style="margin: 0;" data-i18n="brand.colorLabel">Color primario de marca (Hex)</label>
+              <button type="button" class="btn btn-ghost btn-sm" id="bs-test-fail-btn" style="min-height: 24px; padding: 2px 7px; font-size: 0.71rem;" data-i18n="brand.testFailBtn">Probar fallo WCAG</button>
+            </div>
+            <div class="row">
+              <input id="bs-color-picker" type="color" aria-label="Selector visual de color primario" value="#A52D23" style="width: 48px; height: 38px; padding: 2px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-surface); cursor: pointer;" />
+              <input id="bs-hex-input" type="text" class="washi-input mono" value="#A52D23" maxlength="7" aria-describedby="bs-hex-hint" />
+            </div>
+            <span id="bs-hex-hint" class="field-hint" style="margin-top: 4px;" data-i18n="brand.hexHint">Se transforma en vivo a coordenadas perceptuales OKLCH (L, C, H).</span>
+          </div>
+
+          <div>
+            <div class="field-label" data-i18n="brand.schemeLabel">Esquema de luminosidad</div>
+            <div class="scheme-switch" role="group" aria-label="Esquema Claro u Oscuro">
+              <button type="button" class="scheme-btn" id="bs-scheme-light" aria-pressed="true" data-i18n="brand.schemeLight">Tema Claro</button>
+              <button type="button" class="scheme-btn" id="bs-scheme-dark" aria-pressed="false" data-i18n="brand.schemeDark">Tema Oscuro</button>
+            </div>
+          </div>
+
+          <hr class="ma-ai-divider" style="margin: 0.25rem 0;" />
+
+          <!-- Optional Claude Sonnet PDF Extraction -->
+          <div class="washi-card-subtle" style="padding: 0.8rem;">
+            <div class="row-between" style="margin-bottom: 4px;">
+              <span class="meta-label" data-i18n="brand.pdfOptionalKicker">OPCIONAL · EXTRACCIÓN ASISTIDA</span>
+              <span class="stamp stamp-amber" data-i18n="brand.pdfOnlyOnUpload">Solo al subir PDF</span>
+            </div>
+            <p class="xs muted" style="margin: 0 0 0.6rem;" data-i18n="brand.pdfDesc">
+              Invoca Claude Sonnet únicamente si el gimnasio entrega un PDF de Libro de Marca. Toda la derivación OKLCH y contraste WCAG sigue siendo código matemático ($0).
+            </p>
+            <input id="bs-pdf-file" type="file" accept="application/pdf" class="visually-hidden" />
+            <div class="col" style="gap: 0.4rem;">
+              <button type="button" class="btn sword-ink btn-sm" id="bs-extract-pdf-btn" style="width: 100%;" data-i18n="brand.pdfBtn">
+                ✦ Extraer desde PDF Libro de Marca con Claude
+              </button>
+              <label for="bs-pdf-file" class="btn btn-ghost btn-sm" style="width: 100%; font-weight: 500;" data-i18n="brand.pdfUploadCustom">
+                Subir archivo .pdf local (simulación)
+              </label>
+            </div>
+            <div id="bs-pdf-result" class="xs" style="margin-top: 0.55rem;" aria-live="polite"></div>
+          </div>
+
+          <!-- Mandatory Lock & Powered by SEM -->
+          <div class="washi-card-subtle" style="padding: 0.75rem; border-left: 3px solid var(--ink-primary);">
+            <div class="bold small" data-i18n="brand.lockTitle">🔒 Diseño bloqueado para el gimnasio</div>
+            <p class="xs muted" style="margin: 3px 0 6px;" data-i18n="brand.lockDesc">
+              El gimnasio no puede alterar colores ni romper el contraste WCAG AA desde su panel. Solo Super-Admin puede editar esta identidad.
+            </p>
+            <div class="row-between">
+              <span class="xs bold" data-i18n="brand.footerSealLabel">Sello obligatorio en pie:</span>
+              <span class="stamp stamp-terracotta">Powered by SEM</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL CENTRAL: OKLCH + WCAG AA + <feColorMatrix> EN VIVO -->
+        <div class="washi-card studio-panel">
+          <div class="row-between">
+            <h3 class="h2-editorial" data-i18n="brand.mathTitle">Motor OKLCH y Validación WCAG 2.2 AA</h3>
+            <span class="mono xs muted" id="bs-oklch-badge">oklch(0.47 0.16 28°)</span>
+          </div>
+
+          <!-- Original vs Normalized OKLCH Coordinates -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem;">
+            <div class="washi-card-subtle" style="padding: 0.7rem;">
+              <div class="meta-label" data-i18n="brand.origOklch">Original (Hex ingresado)</div>
+              <div class="row" style="margin-top: 6px;">
+                <span id="bs-orig-dot" style="width: 24px; height: 24px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.2); forced-color-adjust:none;"></span>
+                <span class="mono bold" id="bs-orig-hex">#A52D23</span>
+              </div>
+              <div class="mono xs muted tabular" style="margin-top: 5px;" id="bs-orig-coords">L: 0.474 · C: 0.160 · H: 28.4°</div>
+            </div>
+
+            <div class="washi-card-subtle" style="padding: 0.7rem; border-color: var(--ink-primary);">
+              <div class="meta-label" data-i18n="brand.normOklch">Normalizado Editorial (Aplicado)</div>
+              <div class="row" style="margin-top: 6px;">
+                <span id="bs-norm-dot" style="width: 24px; height: 24px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.2); forced-color-adjust:none;"></span>
+                <span class="mono bold" id="bs-norm-hex">#A52D23</span>
+              </div>
+              <div class="mono xs muted tabular" style="margin-top: 5px;" id="bs-norm-coords">L: 0.474 · C: 0.160 · H: 28.4°</div>
+            </div>
+          </div>
+
+          <!-- Derived Tokens -->
+          <div>
+            <div class="meta-label" style="margin-bottom: 0.45rem;" data-i18n="brand.derivedTokens">Tokens derivados automáticamente (Multi-Tenant)</div>
+            <div class="token-swatch-grid" id="bs-derived-swatches"></div>
+          </div>
+
+          <!-- 3 Untouchable Semantic Colors -->
+          <div>
+            <div class="row-between" style="margin-bottom: 0.45rem;">
+              <span class="meta-label" data-i18n="brand.semanticTitle">Colores semánticos de sistema (INTOCABLES)</span>
+              <span class="stamp stamp-ink" data-i18n="brand.untouchable">🔒 Intocables</span>
+            </div>
+            <div class="token-swatch-grid">
+              <div class="swatch-tile">
+                <div class="swatch-color-bar" style="background-color: #45624A;"></div>
+                <div class="swatch-meta">
+                  <span class="mono bold">#45624A</span>
+                  <span class="xs muted">--status-olive</span>
+                  <span class="xs" data-i18n="brand.semOlive">Éxito / Al día</span>
+                </div>
+              </div>
+              <div class="swatch-tile">
+                <div class="swatch-color-bar" style="background-color: #B47B2B;"></div>
+                <div class="swatch-meta">
+                  <span class="mono bold">#B47B2B</span>
+                  <span class="xs muted">--status-amber</span>
+                  <span class="xs" data-i18n="brand.semAmber">Gracia 1–3 d / Aviso</span>
+                </div>
+              </div>
+              <div class="swatch-tile">
+                <div class="swatch-color-bar" style="background-color: #B42318;"></div>
+                <div class="swatch-meta">
+                  <span class="mono bold">#B42318</span>
+                  <span class="xs muted">--status-clinical-red</span>
+                  <span class="xs" data-i18n="brand.semRed">Alerta clínica dolor</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- WCAG 2.2 AA Automatic Traffic Light -->
+          <div>
+            <div class="row-between" style="margin-bottom: 0.5rem;">
+              <div>
+                <div class="meta-label" data-i18n="brand.wcagTitle">Semáforo automático WCAG 2.2 AA · (L1 + 0.05) / (L2 + 0.05)</div>
+              </div>
+              <button type="button" class="btn sword-olive btn-sm" id="bs-auto-fix-btn" data-i18n="brand.autoFixBtn">
+                Auto-ajustar luminancia OKLCH
+              </button>
+            </div>
+            <div class="col" id="bs-wcag-pairs"></div>
+          </div>
+
+          <hr class="ma-ai-divider" style="margin: 0.15rem 0;" />
+
+          <!-- Live <feColorMatrix> Anatomy Lab -->
+          <div>
+            <div class="row-between" style="margin-bottom: 0.5rem;">
+              <div>
+                <div class="meta-label" data-i18n="brand.labKicker">LABORATORIO &lt;feColorMatrix&gt; EN VIVO</div>
+                <div class="xs muted" data-i18n="brand.labSubtitle">Canal rojo base (#CC2222) → color del gimnasio · trazos anatómicos neutros intactos.</div>
+              </div>
+              <span class="stamp stamp-olive" id="bs-lab-mode-badge">Claro / Light</span>
+            </div>
+
+            <div class="anatomy-lab-stage" id="bs-anatomy-stage">
+              <figure class="anatomy-plate" style="margin: 0;">
+                <figcaption class="xs bold" data-i18n="brand.labOriginalCap">Base original (#CC2222 sin filtro)</figcaption>
+                <div id="bs-svg-raw-wrap" style="width: 100%; max-width: 175px;"></div>
+              </figure>
+              <figure class="anatomy-plate" style="margin: 0;">
+                <figcaption class="xs bold" data-i18n="brand.labFilteredCap">Con filtro &lt;feColorMatrix&gt; en vivo</figcaption>
+                <div id="bs-svg-filtered-wrap" style="width: 100%; max-width: 175px;"></div>
+              </figure>
+            </div>
+
+            <div style="margin-top: 0.65rem;">
+              <div class="xs muted" style="margin-bottom: 4px;" data-i18n="brand.matrixLabel">Matriz SVG 4×5 recalculada en tiempo real:</div>
+              <div class="matrix-code-box tabular" id="bs-matrix-readout"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL DERECHO: PREVIEW MÓVIL + MANIFEST + ACTIVACIÓN 48H -->
+        <div class="washi-card studio-panel studio-col-preview">
+          <div class="row-between">
+            <h3 class="h2-editorial" data-i18n="brand.previewTitle">Preview Móvil /g/:slug</h3>
+            <span class="stamp stamp-muted" id="bs-preview-status">En vivo</span>
+          </div>
+
+          <!-- Interactive Mobile Mockup -->
+          <div class="phone-frame">
+            <div class="phone-screen" id="bs-phone-screen">
+              <div class="phone-url-bar">
+                <span id="bs-phone-url">sem.app/g/sem-flagship</span>
+                <span>PWA</span>
+              </div>
+              <div class="phone-body">
+                <!-- Tenant Header inside phone -->
+                <div class="row-between">
+                  <div class="row" style="gap: 8px;">
+                    <div id="bs-phone-logo" style="width: 34px; height: 34px; border-radius: 6px; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--pv-border); background: var(--pv-surface); flex-shrink: 0;"></div>
+                    <div>
+                      <div id="bs-phone-gym-name" style="font-family: var(--font-serif); font-size: 0.92rem; line-height: 1.15;">Gimnasio Oficial SEM #1</div>
+                      <div style="font-size: 0.66rem; color: var(--pv-secondary);" data-i18n="brand.phoneGreeting">Hola, Valeria · Día 2 Tren Superior</div>
+                    </div>
+                  </div>
+                  <span style="font-size: 0.62rem; font-weight: 700; padding: 2px 6px; border-radius: 2px; border: 1px solid #45624A; color: #45624A; background: rgba(69,98,74,0.12);" data-i18n="brand.phoneStatusOk">Al día</span>
+                </div>
+
+                <!-- Exercise Card with live filtered SVG -->
+                <div class="phone-card">
+                  <div class="row-between" style="margin-bottom: 6px;">
+                    <span style="font-size: 0.64rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pv-secondary); font-weight: 600;" data-i18n="brand.phoneExKicker">EJERCICIO EN FOCO</span>
+                    <span style="font-size: 0.66rem; font-weight: 700; color: var(--pv-accent);" class="tabular">4 × 8 · RPE 8</span>
+                  </div>
+                  <div style="font-family: var(--font-serif); font-size: 0.98rem; margin-bottom: 8px;" data-i18n="brand.phoneExName">Press Inclinado con Mancuernas</div>
+                  <div style="display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: center;">
+                    <div id="bs-phone-anatomy" style="border-radius: 6px; padding: 4px; border: 1px solid var(--pv-border); background: var(--pv-paper);"></div>
+                    <div style="display: flex; flex-direction: column; gap: 6px;">
+                      <div style="font-size: 0.72rem; color: var(--pv-secondary); line-height: 1.35;" data-i18n="brand.phoneExCue">Escápulas retraídas, descenso controlado 3 s.</div>
+                      <button type="button" id="bs-phone-complete-btn" style="border: 0; border-radius: 5px; padding: 7px 10px; font-size: 0.74rem; font-weight: 700; cursor: pointer; background-color: var(--pv-accent); color: var(--pv-btn-text);">
+                        Completar serie (1/4)
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Semantic Guardrail preview inside phone -->
+                <div class="phone-card" style="padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                  <span style="font-size: 0.7rem; color: var(--pv-secondary);" data-i18n="brand.phoneClinicalLabel">¿Molestia articular?</span>
+                  <span style="font-size: 0.66rem; font-weight: 700; color: #B42318; border: 1px solid #B42318; padding: 2px 7px; border-radius: 2px;" data-i18n="brand.phoneClinicalBtn">Reportar dolor</span>
+                </div>
+              </div>
+              <div class="phone-footer">
+                <span style="font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">Powered by SEM</span>
+                <span>WCAG AA</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic manifest.webmanifest Collapsible -->
+          <details class="washi-details" id="bs-manifest-details">
+            <summary>
+              <span data-i18n="brand.manifestSummary">manifest.webmanifest dinámico (/g/:slug)</span>
+              <span class="mono xs muted" aria-hidden="true">{ JSON }</span>
+            </summary>
+            <pre class="manifest-pre" id="bs-manifest-json"></pre>
+          </details>
+
+          <!-- Approve & Activate (Locked if WCAG AA fails) -->
+          <div class="col" style="gap: 0.5rem;">
+            <button type="button" class="btn sword-terracotta" id="bs-approve-btn" style="width: 100%; min-height: 42px;" data-i18n="brand.approveBtn">
+              Aprobar y Activar Identidad (Enlace 48 h)
+            </button>
+            <div id="bs-approve-guard-msg" class="xs" role="status" aria-live="polite"></div>
+          </div>
+
+          <!-- Generated 48h Activation Link + WhatsApp Copy + Resend Status -->
+          <div id="bs-activation-output" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         MÓDULO 4: COLA DE SOLICITUDES DE EJERCICIOS Y ANIMACIONES GLOBALES
+         ====================================================================== -->
+    <section id="panel-animations" role="tabpanel" aria-labelledby="tab-animations" hidden>
+      <div class="module-header">
+        <div>
+          <div class="meta-label" data-i18n="animations.kicker">MÓDULO 04 · CURADURÍA DEL CATÁLOGO BIOMECÁNICO GLOBAL</div>
+          <h2 class="h1-editorial" data-i18n="animations.title">Solicitudes de Ejercicios y Animaciones</h2>
+          <p class="module-subtitle" data-i18n="animations.subtitle">
+            Solicitudes enviadas desde ejercicios privados (🔒 Solo para ti) mediante «✦ Solicitar animación a SEM». Verifica biomecánica, previsualiza el filtro Terracota, asigna alternativa equivalente y publica al Catálogo Global.
+          </p>
+        </div>
+        <div class="row-wrap">
+          <span class="stamp stamp-terracotta" data-i18n="animations.sourceBadge">✦ Solicitar animación a SEM</span>
+        </div>
+      </div>
+
+      <div class="filter-strip" id="anim-status-filters" role="group" aria-label="Filtrar solicitudes de animaciones"></div>
+
+      <div class="split-layout">
+        <div>
+          <ul class="list-stack" id="anim-list" role="list"></ul>
+        </div>
+        <aside class="washi-card" style="padding: 1.2rem;" id="anim-detail" aria-live="polite"></aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="console-footer">
+    <div class="footer-inner">
+      <div>
+        <strong class="font-editorial" style="color: var(--ink-primary);">SEM</strong>
+        <span data-i18n="footer.copy"> · Consola Plataforma Super-Admin (Nosotros) · Aislamiento total de Gimnasio Oficial SEM #1</span>
+      </div>
+      <div class="row-wrap">
+        <span class="stamp stamp-olive" data-i18n="footer.paymentsRule">Pagos: $0 / Sin IA</span>
+        <span class="stamp stamp-muted">OKLCH · WCAG 2.2 AA · &lt;feColorMatrix&gt;</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Polite Live Region / Toast -->
+  <div class="toast-region" aria-live="polite" aria-atomic="true" id="toast-region"></div>
+
+  <!-- Native Modal <dialog> 1: Suspend Confirmation (Preserves Biomechanical History) -->
+  <dialog id="suspend-dialog" aria-labelledby="suspend-dialog-title">
+    <div class="dialog-inner">
+      <div class="row-between">
+        <span class="stamp stamp-amber" data-i18n="dialogs.suspendBadge">SUSPENSIÓN CONTROLADA</span>
+      </div>
+      <h1 class="h2-editorial" id="suspend-dialog-title" data-i18n="dialogs.suspendTitle">Confirmar suspensión de acceso</h1>
+      <p class="small" id="suspend-dialog-target" style="margin: 0;"></p>
+      <div class="washi-card-subtle" style="padding: 0.8rem; border-left: 3px solid var(--status-olive);">
+        <strong class="small" style="color: var(--status-olive);" data-i18n="dialogs.suspendGuarantee">
+          Conserva 100 % intactos los historiales biomecánicos.
+        </strong>
+        <p class="xs muted" style="margin: 4px 0 0;" data-i18n="dialogs.suspendDetail">
+          Pausa el acceso de la cuenta mostrando un aviso cordial de contacto a SEM, sin borrar rutinas, lesiones, medidas ni progreso histórico.
+        </p>
+      </div>
+      <div>
+        <label for="suspend-reason-input" class="field-label" data-i18n="dialogs.suspendReasonLabel">Motivo interno (opcional)</label>
+        <input id="suspend-reason-input" type="text" class="washi-input" placeholder="Ej. Pausa administrativa solicitada por gerencia..." />
+      </div>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-ghost" autofocus data-i18n="dialogs.cancel">Cancelar</button>
+        <button type="submit" value="confirm" class="btn sword-terracotta" data-i18n="dialogs.suspendConfirm">Confirmar suspensión</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Native Modal <dialog> 2: Reject Animation / Lead with Reason -->
+  <dialog id="reject-dialog" aria-labelledby="reject-dialog-title">
+    <div class="dialog-inner">
+      <span class="stamp stamp-clinical" data-i18n="dialogs.rejectBadge">RECHAZO CON MOTIVO</span>
+      <h1 class="h2-editorial" id="reject-dialog-title" data-i18n="dialogs.rejectTitle">Indicar motivo de rechazo</h1>
+      <p class="small muted" id="reject-dialog-target" style="margin: 0;"></p>
+      <div>
+        <label for="reject-preset-select" class="field-label" data-i18n="dialogs.rejectPresetLabel">Motivo frecuente</label>
+        <select id="reject-preset-select" class="washi-select"></select>
+      </div>
+      <div>
+        <label for="reject-notes-input" class="field-label" data-i18n="dialogs.rejectNotesLabel">Detalle para el solicitante / bitácora</label>
+        <textarea id="reject-notes-input" class="washi-textarea"></textarea>
+      </div>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-ghost" autofocus data-i18n="dialogs.cancel">Cancelar</button>
+        <button type="submit" value="confirm" class="btn btn-danger-outline" data-i18n="dialogs.rejectConfirm">Confirmar rechazo</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Native Modal <dialog> 3: Flagship Isolated Support Session -->
+  <dialog id="support-dialog" aria-labelledby="support-dialog-title">
+    <div class="dialog-inner">
+      <span class="stamp stamp-ink">SOPORTE AUDITADO · SEM-FLAGSHIP</span>
+      <h1 class="h2-editorial" id="support-dialog-title" data-i18n="dialogs.supportTitle">Ingreso aislado a Gimnasio Oficial SEM #1</h1>
+      <p class="small" style="margin: 0;" data-i18n="dialogs.supportBody">
+        Estás abriendo una ventana de soporte contextual sobre el tenant real <strong>sem-flagship</strong>. Tu sesión de PLATFORM_SUPER_ADMIN permanece estrictamente aislada: no se mezclan credenciales, permisos ni datos de otros gimnasios.
+      </p>
+      <div class="washi-card-subtle" style="padding: 0.75rem;">
+        <div class="xs mono">tenant_slug: sem-flagship</div>
+        <div class="xs mono">theme: Wabi-Sabi Oficial (#F5F3ED / #A52D23)</div>
+        <div class="xs mono">audit_mode: READ_SUPPORT_LOGGED · TTL 30 min</div>
+      </div>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit" value="close" class="btn sword-ink" autofocus data-i18n="dialogs.close">Entendido</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ========================================================================
+         1. SECURITY & UTILITY HELPERS
+         ======================================================================== */
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function slugify(val) {
+        return String(val || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'mi-gimnasio';
+      }
+
+      function clamp(v, min, max) {
+        return Math.min(max, Math.max(min, v));
+      }
+
+      /* ========================================================================
+         2. REAL COLOR MATH ENGINE: sRGB <-> OKLab <-> OKLCH + WCAG 2.2 AA
+            + <feColorMatrix> LIVE COEFFICIENTS
+         ======================================================================== */
+      function normalizeHex(hex) {
+        if (typeof hex !== 'string') return null;
+        let h = hex.trim();
+        if (!h.startsWith('#')) h = '#' + h;
+        if (/^#[0-9a-fA-F]{3}$/.test(h)) {
+          h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+        }
+        return /^#[0-9a-fA-F]{6}$/.test(h) ? h.toUpperCase() : null;
+      }
+
+      function hexToRgb01(hex) {
+        const clean = normalizeHex(hex) || '#A52D23';
+        return {
+          r: parseInt(clean.slice(1, 3), 16) / 255,
+          g: parseInt(clean.slice(3, 5), 16) / 255,
+          b: parseInt(clean.slice(5, 7), 16) / 255
+        };
+      }
+
+      function rgb01ToHex({ r, g, b }) {
+        const toByte = (x) => clamp(Math.round(x * 255), 0, 255).toString(16).padStart(2, '0').toUpperCase();
+        return `#${toByte(r)}${toByte(g)}${toByte(b)}`;
+      }
+
+      function srgbToLinear(c) {
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      }
+
+      function linearToSrgb(c) {
+        return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+      }
+
+      // Björn Ottosson OKLab / OKLCH exact matrices
+      function rgb01ToOklch({ r, g, b }) {
+        const lr = srgbToLinear(r);
+        const lg = srgbToLinear(g);
+        const lb = srgbToLinear(b);
+
+        const l = 0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb;
+        const m = 0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb;
+        const s = 0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb;
+
+        const l_ = Math.cbrt(l);
+        const m_ = Math.cbrt(m);
+        const s_ = Math.cbrt(s);
+
+        const L = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_;
+        const a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_;
+        const b_ = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_;
+
+        const C = Math.sqrt(a * a + b_ * b_);
+        let H = Math.atan2(b_, a) * (180 / Math.PI);
+        if (H < 0) H += 360;
+        return { L, C, H: C < 0.0001 ? 0 : H };
+      }
+
+      function oklchToLinearRgbRaw(L, C, H) {
+        const hRad = (H * Math.PI) / 180;
+        const a = C * Math.cos(hRad);
+        const b = C * Math.sin(hRad);
+
+        const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+        const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+        const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+
+        const l = l_ * l_ * l_;
+        const m = m_ * m_ * m_;
+        const s = s_ * s_ * s_;
+
+        return {
+          r: +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          g: -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          b: -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+        };
+      }
+
+      function inSrgbGamut(lin) {
+        return lin.r >= -0.0005 && lin.r <= 1.0005 &&
+               lin.g >= -0.0005 && lin.g <= 1.0005 &&
+               lin.b >= -0.0005 && lin.b <= 1.0005;
+      }
+
+      // Gamut-safe OKLCH -> Hex via chroma binary search (preserves L & H accurately)
+      function oklchToHexGamutSafe(L, C, H) {
+        const Lc = clamp(L, 0, 1);
+        let lo = 0;
+        let hi = Math.max(0, C);
+        let best = oklchToLinearRgbRaw(Lc, 0, H);
+        if (inSrgbGamut(oklchToLinearRgbRaw(Lc, hi, H))) {
+          best = oklchToLinearRgbRaw(Lc, hi, H);
+        } else {
+          for (let i = 0; i < 20; i++) {
+            const mid = (lo + hi) / 2;
+            const test = oklchToLinearRgbRaw(Lc, mid, H);
+            if (inSrgbGamut(test)) {
+              best = test;
+              lo = mid;
+            } else {
+              hi = mid;
+            }
+          }
+        }
+        return rgb01ToHex({
+          r: linearToSrgb(clamp(best.r, 0, 1)),
+          g: linearToSrgb(clamp(best.g, 0, 1)),
+          b: linearToSrgb(clamp(best.b, 0, 1))
+        });
+      }
+
+      // WCAG 2.2 Relative Luminance & Contrast Ratio
+      function relativeLuminance(hex) {
+        const { r, g, b } = hexToRgb01(hex);
+        return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b);
+      }
+
+      function contrastRatio(hex1, hex2) {
+        const L1 = relativeLuminance(hex1);
+        const L2 = relativeLuminance(hex2);
+        const lighter = Math.max(L1, L2);
+        const darker = Math.min(L1, L2);
+        return (lighter + 0.05) / (darker + 0.05);
+      }
+
+      // Editorial palette derivation from brand Hex + Light/Dark scheme
+      function deriveTenantTheme(rawHex, scheme, overrideL = null) {
+        const cleanHex = normalizeHex(rawHex) || '#A52D23';
+        const origOklch = rgb01ToOklch(hexToRgb01(cleanHex));
+
+        // Subtle editorial chroma cap so neon digital colors stay refined
+        const editorialC = Math.min(origOklch.C, 0.21);
+        const targetL = overrideL !== null ? clamp(overrideL, 0.12, 0.92) : origOklch.L;
+        const accentHex = (overrideL === null && origOklch.C <= 0.21)
+          ? cleanHex
+          : oklchToHexGamutSafe(targetL, editorialC, origOklch.H);
+        const normOklch = rgb01ToOklch(hexToRgb01(accentHex));
+
+        // Base neutral surfaces gently harmonized with tenant hue (tiny chroma ~0.008 for editorial paper/slate)
+        const tintH = origOklch.H;
+        const isSemOfficial = cleanHex === '#A52D23' && scheme === 'light' && overrideL === null;
+
+        let paper, surface, ink, secondary, border, btnText;
+        if (isSemOfficial) {
+          paper = '#F5F3ED';
+          surface = '#FAF9F5';
+          ink = '#252520';
+          secondary = '#69685E';
+          border = '#DEDDD3';
+          btnText = '#FAF9F5';
+        } else if (scheme === 'light') {
+          paper = oklchToHexGamutSafe(0.962, 0.008, tintH);
+          surface = oklchToHexGamutSafe(0.985, 0.005, tintH);
+          ink = oklchToHexGamutSafe(0.245, 0.010, tintH);
+          secondary = oklchToHexGamutSafe(0.475, 0.010, tintH);
+          border = oklchToHexGamutSafe(0.885, 0.011, tintH);
+          btnText = '#FAF9F5';
+        } else {
+          paper = oklchToHexGamutSafe(0.185, 0.009, tintH);
+          surface = oklchToHexGamutSafe(0.235, 0.011, tintH);
+          ink = oklchToHexGamutSafe(0.945, 0.008, tintH);
+          secondary = oklchToHexGamutSafe(0.755, 0.010, tintH);
+          border = oklchToHexGamutSafe(0.345, 0.012, tintH);
+          btnText = '#151512';
+        }
+
+        const pair1 = contrastRatio(ink, paper);
+        const pair2 = contrastRatio(accentHex, btnText);
+        const pair3 = contrastRatio(secondary, surface);
+
+        return {
+          rawHex: cleanHex,
+          origOklch,
+          normOklch,
+          scheme,
+          tokens: {
+            paper,
+            surface,
+            ink,
+            accent: accentHex,
+            secondary,
+            border,
+            btnText
+          },
+          wcag: {
+            textOnBg: { fg: ink, bg: paper, ratio: pair1, pass: pair1 >= 4.5 },
+            btnAccent: { fg: btnText, bg: accentHex, ratio: pair2, pass: pair2 >= 4.5 },
+            secondaryOnSurface: { fg: secondary, bg: surface, ratio: pair3, pass: pair3 >= 4.5 },
+            allPass: pair1 >= 4.5 && pair2 >= 4.5 && pair3 >= 4.5
+          }
+        };
+      }
+
+      // Deterministic OKLCH Luminance Auto-Fixer for WCAG 2.2 AA (>= 4.5:1)
+      function autoAdjustLuminanceOklch(rawHex, scheme) {
+        const orig = rgb01ToOklch(hexToRgb01(rawHex));
+        const C = Math.min(orig.C, 0.21);
+        const H = orig.H;
+        const btnText = scheme === 'light' ? '#FAF9F5' : '#151512';
+        const targetRatio = 5.15;
+
+        // Light mode needs darker L for contrast against #FAF9F5; Dark mode needs brighter L against #151512
+        let lo = scheme === 'light' ? 0.16 : 0.50;
+        let hi = scheme === 'light' ? 0.62 : 0.90;
+        let chosenL = orig.L;
+
+        for (let i = 0; i < 24; i++) {
+          const mid = (lo + hi) / 2;
+          const candidateHex = oklchToHexGamutSafe(mid, C, H);
+          const ratio = contrastRatio(candidateHex, btnText);
+          if (scheme === 'light') {
+            if (ratio >= targetRatio) {
+              chosenL = mid;
+              lo = mid; // stay as close to brand brightness as safely possible
+            } else {
+              hi = mid;
+            }
+          } else {
+            if (ratio >= targetRatio) {
+              chosenL = mid;
+              hi = mid;
+            } else {
+              lo = mid;
+            }
+          }
+        }
+        return chosenL;
+      }
+
+      // Exact <feColorMatrix> calculation:
+      // Neutral lines (R=G=B=g) remain completely un-tinted (E = R - 0.5G - 0.5B === 0).
+      // Base muscle red (#CC2222: R=0.80, G=0.133, B=0.133, E=0.667) remaps cleanly to target brand RGB.
+      function computeFeColorMatrix(accentHex, scheme) {
+        const { r: tr, g: tg, b: tb } = hexToRgb01(accentHex);
+        const E_BASE = 0.667;
+
+        let rows;
+        if (scheme === 'light') {
+          const nBase = 0.133;
+          const kr = (tr - nBase) / E_BASE;
+          const kg = (tg - nBase) / E_BASE;
+          const kb = (tb - nBase) / E_BASE;
+          rows = [
+            [kr, 0.5 - 0.5 * kr, 0.5 - 0.5 * kr, 0, 0],
+            [kg, 0.5 - 0.5 * kg, 0.5 - 0.5 * kg, 0, 0],
+            [kb, 0.5 - 0.5 * kb, 0.5 - 0.5 * kb, 0, 0],
+            [0, 0, 0, 1, 0]
+          ];
+        } else {
+          // Dark mode: invert neutral strokes (#262626 -> crisp warm chalk #D6D6D6) & silhouette (#E8E8E8 -> #2D2D2D)
+          // while keeping muscle fibers mapped to exact luminous brand color (tr, tg, tb)
+          const slope = -0.84;
+          const offset = 0.96;
+          const nDarkAtBase = offset + slope * 0.133; // 0.848
+          const kr = (tr - nDarkAtBase) / E_BASE;
+          const kg = (tg - nDarkAtBase) / E_BASE;
+          const kb = (tb - nDarkAtBase) / E_BASE;
+          const halfSlope = slope / 2;
+          rows = [
+            [kr, halfSlope - 0.5 * kr, halfSlope - 0.5 * kr, 0, offset],
+            [kg, halfSlope - 0.5 * kg, halfSlope - 0.5 * kg, 0, offset],
+            [kb, halfSlope - 0.5 * kb, halfSlope - 0.5 * kb, 0, offset],
+            [0, 0, 0, 1, 0]
+          ];
+        }
+
+        const formattedRows = rows.map(row => row.map(v => Number(v.toFixed(3)).toFixed(3)).join(' '));
+        return {
+          attrValue: formattedRows.join('  '),
+          prettyText: formattedRows.map((r, i) => `${['R', 'G', 'B', 'A'][i]}: ${r}`).join('\n')
+        };
+      }
+
+      /* ========================================================================
+         3. CLEAN EDITORIAL ANATOMICAL SVG (BASE RED #CC2222 ON NEUTRAL INK)
+         ======================================================================== */
+      function buildAnatomicalSvg({ filterUrl = '', title = 'Ilustración anatómica SEM', animated = false } = {}) {
+        const filterAttr = filterUrl ? `filter="url(#${filterUrl})"` : '';
+        const animClass = animated ? 'anim-running' : '';
+        return `
+          <svg viewBox="0 0 220 230" width="100%" role="img" aria-label="${escapeHtml(title)}" class="${animClass}" style="display:block;height:auto;">
+            <title>${escapeHtml(title)}</title>
+            <g ${filterAttr}>
+              <!-- Neutral figure silhouette (#E8E8E8 -> stays subtle paper in Light, dark charcoal in Dark) -->
+              <path d="M110 18 C122 18 128 28 128 40 C128 50 122 57 116 59 L118 66 L154 74 C166 78 174 90 178 112 L188 158 C190 166 182 170 176 164 L160 120 L150 105 L144 152 L146 214 L122 214 L115 162 L105 162 L98 214 L74 214 L76 152 L70 105 L60 120 L44 164 C38 170 30 166 32 158 L42 112 C46 90 54 78 66 74 L102 66 L104 59 C98 57 92 50 92 40 C92 28 98 18 110 18 Z"
+                fill="#E8E8E8" stroke="#262626" stroke-width="2.4" stroke-linejoin="round"/>
+
+              <!-- Active Muscle Fibers: Pectoralis Major & Anterior Deltoid (Base Red #CC2222 + #9E1A1A striations) -->
+              <g class="biomech-muscle-pulse">
+                <!-- Left & Right Pectoralis Major -->
+                <path d="M74 80 C84 76 98 78 108 86 L108 112 C94 114 78 108 72 95 Z" fill="#CC2222" stroke="#262626" stroke-width="1.3"/>
+                <path d="M146 80 C136 76 122 78 112 86 L112 112 C126 114 142 108 148 95 Z" fill="#CC2222" stroke="#262626" stroke-width="1.3"/>
+                <!-- Striation shading -->
+                <path d="M78 88 L104 93 M77 96 L105 101 M142 88 L116 93 M143 96 L115 101" stroke="#991A1A" stroke-width="1.6" stroke-linecap="round"/>
+                <!-- Anterior Deltoids -->
+                <path d="M68 75 C56 79 49 90 48 103 C57 104 65 99 71 91 Z" fill="#CC2222" stroke="#262626" stroke-width="1.3"/>
+                <path d="M152 75 C164 79 171 90 172 103 C163 104 155 99 149 91 Z" fill="#CC2222" stroke="#262626" stroke-width="1.3"/>
+                <!-- Quadriceps Secondary Activation -->
+                <path d="M80 158 C88 156 97 160 100 176 L96 204 L79 202 Z" fill="#CC2222" opacity="0.72" stroke="#262626" stroke-width="1.1"/>
+                <path d="M140 158 C132 156 123 160 120 176 L124 204 L141 202 Z" fill="#CC2222" opacity="0.72" stroke="#262626" stroke-width="1.1"/>
+              </g>
+
+              <!-- Pure Neutral Anatomical Line Art (#262626 & #6E6E6E: R===G===B so 0% color bleed) -->
+              <g class="biomech-limb-motion" fill="none" stroke="#262626" stroke-width="1.7" stroke-linecap="round">
+                <!-- Clavicles & Sternum -->
+                <path d="M78 73 Q110 80 142 73"/>
+                <line x1="110" y1="77" x2="110" y2="148" stroke="#595959" stroke-width="1.3" stroke-dasharray="3 3"/>
+                <!-- Core & Ribs editorial lines -->
+                <path d="M88 119 Q110 123 132 119 M91 132 Q110 135 129 132 M94 145 Q110 148 126 145" stroke="#595959" stroke-width="1.2"/>
+                <!-- Barbell / dumbbell trajectory guide -->
+                <line x1="40" y1="166" x2="180" y2="166" stroke="#7A7A7A" stroke-width="1.2" stroke-dasharray="4 4"/>
+              </g>
+
+              <!-- Head anatomical alignment crosshair (neutral) -->
+              <path d="M101 38 Q110 42 119 38" fill="none" stroke="#595959" stroke-width="1.2"/>
+              <circle cx="110" cy="77" r="2.2" fill="#262626"/>
+            </g>
+          </svg>
+        `;
+      }
+
+      /* ========================================================================
+         4. BILINGUAL I18N DICTIONARY (ES / EN)
+         ======================================================================== */
+      const I18N = {
+        es: {
+          docTitle: 'SEM · Consola Plataforma (Nosotros)',
+          skipLink: 'Saltar al contenido principal',
+          header: {
+            kicker: 'SEM · CONSOLA PLATAFORMA (NOSOTROS)',
+            isolation: 'Aislado de Gimnasio Oficial SEM #1',
+            pendingLabel: (n) => `Pendientes: ${n}`
+          },
+          tabs: {
+            concierge: 'Bandeja Concierge',
+            tenants: 'Gimnasios y Entrenadores',
+            brand: 'Estudio de Marca',
+            animations: 'Solicitudes de Animaciones'
+          },
+          statuses: {
+            pendiente: 'Pendiente',
+            en_contacto: 'En Contacto',
+            configuracion_marca: 'Configuración Marca',
+            activo: 'Activo',
+            suspendido: 'Suspendido',
+            rechazado: 'Rechazado',
+            all: 'Todos'
+          },
+          types: {
+            all: 'Todos los tipos',
+            gym: 'Gimnasio / Cadena',
+            trainer: 'Entrenador Independiente'
+          },
+          concierge: {
+            kicker: 'MÓDULO 01 · ALTA CONCIERGE DESDE LANDING OFICIAL',
+            title: 'Bandeja Concierge',
+            subtitle: 'Solicitudes ligeras recibidas desde la Landing Oficial de SEM. Gestiona el ciclo completo, detecta entrenadores mixtos sin duplicar cuentas y abre cada gimnasio directo en el Estudio de Marca.',
+            badgeNoDup: 'Anti-duplicación activa',
+            badgeHistory: 'Historial biomecánico intacto',
+            searchLabel: 'Buscar solicitud',
+            searchPlaceholder: 'Buscar por nombre, correo o cédula...',
+            empty: 'No hay solicitudes que coincidan con los filtros actuales.',
+            sourceLabel: 'Origen: Landing Oficial SEM',
+            contactTitle: 'Contacto y alcance',
+            sedesEst: 'Sedes estimadas',
+            clientsEst: 'Clientes estimados',
+            cycleTitle: 'Ciclo de estado Concierge',
+            advanceTo: 'Cambiar estado a:',
+            checklistTitle: 'Checklist de insumos recopilados por SEM',
+            notesLabel: 'Notas internas del equipo SEM',
+            saveNotes: 'Guardar nota',
+            openStudio: 'Abrir en Estudio de Marca',
+            suspendBtn: 'Suspender',
+            rejectBtn: 'Rechazar',
+            mixedTitle: 'Detección de Entrenador Mixto',
+            mixedBody: 'Cuenta existente detectada — al aprobar adjuntará «Mi lista de clientes personales» con tema oficial Wabi-Sabi sin duplicar cuenta.',
+            mixedOrigin: 'Cuenta detectada en:',
+            approveMixed: 'Aprobar y adjuntar espacio personal',
+            toastStatus: (name, st) => `${name} actualizado a «${st}».`,
+            toastNotes: 'Notas internas guardadas en la solicitud.',
+            toastMixedApproved: (name) => `${name} aprobado: espacio «Mi lista de clientes personales» adjuntado sin duplicar cuenta.`
+          },
+          tenants: {
+            kicker: 'MÓDULO 02 · LISTADO MAESTRO Y GOBERNANZA DE CUOTAS IA',
+            title: 'Gimnasios y Entrenadores',
+            subtitle: 'Control multi-tenant con aislamiento estricto de Gimnasio Oficial SEM #1 y monitoreo mensual de operaciones IA. Los pagos se gestionan 100 % manuales ($0 / Sin IA).',
+            paymentsZeroBadge: 'Pagos: $0 / Sin IA',
+            searchLabel: 'Buscar gimnasio o entrenador',
+            searchPlaceholder: 'Buscar gimnasio, entrenador o slug...',
+            kpiTenants: 'Tenants activos',
+            kpiClients: 'Clientes activos totales',
+            kpiAiUsage: 'Consumo IA global (mes)',
+            kpiPayments: 'Costo IA en Pagos',
+            kpiPaymentsVal: '$0 · Manual',
+            flagshipBadge: 'Tenant Insignia Real — Aislado de Super-Admin',
+            flagshipSupportBtn: 'Ingresar a soporte',
+            themeOfficial: 'Wabi-Sabi Oficial',
+            themeCustom: 'Marca Personalizada 🔒',
+            branches: 'sedes',
+            branchSingle: 'sede',
+            trainers: 'entrenadores',
+            clients: 'clientes activos',
+            aiQuotaTitle: 'Cuota IA del mes',
+            opRutinas: 'Rutinas Sonnet',
+            opCopiloto: 'Copiloto Haiku/Sonnet',
+            opReadapt: 'Readaptaciones ≥ 21 d',
+            opInbody: 'InBody opcional',
+            opPayments: 'Pagos: $0 / Sin IA',
+            openBrandBtn: 'Estudio de Marca',
+            suspendBtn: 'Suspender',
+            reactivateBtn: 'Reactivar',
+            empty: 'Ningún tenant coincide con los filtros.'
+          },
+          brand: {
+            kicker: 'MÓDULO 03 · MOTOR MATEMÁTICO OKLCH ($0) + WCAG 2.2 AA + <feColorMatrix>',
+            title: 'Estudio de Marca',
+            subtitle: 'Normalización editorial en espacio OKLCH, verificación automática de contraste WCAG 2.2 AA y laboratorio anatómico SVG en tiempo real. El diseño queda bloqueado para el gimnasio cliente.',
+            lockedStamp: '🔒 Diseño bloqueado para el gimnasio',
+            controlsTitle: 'Configuración del Tenant',
+            mathZero: '$0 Matemático',
+            tenantLabel: 'Tenant en configuración',
+            slugLabel: 'Ruta única PWA (/g/:slug)',
+            presetsLabel: 'Presets rápidos de prueba',
+            logoLabel: 'Logotipo del gimnasio (FileReader local)',
+            logoHint: 'Sube PNG, SVG o WebP para aplicarlo al instante en el preview /g/:slug y manifest.',
+            logoReset: 'Usar monograma',
+            colorLabel: 'Color primario de marca (Hex)',
+            testFailBtn: 'Probar fallo WCAG',
+            hexHint: 'Se transforma en vivo a coordenadas perceptuales OKLCH (L, C, H).',
+            schemeLabel: 'Esquema de luminosidad',
+            schemeLight: 'Tema Claro',
+            schemeDark: 'Tema Oscuro',
+            pdfOptionalKicker: 'OPCIONAL · EXTRACCIÓN ASISTIDA',
+            pdfOnlyOnUpload: 'Solo al subir PDF',
+            pdfDesc: 'Invoca Claude Sonnet únicamente si el gimnasio entrega un PDF de Libro de Marca. Toda la derivación OKLCH y contraste WCAG sigue siendo código matemático ($0).',
+            pdfBtn: '✦ Extraer desde PDF Libro de Marca con Claude',
+            pdfUploadCustom: 'Subir archivo .pdf local (simulación)',
+            pdfExtracting: 'Analizando PDF con Claude Sonnet (simulado)...',
+            pdfDone: (file, hex, mode) => `✓ Extraído de ${file}: acento ${hex} (${mode}). Normalización OKLCH y WCAG ejecutadas en código local ($0).`,
+            lockTitle: '🔒 Diseño bloqueado para el gimnasio',
+            lockDesc: 'El gimnasio no puede alterar colores ni romper el contraste WCAG AA desde su panel. Solo Super-Admin puede editar esta identidad.',
+            footerSealLabel: 'Sello obligatorio en pie:',
+            mathTitle: 'Motor OKLCH y Validación WCAG 2.2 AA',
+            origOklch: 'Original (Hex ingresado)',
+            normOklch: 'Normalizado Editorial (Aplicado)',
+            derivedTokens: 'Tokens derivados automáticamente (Multi-Tenant)',
+            semanticTitle: 'Colores semánticos de sistema (INTOCABLES)',
+            untouchable: '🔒 Intocables',
+            semOlive: 'Éxito / Al día',
+            semAmber: 'Gracia 1–3 d / Aviso',
+            semRed: 'Alerta clínica dolor',
+            wcagTitle: 'Semáforo automático WCAG 2.2 AA · (L1 + 0.05) / (L2 + 0.05)',
+            autoFixBtn: 'Auto-ajustar luminancia OKLCH',
+            pair1: 'Texto principal / Fondo',
+            pair2: 'Botón acento / Texto botón',
+            pair3: 'Texto secundario / Superficie',
+            passBadge: '✓ PASS AA (≥ 4.5:1)',
+            failBadge: '✕ BLOQUEADO (< 4.5:1)',
+            labKicker: 'LABORATORIO <feColorMatrix> EN VIVO',
+            labSubtitle: 'Canal rojo base (#CC2222) → color del gimnasio · trazos anatómicos neutros intactos.',
+            labOriginalCap: 'Base original (#CC2222 sin filtro)',
+            labFilteredCap: 'Con filtro <feColorMatrix> en vivo',
+            matrixLabel: 'Matriz SVG 4×5 recalculada en tiempo real:',
+            previewTitle: 'Preview Móvil /g/:slug',
+            phoneGreeting: 'Hola, Valeria · Día 2 Tren Superior',
+            phoneStatusOk: 'Al día',
+            phoneExKicker: 'EJERCICIO EN FOCO',
+            phoneExName: 'Press Inclinado con Mancuernas',
+            phoneExCue: 'Escápulas retraídas, descenso controlado 3 s.',
+            phoneBtnSet: (n) => n < 4 ? `Completar serie (${n}/4)` : '✓ Ejercicio completado (4/4)',
+            phoneClinicalLabel: '¿Molestia articular?',
+            phoneClinicalBtn: 'Reportar dolor',
+            manifestSummary: 'manifest.webmanifest dinámico (/g/:slug)',
+            approveBtn: 'Aprobar y Activar Identidad (Enlace 48 h)',
+            approveBlocked: '✕ Aprobación bloqueada: al menos un par de contraste está por debajo de 4.5:1 (WCAG 2.2 AA). Usa «Auto-ajustar luminancia OKLCH».',
+            approveReady: '✓ Todos los pares cumplen WCAG 2.2 AA (≥ 4.5:1). Listo para activar.',
+            actTitle: 'Identidad aprobada y activada',
+            actExpires: 'Enlace único válido por 48 horas · Expira:',
+            actResend: '✓ Correo enviado vía Resend (simulado)',
+            copyWaBtn: 'Copiar para WhatsApp',
+            copiedWa: '✓ Plantilla copiada al portapapeles',
+            toastAutoFix: 'Luminancia OKLCH ajustada automáticamente para cumplir WCAG 2.2 AA (≥ 4.5:1).',
+            toastLogoLoaded: 'Logotipo cargado en memoria y aplicado al preview /g/:slug.',
+            toastActivated: (name) => `${name} activado con enlace único válido por 48 h.`
+          },
+          animations: {
+            kicker: 'MÓDULO 04 · CURADURÍA DEL CATÁLOGO BIOMECÁNICO GLOBAL',
+            title: 'Solicitudes de Ejercicios y Animaciones',
+            subtitle: 'Solicitudes enviadas desde ejercicios privados (🔒 Solo para ti) mediante «✦ Solicitar animación a SEM». Verifica biomecánica, previsualiza el filtro Terracota, asigna alternativa equivalente y publica al Catálogo Global.',
+            sourceBadge: '✦ Solicitar animación a SEM',
+            filterAll: 'Todas',
+            filterPending: 'Pendientes',
+            filterApproved: 'Aprobadas',
+            filterRejected: 'Rechazadas',
+            similarCount: (n) => `${n} solicitudes similares`,
+            privateOrigin: '🔒 Solo para ti → Catálogo Global',
+            primaryMuscle: 'Músculo primario',
+            secondaryMuscles: 'Secundarios',
+            pattern: 'Patrón biomecánico',
+            equipment: 'Equipamiento',
+            requestedBy: 'Solicitado por',
+            techDesc: 'Descripción técnica',
+            previewTitle: 'Preview de animación oficial (Filtro Terracota SEM)',
+            playBtn: 'Reproducir',
+            pauseBtn: 'Pausar',
+            altLabel: 'Alternativa equivalente obligatoria (máquina averiada / lesión)',
+            approveBtn: 'Aprobar y Publicar en Catálogo Global',
+            rejectBtn: 'Rechazar con motivo',
+            statusPending: 'Pendiente de revisión',
+            statusApproved: 'Publicada en Catálogo Global',
+            statusRejected: 'Rechazada',
+            rejectReasonTitle: 'Motivo registrado:',
+            toastApproved: (name) => `«${name}» publicado en el Catálogo Global de SEM.`,
+            toastRejected: (name) => `Solicitud «${name}» rechazada con motivo registrado.`,
+            empty: 'No hay solicitudes en este filtro.'
+          },
+          dialogs: {
+            suspendBadge: 'SUSPENSIÓN CONTROLADA',
+            suspendTitle: 'Confirmar suspensión de acceso',
+            suspendGuarantee: 'Conserva 100 % intactos los historiales biomecánicos.',
+            suspendDetail: 'Pausa el acceso de la cuenta mostrando un aviso cordial de contacto a SEM, sin borrar rutinas, lesiones, medidas ni progreso histórico.',
+            suspendReasonLabel: 'Motivo interno (opcional)',
+            suspendConfirm: 'Confirmar suspensión',
+            rejectBadge: 'RECHAZO CON MOTIVO',
+            rejectTitle: 'Indicar motivo de rechazo',
+            rejectPresetLabel: 'Motivo frecuente',
+            rejectNotesLabel: 'Detalle para el solicitante / bitácora',
+            rejectConfirm: 'Confirmar rechazo',
+            supportTitle: 'Ingreso aislado a Gimnasio Oficial SEM #1',
+            supportBody: 'Estás abriendo una ventana de soporte contextual sobre el tenant real <strong>sem-flagship</strong>. Tu sesión de PLATFORM_SUPER_ADMIN permanece estrictamente aislada: no se mezclan credenciales, permisos ni datos de otros gimnasios.',
+            cancel: 'Cancelar',
+            close: 'Entendido'
+          },
+          footer: {
+            copy: ' · Consola Plataforma Super-Admin (Nosotros) · Aislamiento total de Gimnasio Oficial SEM #1',
+            paymentsRule: 'Pagos: $0 / Sin IA'
+          }
+        },
+        en: {
+          docTitle: 'SEM · Platform Console (Internal)',
+          skipLink: 'Skip to main content',
+          header: {
+            kicker: 'SEM · PLATFORM CONSOLE (INTERNAL)',
+            isolation: 'Isolated from SEM Official Gym #1',
+            pendingLabel: (n) => `Pending: ${n}`
+          },
+          tabs: {
+            concierge: 'Concierge Inbox',
+            tenants: 'Gyms & Trainers',
+            brand: 'Brand Studio',
+            animations: 'Animation Requests'
+          },
+          statuses: {
+            pendiente: 'Pending',
+            en_contacto: 'In Contact',
+            configuracion_marca: 'Brand Setup',
+            activo: 'Active',
+            suspendido: 'Suspended',
+            rechazado: 'Rejected',
+            all: 'All'
+          },
+          types: {
+            all: 'All types',
+            gym: 'Gym / Chain',
+            trainer: 'Independent Trainer'
+          },
+          concierge: {
+            kicker: 'MODULE 01 · CONCIERGE ONBOARDING FROM OFFICIAL LANDING',
+            title: 'Concierge Inbox',
+            subtitle: 'Lightweight onboarding leads from the SEM Official Landing page. Manage the full lifecycle, detect mixed trainers without duplicating accounts, and open any gym directly in Brand Studio.',
+            badgeNoDup: 'Anti-duplication active',
+            badgeHistory: 'Biomechanical history preserved',
+            searchLabel: 'Search request',
+            searchPlaceholder: 'Search by name, email or ID...',
+            empty: 'No onboarding requests match the current filters.',
+            sourceLabel: 'Source: SEM Official Landing',
+            contactTitle: 'Contact & scope',
+            sedesEst: 'Estimated branches',
+            clientsEst: 'Estimated clients',
+            cycleTitle: 'Concierge status lifecycle',
+            advanceTo: 'Move status to:',
+            checklistTitle: 'Assets gathered by the SEM team',
+            notesLabel: 'Internal SEM team notes',
+            saveNotes: 'Save note',
+            openStudio: 'Open in Brand Studio',
+            suspendBtn: 'Suspend',
+            rejectBtn: 'Reject',
+            mixedTitle: 'Mixed Trainer Detection',
+            mixedBody: 'Existing account detected — approval attaches "My personal client list" with the official Wabi-Sabi theme without duplicating the account.',
+            mixedOrigin: 'Account detected at:',
+            approveMixed: 'Approve & attach personal workspace',
+            toastStatus: (name, st) => `${name} moved to "${st}".`,
+            toastNotes: 'Internal notes saved to this lead.',
+            toastMixedApproved: (name) => `${name} approved: "My personal client list" attached without duplicating account.`
+          },
+          tenants: {
+            kicker: 'MODULE 02 · MASTER DIRECTORY & AI QUOTA GOVERNANCE',
+            title: 'Gyms & Trainers',
+            subtitle: 'Multi-tenant oversight with strict isolation of SEM Official Gym #1 and monthly AI operation quotas. Payments remain 100% manual ($0 / No AI).',
+            paymentsZeroBadge: 'Payments: $0 / No AI',
+            searchLabel: 'Search gym or trainer',
+            searchPlaceholder: 'Search gym, trainer or slug...',
+            kpiTenants: 'Active tenants',
+            kpiClients: 'Total active clients',
+            kpiAiUsage: 'Global AI usage (month)',
+            kpiPayments: 'Payments AI Cost',
+            kpiPaymentsVal: '$0 · Manual',
+            flagshipBadge: 'Real Flagship Tenant — Isolated from Super-Admin',
+            flagshipSupportBtn: 'Enter support mode',
+            themeOfficial: 'Official Wabi-Sabi',
+            themeCustom: 'Custom Brand 🔒',
+            branches: 'branches',
+            branchSingle: 'branch',
+            trainers: 'trainers',
+            clients: 'active clients',
+            aiQuotaTitle: 'Monthly AI quota',
+            opRutinas: 'Sonnet Routines',
+            opCopiloto: 'Haiku/Sonnet Copilot',
+            opReadapt: 'Re-adaptations ≥ 21 d',
+            opInbody: 'Optional InBody',
+            opPayments: 'Payments: $0 / No AI',
+            openBrandBtn: 'Brand Studio',
+            suspendBtn: 'Suspend',
+            reactivateBtn: 'Reactivate',
+            empty: 'No tenants match the current filters.'
+          },
+          brand: {
+            kicker: 'MODULE 03 · OKLCH MATH ENGINE ($0) + WCAG 2.2 AA + <feColorMatrix>',
+            title: 'Brand Studio',
+            subtitle: 'Editorial normalization in OKLCH space, automatic WCAG 2.2 AA contrast verification, and live SVG anatomical lab. Styling stays locked for the client gym.',
+            lockedStamp: '🔒 Design locked for gym',
+            controlsTitle: 'Tenant Configuration',
+            mathZero: '$0 Pure Math',
+            tenantLabel: 'Tenant under setup',
+            slugLabel: 'Unique PWA route (/g/:slug)',
+            presetsLabel: 'Quick test presets',
+            logoLabel: 'Gym logo (local FileReader)',
+            logoHint: 'Upload PNG, SVG or WebP to preview immediately on /g/:slug and manifest.',
+            logoReset: 'Use monogram',
+            colorLabel: 'Primary brand color (Hex)',
+            testFailBtn: 'Test WCAG failure',
+            hexHint: 'Converted live to perceptual OKLCH coordinates (L, C, H).',
+            schemeLabel: 'Luminance scheme',
+            schemeLight: 'Light Theme',
+            schemeDark: 'Dark Theme',
+            pdfOptionalKicker: 'OPTIONAL · ASSISTED EXTRACTION',
+            pdfOnlyOnUpload: 'Only on PDF upload',
+            pdfDesc: 'Invokes Claude Sonnet only when a gym provides a Brand Book PDF. All OKLCH token derivation and WCAG checks run locally in pure math ($0).',
+            pdfBtn: '✦ Extract from Brand Book PDF with Claude',
+            pdfUploadCustom: 'Upload local .pdf file (simulation)',
+            pdfExtracting: 'Analyzing PDF with Claude Sonnet (simulated)...',
+            pdfDone: (file, hex, mode) => `✓ Extracted from ${file}: accent ${hex} (${mode}). OKLCH normalization & WCAG checks ran locally ($0).`,
+            lockTitle: '🔒 Design locked for the gym',
+            lockDesc: 'Gyms cannot alter colors or break WCAG AA contrast from their dashboard. Only Super-Admin can edit this brand identity.',
+            footerSealLabel: 'Mandatory footer seal:',
+            mathTitle: 'OKLCH Engine & WCAG 2.2 AA Validation',
+            origOklch: 'Original (Input Hex)',
+            normOklch: 'Editorial Normalized (Applied)',
+            derivedTokens: 'Auto-derived tokens (Multi-Tenant)',
+            semanticTitle: 'System semantic colors (UNTOUCHABLE)',
+            untouchable: '🔒 Untouchable',
+            semOlive: 'Success / Up to date',
+            semAmber: 'Grace 1–3 d / Warning',
+            semRed: 'Clinical pain alert',
+            wcagTitle: 'Automatic WCAG 2.2 AA Traffic Light · (L1 + 0.05) / (L2 + 0.05)',
+            autoFixBtn: 'Auto-adjust OKLCH luminance',
+            pair1: 'Primary Text / Background',
+            pair2: 'Accent Button / Button Text',
+            pair3: 'Secondary Text / Surface',
+            passBadge: '✓ PASS AA (≥ 4.5:1)',
+            failBadge: '✕ BLOCKED (< 4.5:1)',
+            labKicker: 'LIVE <feColorMatrix> ANATOMY LAB',
+            labSubtitle: 'Base red channel (#CC2222) → gym accent · neutral body outlines untouched.',
+            labOriginalCap: 'Raw base (#CC2222 unfiltered)',
+            labFilteredCap: 'With live <feColorMatrix> filter',
+            matrixLabel: 'Real-time 4×5 SVG matrix values:',
+            previewTitle: 'Mobile Preview /g/:slug',
+            phoneGreeting: 'Hi Valeria · Day 2 Upper Body',
+            phoneStatusOk: 'Up to date',
+            phoneExKicker: 'ACTIVE EXERCISE',
+            phoneExName: 'Incline Dumbbell Press',
+            phoneExCue: 'Retract scapulae, controlled 3 s eccentric.',
+            phoneBtnSet: (n) => n < 4 ? `Complete set (${n}/4)` : '✓ Exercise completed (4/4)',
+            phoneClinicalLabel: 'Joint discomfort?',
+            phoneClinicalBtn: 'Report pain',
+            manifestSummary: 'Dynamic manifest.webmanifest (/g/:slug)',
+            approveBtn: 'Approve & Activate Identity (48 h Link)',
+            approveBlocked: '✕ Approval blocked: at least one contrast pair is below 4.5:1 (WCAG 2.2 AA). Click "Auto-adjust OKLCH luminance".',
+            approveReady: '✓ All pairs meet WCAG 2.2 AA (≥ 4.5:1). Ready to activate.',
+            actTitle: 'Brand identity approved & activated',
+            actExpires: 'Single-use activation link valid 48 hours · Expires:',
+            actResend: '✓ Email sent via Resend (simulated)',
+            copyWaBtn: 'Copy for WhatsApp',
+            copiedWa: '✓ Template copied to clipboard',
+            toastAutoFix: 'OKLCH luminance automatically tuned to pass WCAG 2.2 AA (≥ 4.5:1).',
+            toastLogoLoaded: 'Logo loaded locally and applied to /g/:slug preview.',
+            toastActivated: (name) => `${name} activated with a 48 h single-use link.`
+          },
+          animations: {
+            kicker: 'MODULE 04 · GLOBAL BIOMECHANICAL CATALOG CURATION',
+            title: 'Exercise & Animation Requests',
+            subtitle: 'Requests submitted from private exercises (🔒 Only for you) via "✦ Request animation from SEM". Verify biomechanics, inspect the Terracotta filter preview, assign an equivalent alternative, and publish to the Global Catalog.',
+            sourceBadge: '✦ Request animation from SEM',
+            filterAll: 'All',
+            filterPending: 'Pending',
+            filterApproved: 'Approved',
+            filterRejected: 'Rejected',
+            similarCount: (n) => `${n} similar requests`,
+            privateOrigin: '🔒 Only for you → Global Catalog',
+            primaryMuscle: 'Primary muscle',
+            secondaryMuscles: 'Secondary',
+            pattern: 'Biomechanical pattern',
+            equipment: 'Equipment',
+            requestedBy: 'Requested by',
+            techDesc: 'Technical description',
+            previewTitle: 'Official animation preview (SEM Terracotta Filter)',
+            playBtn: 'Play',
+            pauseBtn: 'Pause',
+            altLabel: 'Mandatory equivalent alternative (broken machine / injury)',
+            approveBtn: 'Approve & Publish to Global Catalog',
+            rejectBtn: 'Reject with reason',
+            statusPending: 'Pending review',
+            statusApproved: 'Published in Global Catalog',
+            statusRejected: 'Rejected',
+            rejectReasonTitle: 'Recorded reason:',
+            toastApproved: (name) => `"${name}" published to the SEM Global Catalog.`,
+            toastRejected: (name) => `Request "${name}" rejected with recorded reason.`,
+            empty: 'No animation requests match this filter.'
+          },
+          dialogs: {
+            suspendBadge: 'CONTROLLED SUSPENSION',
+            suspendTitle: 'Confirm access suspension',
+            suspendGuarantee: 'Preserves 100% of biomechanical histories intact.',
+            suspendDetail: 'Pauses account access with a polite notice to contact SEM, without deleting routines, injury logs, measurements, or historical progress.',
+            suspendReasonLabel: 'Internal reason (optional)',
+            suspendConfirm: 'Confirm suspension',
+            rejectBadge: 'REJECTION WITH REASON',
+            rejectTitle: 'Provide rejection reason',
+            rejectPresetLabel: 'Common reason',
+            rejectNotesLabel: 'Note for requester / audit log',
+            rejectConfirm: 'Confirm rejection',
+            supportTitle: 'Isolated entry to SEM Official Gym #1',
+            supportBody: 'You are opening a contextual support view for the real tenant <strong>sem-flagship</strong>. Your PLATFORM_SUPER_ADMIN session remains strictly isolated with zero cross-tenant credential leakage.',
+            cancel: 'Cancel',
+            close: 'Understood'
+          },
+          footer: {
+            copy: ' · Platform Super-Admin Console (Internal) · Strict isolation from SEM Official Gym #1',
+            paymentsRule: 'Payments: $0 / No AI'
+          }
+        }
+      };
+
+      /* ========================================================================
+         5. REALISTIC SEED DATA (100% SEM, ISOLATED FLAGSHIP, MIXED TRAINER)
+         ======================================================================== */
+      const PRESETS = [
+        { id: 'sem-official', labelEs: 'SEM Wabi-Sabi Oficial', labelEn: 'SEM Official Wabi-Sabi', hex: '#A52D23', scheme: 'light', monogram: 'SEM' },
+        { id: 'cobalt-light', labelEs: 'Azul Cobalto Claro', labelEn: 'Cobalt Blue Light', hex: '#1E4D8C', scheme: 'light', monogram: 'AT' },
+        { id: 'gold-dark', labelEs: 'Dorado Oscuro', labelEn: 'Dark Gold Studio', hex: '#D4A243', scheme: 'dark', monogram: 'KR' },
+        { id: 'forest-light', labelEs: 'Verde Bosque Claro', labelEn: 'Forest Green Light', hex: '#2D5A3F', scheme: 'light', monogram: 'VB' }
+      ];
+
+      const ALTERNATIVE_CATALOG = [
+        { id: 'alt-1', es: 'Press de Hombro Unilateral con Mancuerna (Sentado)', en: 'Seated Single-Arm Dumbbell Overhead Press' },
+        { id: 'alt-2', es: 'Remo Unilateral en Polea Baja con Apoyo de Pecho', en: 'Chest-Supported Single-Arm Cable Row' },
+        { id: 'alt-3', es: 'Aducción de Cadera en Máquina / Banda Isométrica', en: 'Machine Hip Adduction / Isometric Band Squeeze' },
+        { id: 'alt-4', es: 'Curl Inclinado con Mancuernas (Banco 45°)', en: 'Incline Dumbbell Curl (45° Bench)' },
+        { id: 'alt-5', es: 'Puente de Glúteo Unilateral Elevado en Banco', en: 'Bench-Elevated Single-Leg Glute Bridge' }
+      ];
+
+      const REJECT_PRESETS = {
+        lead: [
+          { es: 'Datos de contacto incompletos o sin verificación tras 3 intentos', en: 'Incomplete contact data or unreachable after 3 attempts' },
+          { es: 'Fuera de cobertura operativa actual', en: 'Outside current operational coverage' },
+          { es: 'Solicitud duplicada de un tenant ya activo', en: 'Duplicate request for an already active tenant' }
+        ],
+        anim: [
+          { es: 'Ya existe en el Catálogo Global bajo un nombre biomecánico estándar', en: 'Already exists in the Global Catalog under a standard biomechanical name' },
+          { es: 'Riesgo articular elevado sin progresión segura estandarizable', en: 'High joint risk without a standardizable safe progression' },
+          { es: 'Descripción técnica insuficiente para producción anatómica', en: 'Insufficient technical description for anatomical animation production' }
+        ]
+      };
+
+      const state = {
+        lang: 'es',
+        activeTab: 'concierge',
+        // Module 1 state
+        conciergeStatusFilter: 'all',
+        conciergeTypeFilter: 'all',
+        conciergeSearch: '',
+        selectedLeadId: 'lead-01',
+        // Module 2 state
+        tenantTypeFilter: 'all',
+        tenantStatusFilter: 'all',
+        tenantSearch: '',
+        // Module 3 Brand Studio state
+        brand: {
+          tenantId: 'ten-kuro',
+          slug: 'kuro-strength',
+          gymName: 'Kuro Strength Lab',
+          hex: '#D4A243',
+          overrideL: null,
+          scheme: 'dark',
+          customLogoDataUrl: null,
+          monogram: 'KR',
+          phoneSetsCompleted: 1,
+          activationRecord: null,
+          pdfNote: ''
+        },
+        // Module 4 Animation Queue state
+        animFilter: 'pendiente',
+        selectedAnimId: 'anim-01',
+        animPlaying: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        // Pending dialog context
+        dialogContext: null,
+
+        leads: [
+          {
+            id: 'lead-01',
+            name: 'Kuro Strength Lab',
+            type: 'gym',
+            status: 'configuracion_marca',
+            contactName: 'Diego Solano Arias',
+            email: 'diego@kurostrength.cr',
+            phone: '+506 8841-2209',
+            idNumber: '3-101-842910',
+            branches: 2,
+            estClients: 340,
+            createdAt: '2026-12-01 09:15',
+            slug: 'kuro-strength',
+            suggestedHex: '#D4A243',
+            suggestedScheme: 'dark',
+            monogram: 'KR',
+            mixedTrainer: null,
+            checklist: [
+              { id: 'c1', es: 'Logotipo vectorial SVG recibido', en: 'Vector SVG logo received', done: true },
+              { id: 'c2', es: 'Certificaciones y póliza del gimnasio verificadas', en: 'Gym certifications & liability verified', done: true },
+              { id: 'c3', es: 'PDF opcional Libro de Marca entregado', en: 'Optional Brand Book PDF delivered', done: true },
+              { id: 'c4', es: 'Validación final WCAG AA y envío enlace 48 h', en: 'Final WCAG AA validation & 48 h link sent', done: false }
+            ],
+            notes: 'Quieren esquema oscuro sobrio con acento dorado. Sedes en Rohrmoser y Lindora.'
+          },
+          {
+            id: 'lead-02',
+            name: 'Esteban Mora Vargas',
+            type: 'trainer',
+            status: 'pendiente',
+            contactName: 'Esteban Mora Vargas',
+            email: 'esteban.mora@sem-flagship.cr',
+            phone: '+506 7102-4418',
+            idNumber: '1-1542-0891',
+            branches: 1,
+            estClients: 28,
+            createdAt: '2026-12-03 11:40',
+            slug: 'esteban-mora',
+            suggestedHex: '#A52D23',
+            suggestedScheme: 'light',
+            monogram: 'EM',
+            mixedTrainer: {
+              existingGym: 'Gimnasio Oficial SEM #1 (sem-flagship)',
+              existingRole: 'ENTRENADOR',
+              matchedBy: 'esteban.mora@sem-flagship.cr · 1-1542-0891'
+            },
+            checklist: [
+              { id: 'c1', es: 'Cuenta existente verificada por cédula y correo', en: 'Existing account verified by ID & email', done: true },
+              { id: 'c2', es: 'Certificación biomecánica vigente en expediente', en: 'Valid biomechanical certification on file', done: true },
+              { id: 'c3', es: 'Confirmación de tema oficial Wabi-Sabi SEM', en: 'Official SEM Wabi-Sabi theme confirmed', done: false }
+            ],
+            notes: 'Trabaja en horario matutino en Gimnasio Oficial SEM #1 y desea atender clientes privados por las tardes.'
+          },
+          {
+            id: 'lead-03',
+            name: 'Cadena Atletika Costa Rica',
+            type: 'gym',
+            status: 'pendiente',
+            contactName: 'Mariana Quesada Brenes',
+            email: 'direccion@atletikacr.com',
+            phone: '+506 8705-3390',
+            idNumber: '3-101-719402',
+            branches: 3,
+            estClients: 920,
+            createdAt: '2026-12-03 08:20',
+            slug: 'atletika-cr',
+            suggestedHex: '#1E4D8C',
+            suggestedScheme: 'light',
+            monogram: 'AT',
+            mixedTrainer: null,
+            checklist: [
+              { id: 'c1', es: 'Llamada de descubrimiento Concierge agendada', en: 'Concierge discovery call scheduled', done: true },
+              { id: 'c2', es: 'Logotipo oficial recibido', en: 'Official logo received', done: false },
+              { id: 'c3', es: 'Definición de encargados por sucursal (3 sedes)', en: 'Branch managers defined (3 branches)', done: false }
+            ],
+            notes: 'Operan en Escazú, Heredia y Curridabat. Interesados en importador CSV por cédula y kiosco con PIN.'
+          },
+          {
+            id: 'lead-04',
+            name: 'Bosque Movimiento Studio',
+            type: 'gym',
+            status: 'en_contacto',
+            contactName: 'Sofía Chacón León',
+            email: 'hola@bosquemovimiento.cr',
+            phone: '+506 8319-6601',
+            idNumber: '3-102-662105',
+            branches: 1,
+            estClients: 145,
+            createdAt: '2026-12-02 16:05',
+            slug: 'bosque-movimiento',
+            suggestedHex: '#2D5A3F',
+            suggestedScheme: 'light',
+            monogram: 'BM',
+            mixedTrainer: null,
+            checklist: [
+              { id: 'c1', es: 'Demo realizada con dirección técnica', en: 'Demo completed with technical director', done: true },
+              { id: 'c2', es: 'Logotipo PNG alta resolución recibido', en: 'High-res PNG logo received', done: true },
+              { id: 'c3', es: 'Revisión de paleta Verde Bosque en Estudio de Marca', en: 'Forest Green palette review in Brand Studio', done: false }
+            ],
+            notes: 'Enfoque en readaptación y fuerza saludable. Prefieren estética clara natural.'
+          },
+          {
+            id: 'lead-05',
+            name: 'Camila Rojas Biomecánica',
+            type: 'trainer',
+            status: 'activo',
+            contactName: 'Camila Rojas Fallas',
+            email: 'camila@rojasbiomec.cr',
+            phone: '+506 8922-1044',
+            idNumber: '1-1620-0432',
+            branches: 1,
+            estClients: 36,
+            createdAt: '2026-11-26 10:00',
+            slug: 'camila-rojas',
+            suggestedHex: '#A52D23',
+            suggestedScheme: 'light',
+            monogram: 'CR',
+            mixedTrainer: null,
+            checklist: [
+              { id: 'c1', es: 'Identidad y certificaciones validadas', en: 'Identity & certifications verified', done: true },
+              { id: 'c2', es: 'Enlace de activación 48 h completado', en: '48 h activation link completed', done: true }
+            ],
+            notes: 'Entrenadora independiente pura en tema oficial Wabi-Sabi. Operando con 36 clientes.'
+          },
+          {
+            id: 'lead-06',
+            name: 'Norte Iron Club',
+            type: 'gym',
+            status: 'suspendido',
+            contactName: 'Javier Porras Mata',
+            email: 'admin@norteiron.cr',
+            phone: '+506 8440-9811',
+            idNumber: '3-101-553201',
+            branches: 1,
+            estClients: 110,
+            createdAt: '2026-11-12 14:30',
+            slug: 'norte-iron',
+            suggestedHex: '#7A3E1D',
+            suggestedScheme: 'light',
+            monogram: 'NI',
+            mixedTrainer: null,
+            checklist: [
+              { id: 'c1', es: 'Historiales biomecánicos preservados 100 %', en: '100% biomechanical histories preserved', done: true }
+            ],
+            notes: 'Suspendido temporalmente por remodelación de local. Historiales biomecánicos intactos.'
+          }
+        ],
+
+        tenants: [
+          {
+            id: 'ten-flagship',
+            isFlagship: true,
+            name: 'Gimnasio Oficial SEM #1',
+            slug: 'sem-flagship',
+            type: 'gym',
+            status: 'activo',
+            branches: 1,
+            trainers: 8,
+            clients: 286,
+            themeMode: 'official',
+            accentHex: '#A52D23',
+            scheme: 'light',
+            monogram: 'SEM',
+            aiQuotaLimit: 1200,
+            aiOps: { rutinas: 310, copiloto: 245, readapt: 42, inbody: 38 }
+          },
+          {
+            id: 'ten-atletika',
+            isFlagship: false,
+            name: 'Atletika Escazú & Cadena',
+            slug: 'atletika-cr',
+            type: 'gym',
+            status: 'activo',
+            branches: 3,
+            trainers: 19,
+            clients: 814,
+            themeMode: 'custom',
+            accentHex: '#1E4D8C',
+            scheme: 'light',
+            monogram: 'AT',
+            aiQuotaLimit: 3000,
+            aiOps: { rutinas: 1120, copiloto: 790, readapt: 165, inbody: 210 }
+          },
+          {
+            id: 'ten-kuro',
+            isFlagship: false,
+            name: 'Kuro Strength Lab',
+            slug: 'kuro-strength',
+            type: 'gym',
+            status: 'configuracion_marca',
+            branches: 2,
+            trainers: 9,
+            clients: 0,
+            themeMode: 'custom',
+            accentHex: '#D4A243',
+            scheme: 'dark',
+            monogram: 'KR',
+            aiQuotaLimit: 1500,
+            aiOps: { rutinas: 0, copiloto: 0, readapt: 0, inbody: 0 }
+          },
+          {
+            id: 'ten-bosque',
+            isFlagship: false,
+            name: 'Bosque Movimiento Studio',
+            slug: 'bosque-movimiento',
+            type: 'gym',
+            status: 'activo',
+            branches: 1,
+            trainers: 5,
+            clients: 148,
+            themeMode: 'custom',
+            accentHex: '#2D5A3F',
+            scheme: 'light',
+            monogram: 'BM',
+            aiQuotaLimit: 800,
+            aiOps: { rutinas: 190, copiloto: 140, readapt: 36, inbody: 14 }
+          },
+          {
+            id: 'ten-camila',
+            isFlagship: false,
+            name: 'Camila Rojas Biomecánica',
+            slug: 'camila-rojas',
+            type: 'trainer',
+            status: 'activo',
+            branches: 1,
+            trainers: 1,
+            clients: 36,
+            themeMode: 'official',
+            accentHex: '#A52D23',
+            scheme: 'light',
+            monogram: 'CR',
+            aiQuotaLimit: 250,
+            aiOps: { rutinas: 68, copiloto: 54, readapt: 9, inbody: 4 }
+          },
+          {
+            id: 'ten-norte',
+            isFlagship: false,
+            name: 'Norte Iron Club',
+            slug: 'norte-iron',
+            type: 'gym',
+            status: 'suspendido',
+            branches: 1,
+            trainers: 4,
+            clients: 110,
+            themeMode: 'custom',
+            accentHex: '#7A3E1D',
+            scheme: 'light',
+            monogram: 'NI',
+            aiQuotaLimit: 600,
+            aiOps: { rutinas: 84, copiloto: 41, readapt: 6, inbody: 0 }
+          }
+        ],
+
+        animations: [
+          {
+            id: 'anim-01',
+            status: 'pendiente',
+            nameEs: 'Press Landmine Unilateral de Rodillas',
+            nameEn: 'Half-Kneeling Single-Arm Landmine Press',
+            primaryEs: 'Deltoides anterior y Pectoral clavicular',
+            primaryEn: 'Anterior Deltoid & Clavicular Pectoralis',
+            secondaryEs: 'Tríceps, Serrato anterior, Oblicuos',
+            secondaryEn: 'Triceps, Serratus anterior, Obliques',
+            patternEs: 'Empuje vertical inclinado unilateral',
+            patternEn: 'Unilateral angled vertical push',
+            equipmentEs: 'Barra olímpica + anclaje Landmine',
+            equipmentEn: 'Olympic barbell + Landmine pivot',
+            requester: 'Esteban Mora · Gimnasio Oficial SEM #1',
+            similarCount: 6,
+            descEs: 'Rodilla del lado que empuja apoyada en colchoneta. Trayectoria en arco de 45° manteniendo caja torácica alineada y rotación escapular limpia.',
+            descEn: 'Pressing-side knee grounded on pad. 45° arc trajectory keeping ribcage stacked with clean scapular upward rotation.',
+            alternativeId: 'alt-1',
+            rejectReason: ''
+          },
+          {
+            id: 'anim-02',
+            status: 'pendiente',
+            nameEs: 'Remo Meadows con Barra',
+            nameEn: 'Meadows Barbell Row',
+            primaryEs: 'Dorsal ancho y Romboides',
+            primaryEn: 'Latissimus Dorsi & Rhomboids',
+            secondaryEs: 'Deltoides posterior, Trapecio medio, Braquiorradial',
+            secondaryEn: 'Rear Deltoid, Mid Trapezius, Brachioradialis',
+            patternEs: 'Tracción horizontal unilateral',
+            patternEn: 'Unilateral horizontal pull',
+            equipmentEs: 'Barra en Landmine + agarre grueso',
+            equipmentEn: 'Landmine barbell + pronated grip',
+            requester: 'Sofía Chacón · Bosque Movimiento Studio',
+            similarCount: 4,
+            descEs: 'Posición escalonada perpendicular a la barra, antebrazo libre apoyado en muslo delantero. Tracción hacia la cadera controlando el estiramiento escapular.',
+            descEn: 'Staggered stance perpendicular to barbell, non-working forearm braced on front thigh. Pull toward hip controlling scapular stretch.',
+            alternativeId: 'alt-2',
+            rejectReason: ''
+          },
+          {
+            id: 'anim-03',
+            status: 'pendiente',
+            nameEs: 'Plancha Aductora Copenhagen (Rodilla Flexionada)',
+            nameEn: 'Bent-Knee Copenhagen Adductor Plank',
+            primaryEs: 'Aductores de cadera',
+            primaryEn: 'Hip Adductors',
+            secondaryEs: 'Oblicuos internos/externos, Glúteo medio',
+            secondaryEn: 'Internal/External Obliques, Gluteus Medius',
+            patternEs: 'Anti-inclinación lateral / Estabilidad pélvica',
+            patternEn: 'Lateral anti-flexion / Pelvic stability',
+            equipmentEs: 'Banco plano',
+            equipmentEn: 'Flat bench',
+            requester: 'Camila Rojas · Independiente',
+            similarCount: 5,
+            descEs: 'Cara interna de rodilla superior sobre banco plano, codo alineado bajo el hombro. Elevar cadera manteniendo pelvis neutra durante 20–30 s.',
+            descEn: 'Inner top knee resting on flat bench, elbow stacked beneath shoulder. Lift hips holding neutral pelvis for 20–30 s.',
+            alternativeId: 'alt-3',
+            rejectReason: ''
+          },
+          {
+            id: 'anim-04',
+            status: 'aprobada',
+            nameEs: 'Curl Bayesiano en Polea Baja',
+            nameEn: 'Bayesian Low-Cable Curl',
+            primaryEs: 'Bíceps braquial (cabeza larga)',
+            primaryEn: 'Biceps Brachii (Long Head)',
+            secondaryEs: 'Braquial anterior',
+            secondaryEn: 'Brachialis',
+            patternEs: 'Flexión de codo en extensión de hombro',
+            patternEn: 'Elbow flexion in shoulder extension',
+            equipmentEs: 'Polea baja unilateral',
+            equipmentEn: 'Single low pulley cable',
+            requester: 'Diego Solano · Atletika Escazú',
+            similarCount: 9,
+            descEs: 'De espaldas a la polea con hombro extendido ~20° detrás del torso para máxima tensión en estiramiento.',
+            descEn: 'Facing away from cable with shoulder extended ~20° behind torso for peak tension in lengthened position.',
+            alternativeId: 'alt-4',
+            rejectReason: ''
+          },
+          {
+            id: 'anim-05',
+            status: 'rechazada',
+            nameEs: 'Sentadilla Bosu con Barra Tras Nuca',
+            nameEn: 'Bosu Ball Behind-the-Neck Barbell Squat',
+            primaryEs: 'Cuádriceps',
+            primaryEn: 'Quadriceps',
+            secondaryEs: 'Glúteo mayor',
+            secondaryEn: 'Gluteus Maximus',
+            requester: 'Externo · Solicitud comunitaria',
+            patternEs: 'Dominante de rodilla inestable',
+            patternEn: 'Unstable knee-dominant',
+            equipmentEs: 'Bosu + barra',
+            equipmentEn: 'Bosu + barbell',
+            similarCount: 1,
+            descEs: 'Sentadilla con carga axial sobre superficie inestable.',
+            descEn: 'Axially loaded squat on unstable surface.',
+            alternativeId: 'alt-5',
+            rejectReason: 'Riesgo articular elevado sin progresión segura estandarizable'
+          }
+        ]
+      };
+
+      /* ========================================================================
+         6. TOAST ANNOUNCER & TRANSLATION HELPER
+         ======================================================================== */
+      let toastTimer = null;
+      function showToast(message) {
+        const region = document.getElementById('toast-region');
+        region.innerHTML = `<div class="toast-banner"><span>${escapeHtml(message)}</span></div>`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          region.innerHTML = '';
+        }, 4200);
+      }
+
+      function t(path) {
+        const parts = path.split('.');
+        let cur = I18N[state.lang];
+        for (const p of parts) {
+          cur = cur?.[p];
+        }
+        return cur ?? path;
+      }
+
+      function statusStampClass(status) {
+        switch (status) {
+          case 'activo':
+          case 'aprobada':
+            return 'stamp-olive';
+          case 'en_contacto':
+          case 'configuracion_marca':
+          case 'suspendido':
+            return 'stamp-amber';
+          case 'rechazado':
+          case 'rechazada':
+            return 'stamp-clinical';
+          case 'pendiente':
+          default:
+            return 'stamp-terracotta';
+        }
+      }
+
+      function updateStaticI18n() {
+        document.documentElement.lang = state.lang;
+        document.title = t('docTitle');
+        document.getElementById('skip-link').textContent = t('skipLink');
+        document.getElementById('concierge-search').placeholder = t('concierge.searchPlaceholder');
+        document.getElementById('tenants-search').placeholder = t('tenants.searchPlaceholder');
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          const val = t(key);
+          if (typeof val === 'string') {
+            if (key === 'dialogs.supportBody') {
+              el.innerHTML = val;
+            } else {
+              el.textContent = val;
+            }
+          }
+        });
+
+        document.getElementById('lang-es').setAttribute('aria-pressed', String(state.lang === 'es'));
+        document.getElementById('lang-en').setAttribute('aria-pressed', String(state.lang === 'en'));
+      }
+
+      function updateCounters() {
+        const pendingLeads = state.leads.filter((l) => ['pendiente', 'en_contacto', 'configuracion_marca'].includes(l.status)).length;
+        const pendingAnims = state.animations.filter((a) => a.status === 'pendiente').length;
+        const totalPending = pendingLeads + pendingAnims;
+
+        document.getElementById('badge-concierge').textContent = String(pendingLeads);
+        document.getElementById('badge-tenants').textContent = String(state.tenants.length);
+        document.getElementById('badge-animations').textContent = String(pendingAnims);
+        document.getElementById('header-pending-label').textContent = t('header.pendingLabel')(totalPending);
+      }
+
+      /* ========================================================================
+         7. TAB NAVIGATION (ARIA TABLIST + KEYBOARD ARROWS)
+         ======================================================================== */
+      const TAB_ORDER = ['concierge', 'tenants', 'brand', 'animations'];
+
+      function switchTab(tabKey, moveFocus = false) {
+        state.activeTab = tabKey;
+        TAB_ORDER.forEach((key) => {
+          const tabEl = document.getElementById(`tab-${key}`);
+          const panelEl = document.getElementById(`panel-${key}`);
+          const isSelected = key === tabKey;
+          tabEl.setAttribute('aria-selected', String(isSelected));
+          tabEl.tabIndex = isSelected ? 0 : -1;
+          panelEl.hidden = !isSelected;
+          if (isSelected) {
+            if (moveFocus) {
+              tabEl.focus();
+            }
+            if (typeof tabEl.scrollIntoView === 'function') {
+              const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+              tabEl.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+            }
+          }
+        });
+
+        if (tabKey === 'brand') renderBrandStudio();
+        if (tabKey === 'tenants') renderTenants();
+        if (tabKey === 'concierge') renderConcierge();
+        if (tabKey === 'animations') renderAnimations();
+      }
+
+      document.getElementById('main-tablist').addEventListener('click', (e) => {
+        const btn = e.target.closest('[role="tab"]');
+        if (!btn) return;
+        switchTab(btn.dataset.tab, false);
+      });
+
+      document.getElementById('main-tablist').addEventListener('keydown', (e) => {
+        const currentIdx = TAB_ORDER.indexOf(state.activeTab);
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          switchTab(TAB_ORDER[(currentIdx + 1) % TAB_ORDER.length], true);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          switchTab(TAB_ORDER[(currentIdx - 1 + TAB_ORDER.length) % TAB_ORDER.length], true);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          switchTab(TAB_ORDER[0], true);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          switchTab(TAB_ORDER[TAB_ORDER.length - 1], true);
+        }
+      });
+
+      document.getElementById('header-pending-btn').addEventListener('click', () => {
+        const pendingLeads = state.leads.filter((l) => ['pendiente', 'en_contacto', 'configuracion_marca'].includes(l.status)).length;
+        switchTab(pendingLeads > 0 ? 'concierge' : 'animations', false);
+      });
+
+      /* ========================================================================
+         8. MODULE 1: CONCIERGE INBOX RENDER & LOGIC
+         ======================================================================== */
+      const LEAD_STATUS_KEYS = ['all', 'pendiente', 'en_contacto', 'configuracion_marca', 'activo', 'suspendido', 'rechazado'];
+
+      function renderConcierge() {
+        // Status Filter Chips
+        const statusWrap = document.getElementById('concierge-status-filters');
+        statusWrap.innerHTML = LEAD_STATUS_KEYS.map((st) => {
+          const count = st === 'all' ? state.leads.length : state.leads.filter((l) => l.status === st).length;
+          return `
+            <button type="button" class="filter-chip tabular" data-lead-status="${st}" aria-pressed="${state.conciergeStatusFilter === st}">
+              <span>${escapeHtml(t(`statuses.${st}`))}</span>
+              <span class="xs muted">(${count})</span>
+            </button>
+          `;
+        }).join('');
+
+        // Type Filter Chips
+        const typeWrap = document.getElementById('concierge-type-filters');
+        typeWrap.innerHTML = ['all', 'gym', 'trainer'].map((tp) => `
+          <button type="button" class="filter-chip" data-lead-type="${tp}" aria-pressed="${state.conciergeTypeFilter === tp}">
+            ${escapeHtml(t(`types.${tp}`))}
+          </button>
+        `).join('');
+
+        // Filter List
+        const q = state.conciergeSearch.trim().toLowerCase();
+        const filtered = state.leads.filter((lead) => {
+          if (state.conciergeStatusFilter !== 'all' && lead.status !== state.conciergeStatusFilter) return false;
+          if (state.conciergeTypeFilter !== 'all' && lead.type !== state.conciergeTypeFilter) return false;
+          if (q) {
+            const hay = `${lead.name} ${lead.contactName} ${lead.email} ${lead.idNumber} ${lead.slug}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const listEl = document.getElementById('concierge-list');
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<li class="washi-card" style="padding: 1.5rem; text-align:center;" class="muted">${escapeHtml(t('concierge.empty'))}</li>`;
+          document.getElementById('concierge-detail').innerHTML = `<p class="muted small">${escapeHtml(t('concierge.empty'))}</p>`;
+          return;
+        }
+
+        if (!filtered.some((l) => l.id === state.selectedLeadId)) {
+          state.selectedLeadId = filtered[0].id;
+        }
+
+        listEl.innerHTML = filtered.map((lead) => {
+          const isSelected = lead.id === state.selectedLeadId;
+          const typeLabel = lead.type === 'gym' ? t('types.gym') : t('types.trainer');
+          return `
+            <li>
+              <button type="button" class="item-card-btn" data-select-lead="${lead.id}" aria-current="${isSelected ? 'true' : 'false'}">
+                <div class="row-between" style="width:100%;">
+                  <strong class="font-editorial" style="font-size: 1.02rem; color: var(--ink-primary);">${escapeHtml(lead.name)}</strong>
+                  <span class="stamp ${statusStampClass(lead.status)}">${escapeHtml(t(`statuses.${lead.status}`))}</span>
+                </div>
+                <div class="row-wrap xs muted">
+                  <span>${escapeHtml(typeLabel)}</span>
+                  <span>·</span>
+                  <span>${escapeHtml(lead.contactName)}</span>
+                  <span>·</span>
+                  <span class="mono">${escapeHtml(lead.email)}</span>
+                </div>
+                <div class="row-between" style="width:100%; margin-top: 2px;">
+                  <span class="xs muted tabular">${escapeHtml(lead.createdAt)} · ${lead.branches} ${escapeHtml(lead.branches === 1 ? t('tenants.branchSingle') : t('tenants.branches'))}</span>
+                  ${lead.mixedTrainer ? `<span class="stamp stamp-amber">${escapeHtml(t('concierge.mixedTitle'))}</span>` : ''}
+                </div>
+              </button>
+            </li>
+          `;
+        }).join('');
+
+        renderConciergeDetail();
+      }
+
+      function renderConciergeDetail() {
+        const lead = state.leads.find((l) => l.id === state.selectedLeadId);
+        const detailEl = document.getElementById('concierge-detail');
+        if (!lead) return;
+
+        const cycleSteps = ['pendiente', 'en_contacto', 'configuracion_marca', 'activo'];
+        const currentStepIdx = cycleSteps.indexOf(lead.status);
+
+        const stepsHtml = cycleSteps.map((st, idx) => {
+          let cls = 'lifecycle-step';
+          if (currentStepIdx > idx) cls += ' done';
+          if (currentStepIdx === idx) cls += ' current';
+          return `
+            <div class="${cls}">
+              <span class="xs muted tabular">0${idx + 1}</span>
+              <span>${escapeHtml(t(`statuses.${st}`))}</span>
+            </div>
+          `;
+        }).join('');
+
+        const mixedHtml = lead.mixedTrainer ? `
+          <div class="mixed-trainer-box" role="note">
+            <span aria-hidden="true" style="font-size: 1.1rem; line-height: 1;">✦</span>
+            <div class="col" style="gap: 4px;">
+              <strong class="small" style="color: #7A4F12;">${escapeHtml(t('concierge.mixedTitle'))}</strong>
+              <p class="xs" style="margin: 0;">${escapeHtml(t('concierge.mixedBody'))}</p>
+              <div class="xs muted mono">${escapeHtml(t('concierge.mixedOrigin'))} ${escapeHtml(lead.mixedTrainer.existingGym)} (${escapeHtml(lead.mixedTrainer.matchedBy)})</div>
+            </div>
+          </div>
+        ` : '';
+
+        const checklistHtml = lead.checklist.map((item) => `
+          <label class="checklist-item">
+            <input type="checkbox" data-lead-check="${item.id}" ${item.done ? 'checked' : ''} />
+            <span>${escapeHtml(state.lang === 'es' ? item.es : item.en)}</span>
+          </label>
+        `).join('');
+
+        detailEl.innerHTML = `
+          <div class="row-between">
+            <div>
+              <div class="meta-label">${escapeHtml(t('concierge.sourceLabel'))}</div>
+              <h3 class="h2-editorial" style="margin-top: 2px;">${escapeHtml(lead.name)}</h3>
+            </div>
+            <span class="stamp ${statusStampClass(lead.status)}">${escapeHtml(t(`statuses.${lead.status}`))}</span>
+          </div>
+
+          ${mixedHtml}
+
+          <div style="margin-top: 0.9rem;">
+            <div class="meta-label">${escapeHtml(t('concierge.cycleTitle'))}</div>
+            <div class="lifecycle-track">${stepsHtml}</div>
+            <div class="row-wrap" style="margin-top: 0.6rem;">
+              <span class="xs muted bold">${escapeHtml(t('concierge.advanceTo'))}</span>
+              ${cycleSteps.map((st) => `
+                <button type="button" class="btn btn-sm ${lead.status === st ? 'sword-ink' : 'btn-ghost'}" data-set-lead-status="${st}" ${lead.status === st ? 'disabled' : ''}>
+                  ${escapeHtml(t(`statuses.${st}`))}
+                </button>
+              `).join('')}
+              <button type="button" class="btn btn-sm btn-ghost" style="border-color: var(--status-amber); color: #875918;" data-suspend-lead="${lead.id}">
+                ${escapeHtml(t('concierge.suspendBtn'))}
+              </button>
+              <button type="button" class="btn btn-sm btn-danger-outline" data-reject-lead="${lead.id}">
+                ${escapeHtml(t('concierge.rejectBtn'))}
+              </button>
+            </div>
+          </div>
+
+          <hr class="ma-ai-divider" />
+
+          <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem;" class="small">
+            <div>
+              <div class="meta-label">${escapeHtml(t('concierge.contactTitle'))}</div>
+              <div class="bold">${escapeHtml(lead.contactName)}</div>
+              <div class="mono xs muted">${escapeHtml(lead.email)}</div>
+              <div class="mono xs muted">${escapeHtml(lead.phone)} · ID ${escapeHtml(lead.idNumber)}</div>
+            </div>
+            <div>
+              <div class="meta-label">${escapeHtml(t('concierge.sedesEst'))} / ${escapeHtml(t('concierge.clientsEst'))}</div>
+              <div class="tabular bold">${lead.branches} ${escapeHtml(lead.branches === 1 ? t('tenants.branchSingle') : t('tenants.branches'))} · ~${lead.estClients} ${escapeHtml(t('tenants.clients'))}</div>
+              <div class="mono xs muted">/g/${escapeHtml(lead.slug)}</div>
+            </div>
+          </div>
+
+          <hr class="ma-ai-divider" />
+
+          <div>
+            <div class="meta-label">${escapeHtml(t('concierge.checklistTitle'))}</div>
+            <div class="checklist">${checklistHtml}</div>
+          </div>
+
+          <div style="margin-top: 0.85rem;">
+            <label for="lead-notes-textarea" class="field-label">${escapeHtml(t('concierge.notesLabel'))}</label>
+            <textarea id="lead-notes-textarea" class="washi-textarea">${escapeHtml(lead.notes)}</textarea>
+            <div class="row-between" style="margin-top: 0.65rem;">
+              <button type="button" class="btn btn-ghost btn-sm" id="save-lead-notes-btn">${escapeHtml(t('concierge.saveNotes'))}</button>
+              <div class="row-wrap">
+                ${lead.mixedTrainer && lead.status !== 'activo' ? `
+                  <button type="button" class="btn sword-olive btn-sm" id="approve-mixed-btn">${escapeHtml(t('concierge.approveMixed'))}</button>
+                ` : ''}
+                <button type="button" class="btn sword-terracotta btn-sm" id="open-lead-in-studio-btn">
+                  ${escapeHtml(t('concierge.openStudio'))} →
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      document.getElementById('panel-concierge').addEventListener('click', (e) => {
+        const statusChip = e.target.closest('[data-lead-status]');
+        if (statusChip) {
+          state.conciergeStatusFilter = statusChip.dataset.leadStatus;
+          renderConcierge();
+          return;
+        }
+        const typeChip = e.target.closest('[data-lead-type]');
+        if (typeChip) {
+          state.conciergeTypeFilter = typeChip.dataset.leadType;
+          renderConcierge();
+          return;
+        }
+        const selectBtn = e.target.closest('[data-select-lead]');
+        if (selectBtn) {
+          state.selectedLeadId = selectBtn.dataset.selectLead;
+          renderConcierge();
+          return;
+        }
+        const setStatusBtn = e.target.closest('[data-set-lead-status]');
+        if (setStatusBtn) {
+          const lead = state.leads.find((l) => l.id === state.selectedLeadId);
+          if (!lead) return;
+          const nextStatus = setStatusBtn.dataset.setLeadStatus;
+          lead.status = nextStatus;
+          syncLeadToTenant(lead);
+          updateCounters();
+          renderConcierge();
+          showToast(t('concierge.toastStatus')(lead.name, t(`statuses.${nextStatus}`)));
+          return;
+        }
+        const suspBtn = e.target.closest('[data-suspend-lead]');
+        if (suspBtn) {
+          const lead = state.leads.find((l) => l.id === suspBtn.dataset.suspendLead);
+          if (lead) openSuspendDialog({ kind: 'lead', id: lead.id, name: lead.name });
+          return;
+        }
+        const rejBtn = e.target.closest('[data-reject-lead]');
+        if (rejBtn) {
+          const lead = state.leads.find((l) => l.id === rejBtn.dataset.rejectLead);
+          if (lead) openRejectDialog({ kind: 'lead', id: lead.id, name: lead.name });
+          return;
+        }
+        if (e.target.closest('#save-lead-notes-btn')) {
+          const lead = state.leads.find((l) => l.id === state.selectedLeadId);
+          const ta = document.getElementById('lead-notes-textarea');
+          if (lead && ta) {
+            lead.notes = ta.value;
+            showToast(t('concierge.toastNotes'));
+          }
+          return;
+        }
+        if (e.target.closest('#approve-mixed-btn')) {
+          const lead = state.leads.find((l) => l.id === state.selectedLeadId);
+          if (!lead) return;
+          lead.status = 'activo';
+          syncLeadToTenant(lead);
+          updateCounters();
+          renderConcierge();
+          showToast(t('concierge.toastMixedApproved')(lead.name));
+          return;
+        }
+        if (e.target.closest('#open-lead-in-studio-btn')) {
+          const lead = state.leads.find((l) => l.id === state.selectedLeadId);
+          if (lead) openEntityInBrandStudio(lead);
+        }
+      });
+
+      document.getElementById('panel-concierge').addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-lead-check]');
+        if (!chk) return;
+        const lead = state.leads.find((l) => l.id === state.selectedLeadId);
+        if (!lead) return;
+        const item = lead.checklist.find((c) => c.id === chk.dataset.leadCheck);
+        if (item) item.done = chk.checked;
+      });
+
+      document.getElementById('concierge-search').addEventListener('input', (e) => {
+        state.conciergeSearch = e.target.value;
+        renderConcierge();
+      });
+
+      function syncLeadToTenant(lead) {
+        let tenant = state.tenants.find((tn) => tn.slug === lead.slug);
+        if (!tenant && ['configuracion_marca', 'activo'].includes(lead.status)) {
+          tenant = {
+            id: `ten-${lead.id}`,
+            isFlagship: false,
+            name: lead.name,
+            slug: lead.slug,
+            type: lead.type,
+            status: lead.status,
+            branches: lead.branches,
+            trainers: lead.type === 'trainer' ? 1 : Math.max(2, lead.branches * 3),
+            clients: lead.status === 'activo' ? lead.estClients : 0,
+            themeMode: lead.type === 'trainer' ? 'official' : 'custom',
+            accentHex: lead.suggestedHex,
+            scheme: lead.suggestedScheme,
+            monogram: lead.monogram,
+            aiQuotaLimit: lead.type === 'trainer' ? 250 : 1200,
+            aiOps: { rutinas: 0, copiloto: 0, readapt: 0, inbody: 0 }
+          };
+          state.tenants.push(tenant);
+        } else if (tenant && !tenant.isFlagship) {
+          tenant.status = lead.status;
+        }
+      }
+
+      function openEntityInBrandStudio(entity) {
+        let tenant = state.tenants.find((tn) => tn.slug === entity.slug);
+        if (!tenant) {
+          syncLeadToTenant({ ...entity, status: entity.status === 'pendiente' ? 'configuracion_marca' : entity.status });
+          tenant = state.tenants.find((tn) => tn.slug === entity.slug);
+        }
+        if (tenant) {
+          loadTenantIntoBrandStudio(tenant.id);
+        }
+        switchTab('brand', false);
+      }
+
+      /* ========================================================================
+         9. MODULE 2: TENANTS & AI QUOTAS RENDER
+         ======================================================================== */
+      function renderTenants() {
+        const activeTenants = state.tenants.filter((tn) => tn.status === 'activo').length;
+        const totalClients = state.tenants.reduce((acc, tn) => acc + tn.clients, 0);
+        const totalOps = state.tenants.reduce((acc, tn) => acc + tn.aiOps.rutinas + tn.aiOps.copiloto + tn.aiOps.readapt + tn.aiOps.inbody, 0);
+        const totalLimit = state.tenants.reduce((acc, tn) => acc + tn.aiQuotaLimit, 0);
+        const pctGlobal = totalLimit ? Math.round((totalOps / totalLimit) * 100) : 0;
+
+        document.getElementById('tenants-kpis').innerHTML = `
+          <div class="washi-card kpi-card">
+            <span class="meta-label">${escapeHtml(t('tenants.kpiTenants'))}</span>
+            <span class="kpi-value tabular">${activeTenants} / ${state.tenants.length}</span>
+          </div>
+          <div class="washi-card kpi-card">
+            <span class="meta-label">${escapeHtml(t('tenants.kpiClients'))}</span>
+            <span class="kpi-value tabular">${totalClients.toLocaleString()}</span>
+          </div>
+          <div class="washi-card kpi-card">
+            <span class="meta-label">${escapeHtml(t('tenants.kpiAiUsage'))}</span>
+            <span class="kpi-value tabular">${pctGlobal}% <span class="xs muted">(${totalOps.toLocaleString()} ops)</span></span>
+          </div>
+          <div class="washi-card kpi-card" style="border-left: 3px solid var(--status-olive);">
+            <span class="meta-label">${escapeHtml(t('tenants.kpiPayments'))}</span>
+            <span class="kpi-value" style="color: var(--status-olive);">${escapeHtml(t('tenants.kpiPaymentsVal'))}</span>
+          </div>
+        `;
+
+        // Pinned Flagship Card (ALWAYS FIRST, IMMOVABLE)
+        const flagship = state.tenants.find((tn) => tn.isFlagship);
+        document.getElementById('flagship-container').innerHTML = renderTenantCardHtml(flagship, true);
+
+        // Filters
+        const filtersEl = document.getElementById('tenants-filters');
+        filtersEl.innerHTML = `
+          ${['all', 'gym', 'trainer'].map((tp) => `
+            <button type="button" class="filter-chip" data-ten-type="${tp}" aria-pressed="${state.tenantTypeFilter === tp}">
+              ${escapeHtml(t(`types.${tp}`))}
+            </button>
+          `).join('')}
+          <span aria-hidden="true" style="color: var(--border-strong);">|</span>
+          ${['all', 'activo', 'configuracion_marca', 'suspendido'].map((st) => `
+            <button type="button" class="filter-chip" data-ten-status="${st}" aria-pressed="${state.tenantStatusFilter === st}">
+              ${escapeHtml(t(`statuses.${st}`))}
+            </button>
+          `).join('')}
+        `;
+
+        const q = state.tenantSearch.trim().toLowerCase();
+        const others = state.tenants.filter((tn) => {
+          if (tn.isFlagship) return false;
+          if (state.tenantTypeFilter !== 'all' && tn.type !== state.tenantTypeFilter) return false;
+          if (state.tenantStatusFilter !== 'all' && tn.status !== state.tenantStatusFilter) return false;
+          if (q) {
+            const hay = `${tn.name} ${tn.slug}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const listEl = document.getElementById('tenants-list');
+        if (others.length === 0) {
+          listEl.innerHTML = `<div class="washi-card" style="padding: 1.5rem; grid-column: 1 / -1; text-align:center;" class="muted">${escapeHtml(t('tenants.empty'))}</div>`;
+          return;
+        }
+        listEl.innerHTML = others.map((tn) => renderTenantCardHtml(tn, false)).join('');
+      }
+
+      function renderTenantCardHtml(tn, isFlagship) {
+        const used = tn.aiOps.rutinas + tn.aiOps.copiloto + tn.aiOps.readapt + tn.aiOps.inbody;
+        const pct = Math.min(100, Math.round((used / tn.aiQuotaLimit) * 100));
+        const wRut = (tn.aiOps.rutinas / tn.aiQuotaLimit) * 100;
+        const wCop = (tn.aiOps.copiloto / tn.aiQuotaLimit) * 100;
+        const wRea = (tn.aiOps.readapt / tn.aiQuotaLimit) * 100;
+        const wInb = (tn.aiOps.inbody / tn.aiQuotaLimit) * 100;
+
+        const themeBadge = tn.themeMode === 'official'
+          ? `<span class="stamp stamp-terracotta">${escapeHtml(t('tenants.themeOfficial'))}</span>`
+          : `<span class="stamp stamp-ink">${escapeHtml(t('tenants.themeCustom'))}</span>`;
+
+        const branchText = `${tn.branches} ${tn.branches === 1 ? t('tenants.branchSingle') : t('tenants.branches')}`;
+
+        return `
+          <article class="${isFlagship ? 'flagship-card' : 'washi-card tenant-card'}">
+            <div class="row-between">
+              <div class="row" style="gap: 0.7rem;">
+                <span style="width: 36px; height: 36px; border-radius: 5px; display:grid; place-items:center; font-family:var(--font-serif); font-weight:600; font-size:0.84rem; background:${escapeHtml(tn.accentHex)}; color:${tn.scheme === 'dark' ? '#151512' : '#FAF9F5'}; flex-shrink:0; forced-color-adjust:none;">
+                  ${escapeHtml(tn.monogram)}
+                </span>
+                <div>
+                  <div class="row-wrap" style="gap: 6px;">
+                    <h3 class="h3-editorial">${escapeHtml(tn.name)} <span class="mono xs muted">(${escapeHtml(tn.slug)})</span></h3>
+                  </div>
+                  <div class="xs muted tabular">
+                    /g/${escapeHtml(tn.slug)} · ${escapeHtml(branchText)} · ${tn.trainers} ${escapeHtml(t('tenants.trainers'))} · <strong>${tn.clients}</strong> ${escapeHtml(t('tenants.clients'))}
+                  </div>
+                </div>
+              </div>
+              <div class="row-wrap">
+                ${isFlagship ? `<span class="stamp stamp-ink">${escapeHtml(t('tenants.flagshipBadge'))}</span>` : `<span class="stamp ${statusStampClass(tn.status)}">${escapeHtml(t(`statuses.${tn.status}`))}</span>`}
+                ${themeBadge}
+              </div>
+            </div>
+
+            <!-- AI Quota Bar + Detailed Breakdown -->
+            <div class="col" style="gap: 0.45rem; margin-top: ${isFlagship ? '0.85rem' : '0'};">
+              <div class="row-between xs">
+                <span class="bold">${escapeHtml(t('tenants.aiQuotaTitle'))}</span>
+                <span class="tabular muted"><strong>${used.toLocaleString()}</strong> / ${tn.aiQuotaLimit.toLocaleString()} ops (${pct}%)</span>
+              </div>
+              <div class="quota-bar-track" role="img" aria-label="${escapeHtml(t('tenants.aiQuotaTitle'))}: ${pct}%">
+                <div class="quota-seg-rutinas" style="width:${wRut.toFixed(1)}%"></div>
+                <div class="quota-seg-copiloto" style="width:${wCop.toFixed(1)}%"></div>
+                <div class="quota-seg-readapt" style="width:${wRea.toFixed(1)}%"></div>
+                <div class="quota-seg-inbody" style="width:${wInb.toFixed(1)}%"></div>
+              </div>
+              <div class="quota-breakdown tabular">
+                <div class="row" style="gap:0;"><span class="quota-legend-dot quota-seg-rutinas"></span><span>${escapeHtml(t('tenants.opRutinas'))}: <strong>${tn.aiOps.rutinas}</strong></span></div>
+                <div class="row" style="gap:0;"><span class="quota-legend-dot quota-seg-copiloto"></span><span>${escapeHtml(t('tenants.opCopiloto'))}: <strong>${tn.aiOps.copiloto}</strong></span></div>
+                <div class="row" style="gap:0;"><span class="quota-legend-dot quota-seg-readapt"></span><span>${escapeHtml(t('tenants.opReadapt'))}: <strong>${tn.aiOps.readapt}</strong></span></div>
+                <div class="row" style="gap:0;"><span class="quota-legend-dot quota-seg-inbody"></span><span>${escapeHtml(t('tenants.opInbody'))}: <strong>${tn.aiOps.inbody}</strong></span></div>
+              </div>
+            </div>
+
+            <div class="row-between" style="padding-top: 0.55rem; border-top: 1px solid var(--border-line);">
+              <span class="stamp stamp-olive">${escapeHtml(t('tenants.opPayments'))}</span>
+              <div class="row-wrap">
+                ${isFlagship ? `
+                  <button type="button" class="btn sword-ink btn-sm" id="flagship-support-btn">${escapeHtml(t('tenants.flagshipSupportBtn'))}</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-open-tenant-studio="${tn.id}">${escapeHtml(t('tenants.openBrandBtn'))}</button>
+                ` : `
+                  <button type="button" class="btn sword-ink btn-sm" data-open-tenant-studio="${tn.id}">${escapeHtml(t('tenants.openBrandBtn'))}</button>
+                  ${tn.status === 'suspendido' ? `
+                    <button type="button" class="btn sword-olive btn-sm" data-reactivate-tenant="${tn.id}">${escapeHtml(t('tenants.reactivateBtn'))}</button>
+                  ` : `
+                    <button type="button" class="btn btn-ghost btn-sm" style="border-color:var(--status-amber); color:#875918;" data-suspend-tenant="${tn.id}">${escapeHtml(t('tenants.suspendBtn'))}</button>
+                  `}
+                `}
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      document.getElementById('panel-tenants').addEventListener('click', (e) => {
+        const typeBtn = e.target.closest('[data-ten-type]');
+        if (typeBtn) {
+          state.tenantTypeFilter = typeBtn.dataset.tenType;
+          renderTenants();
+          return;
+        }
+        const stBtn = e.target.closest('[data-ten-status]');
+        if (stBtn) {
+          state.tenantStatusFilter = stBtn.dataset.tenStatus;
+          renderTenants();
+          return;
+        }
+        if (e.target.closest('#flagship-support-btn')) {
+          document.getElementById('support-dialog').showModal();
+          return;
+        }
+        const studioBtn = e.target.closest('[data-open-tenant-studio]');
+        if (studioBtn) {
+          loadTenantIntoBrandStudio(studioBtn.dataset.openTenantStudio);
+          switchTab('brand', false);
+          return;
+        }
+        const suspBtn = e.target.closest('[data-suspend-tenant]');
+        if (suspBtn) {
+          const tn = state.tenants.find((x) => x.id === suspBtn.dataset.suspendTenant);
+          if (tn) openSuspendDialog({ kind: 'tenant', id: tn.id, name: tn.name });
+          return;
+        }
+        const reactBtn = e.target.closest('[data-reactivate-tenant]');
+        if (reactBtn) {
+          const tn = state.tenants.find((x) => x.id === reactBtn.dataset.reactivateTenant);
+          if (tn) {
+            tn.status = 'activo';
+            renderTenants();
+            showToast(t('concierge.toastStatus')(tn.name, t('statuses.activo')));
+          }
+        }
+      });
+
+      document.getElementById('tenants-search').addEventListener('input', (e) => {
+        state.tenantSearch = e.target.value;
+        renderTenants();
+      });
+
+      /* ========================================================================
+         10. MODULE 3: BRAND STUDIO (OKLCH + WCAG 2.2 AA + <feColorMatrix>)
+         ======================================================================== */
+      function loadTenantIntoBrandStudio(tenantId) {
+        const tn = state.tenants.find((x) => x.id === tenantId) || state.tenants[0];
+        state.brand.tenantId = tn.id;
+        state.brand.slug = tn.slug;
+        state.brand.gymName = tn.name;
+        state.brand.hex = tn.accentHex;
+        state.brand.scheme = tn.scheme;
+        state.brand.overrideL = null;
+        state.brand.monogram = tn.monogram;
+        state.brand.customLogoDataUrl = null;
+        state.brand.activationRecord = null;
+        state.brand.pdfNote = '';
+        state.brand.phoneSetsCompleted = 1;
+      }
+
+      function renderBrandStudio() {
+        // Populate tenant selector
+        const sel = document.getElementById('bs-tenant-select');
+        sel.innerHTML = state.tenants.map((tn) => `
+          <option value="${escapeHtml(tn.id)}" ${tn.id === state.brand.tenantId ? 'selected' : ''}>
+            ${escapeHtml(tn.name)} (/g/${escapeHtml(tn.slug)})
+          </option>
+        `).join('');
+
+        // Sync inputs
+        document.getElementById('bs-slug-input').value = state.brand.slug;
+        document.getElementById('bs-hex-input').value = state.brand.hex;
+        document.getElementById('bs-color-picker').value = normalizeHex(state.brand.hex) || '#A52D23';
+        document.getElementById('bs-scheme-light').setAttribute('aria-pressed', String(state.brand.scheme === 'light'));
+        document.getElementById('bs-scheme-dark').setAttribute('aria-pressed', String(state.brand.scheme === 'dark'));
+        document.getElementById('bs-pdf-result').textContent = state.brand.pdfNote;
+
+        // Presets
+        const presetsEl = document.getElementById('bs-presets');
+        presetsEl.innerHTML = PRESETS.map((p) => {
+          const active = state.brand.hex.toUpperCase() === p.hex && state.brand.scheme === p.scheme && state.brand.overrideL === null;
+          return `
+            <button type="button" class="preset-btn" data-preset-id="${p.id}" aria-pressed="${active}">
+              <span class="preset-swatch" style="background:${p.hex}; color:${p.scheme === 'dark' ? '#151512' : '#FAF9F5'};">${p.monogram}</span>
+              <span>${escapeHtml(state.lang === 'es' ? p.labelEs : p.labelEn)}</span>
+            </button>
+          `;
+        }).join('');
+
+        // Compute real OKLCH + WCAG 2.2 AA
+        const theme = deriveTenantTheme(state.brand.hex, state.brand.scheme, state.brand.overrideL);
+        const { origOklch, normOklch, tokens, wcag } = theme;
+
+        document.getElementById('bs-oklch-badge').textContent =
+          `oklch(${normOklch.L.toFixed(3)} ${normOklch.C.toFixed(3)} ${normOklch.H.toFixed(1)}°)`;
+
+        document.getElementById('bs-orig-dot').style.backgroundColor = theme.rawHex;
+        document.getElementById('bs-orig-hex').textContent = theme.rawHex;
+        document.getElementById('bs-orig-coords').textContent =
+          `L: ${origOklch.L.toFixed(3)} · C: ${origOklch.C.toFixed(3)} · H: ${origOklch.H.toFixed(1)}°`;
+
+        document.getElementById('bs-norm-dot').style.backgroundColor = tokens.accent;
+        document.getElementById('bs-norm-hex').textContent = tokens.accent;
+        document.getElementById('bs-norm-coords').textContent =
+          `L: ${normOklch.L.toFixed(3)} · C: ${normOklch.C.toFixed(3)} · H: ${normOklch.H.toFixed(1)}°`;
+
+        // Derived swatches
+        const derivedList = [
+          { name: '--bg-paper', hex: tokens.paper },
+          { name: '--bg-surface', hex: tokens.surface },
+          { name: '--ink-primary', hex: tokens.ink },
+          { name: '--accent-brand', hex: tokens.accent },
+          { name: '--border-line', hex: tokens.border },
+          { name: '--text-secondary', hex: tokens.secondary }
+        ];
+        document.getElementById('bs-derived-swatches').innerHTML = derivedList.map((sw) => `
+          <div class="swatch-tile">
+            <div class="swatch-color-bar" style="background-color:${sw.hex};"></div>
+            <div class="swatch-meta">
+              <span class="mono bold">${sw.hex}</span>
+              <span class="xs muted">${sw.name}</span>
+            </div>
+          </div>
+        `).join('');
+
+        // WCAG 2.2 AA Traffic Light (3 pairs)
+        const pairs = [
+          { label: t('brand.pair1'), data: wcag.textOnBg, sample: 'Aa' },
+          { label: t('brand.pair2'), data: wcag.btnAccent, sample: 'CTA' },
+          { label: t('brand.pair3'), data: wcag.secondaryOnSurface, sample: 'Meta' }
+        ];
+        document.getElementById('bs-wcag-pairs').innerHTML = pairs.map((p) => `
+          <div class="wcag-pair-row">
+            <div class="row">
+              <span class="wcag-sample-pill" style="background:${p.data.bg}; color:${p.data.fg};">${p.sample}</span>
+              <div>
+                <div class="small bold">${escapeHtml(p.label)}</div>
+                <div class="mono xs muted">${p.data.fg} / ${p.data.bg}</div>
+              </div>
+            </div>
+            <div class="row">
+              <span class="mono bold tabular">${p.data.ratio.toFixed(2)}:1</span>
+              <span class="stamp ${p.data.pass ? 'stamp-olive' : 'stamp-clinical'}">
+                ${escapeHtml(p.data.pass ? t('brand.passBadge') : t('brand.failBadge'))}
+              </span>
+            </div>
+          </div>
+        `).join('');
+
+        // Update Live <feColorMatrix>
+        const matrix = computeFeColorMatrix(tokens.accent, state.brand.scheme);
+        document.getElementById('brand-fe-matrix').setAttribute('values', matrix.attrValue);
+        document.getElementById('bs-matrix-readout').textContent = matrix.prettyText;
+
+        const stageEl = document.getElementById('bs-anatomy-stage');
+        stageEl.style.backgroundColor = tokens.paper;
+        stageEl.style.color = tokens.ink;
+        document.getElementById('bs-lab-mode-badge').textContent =
+          state.brand.scheme === 'light' ? t('brand.schemeLight') : t('brand.schemeDark');
+
+        document.getElementById('bs-svg-raw-wrap').innerHTML = buildAnatomicalSvg({
+          filterUrl: '',
+          title: t('brand.labOriginalCap')
+        });
+        document.getElementById('bs-svg-filtered-wrap').innerHTML = buildAnatomicalSvg({
+          filterUrl: 'sem-brand-muscle-filter',
+          title: t('brand.labFilteredCap')
+        });
+
+        // Update Interactive Mobile Preview (/g/:slug)
+        const phone = document.getElementById('bs-phone-screen');
+        phone.style.setProperty('--pv-paper', tokens.paper);
+        phone.style.setProperty('--pv-surface', tokens.surface);
+        phone.style.setProperty('--pv-ink', tokens.ink);
+        phone.style.setProperty('--pv-accent', tokens.accent);
+        phone.style.setProperty('--pv-secondary', tokens.secondary);
+        phone.style.setProperty('--pv-border', tokens.border);
+        phone.style.setProperty('--pv-btn-text', tokens.btnText);
+
+        document.getElementById('bs-phone-url').textContent = `sem.app/g/${state.brand.slug}`;
+        document.getElementById('bs-phone-gym-name').textContent = state.brand.gymName;
+
+        const logoWrap = document.getElementById('bs-phone-logo');
+        if (state.brand.customLogoDataUrl) {
+          logoWrap.innerHTML = `<img src="${escapeHtml(state.brand.customLogoDataUrl)}" alt="${escapeHtml(state.brand.gymName)}" style="width:100%;height:100%;object-fit:contain;" />`;
+        } else {
+          logoWrap.innerHTML = `<span style="font-family:var(--font-serif);font-weight:700;font-size:0.78rem;color:${tokens.accent};">${escapeHtml(state.brand.monogram)}</span>`;
+        }
+
+        document.getElementById('bs-phone-anatomy').innerHTML = buildAnatomicalSvg({
+          filterUrl: 'sem-brand-muscle-filter',
+          title: t('brand.phoneExName')
+        });
+
+        const completeBtn = document.getElementById('bs-phone-complete-btn');
+        completeBtn.textContent = t('brand.phoneBtnSet')(state.brand.phoneSetsCompleted);
+
+        // Dynamic manifest.webmanifest
+        const manifestObj = {
+          name: `${state.brand.gymName} · Powered by SEM`,
+          short_name: state.brand.gymName.slice(0, 14),
+          start_url: `/g/${state.brand.slug}`,
+          scope: `/g/${state.brand.slug}/`,
+          display: 'standalone',
+          background_color: tokens.paper,
+          theme_color: tokens.accent,
+          lang: state.lang,
+          icons: [
+            {
+              src: state.brand.customLogoDataUrl ? `/cdn/tenants/${state.brand.slug}/icon-192.png (uploaded)` : `/icons/${state.brand.slug}-192.png`,
+              sizes: '192x192',
+              type: 'image/png'
+            },
+            {
+              src: state.brand.customLogoDataUrl ? `/cdn/tenants/${state.brand.slug}/icon-512.png (uploaded)` : `/icons/${state.brand.slug}-512.png`,
+              sizes: '512x512',
+              type: 'image/png'
+            }
+          ]
+        };
+        document.getElementById('bs-manifest-json').textContent = JSON.stringify(manifestObj, null, 2);
+
+        // Lock / Unlock Approve & Activate button strictly on WCAG AA
+        const approveBtn = document.getElementById('bs-approve-btn');
+        const guardMsg = document.getElementById('bs-approve-guard-msg');
+        approveBtn.disabled = !wcag.allPass;
+        guardMsg.textContent = wcag.allPass ? t('brand.approveReady') : t('brand.approveBlocked');
+        guardMsg.style.color = wcag.allPass ? 'var(--status-olive)' : 'var(--status-clinical-red)';
+
+        // Render Activation 48h block if generated
+        const actWrap = document.getElementById('bs-activation-output');
+        if (state.brand.activationRecord) {
+          const rec = state.brand.activationRecord;
+          actWrap.hidden = false;
+          actWrap.innerHTML = `
+            <div class="activation-box">
+              <div class="row-between">
+                <strong class="small" style="color: var(--status-olive);">${escapeHtml(t('brand.actTitle'))}</strong>
+                <span class="stamp stamp-olive">48 h</span>
+              </div>
+              <div class="xs muted">${escapeHtml(t('brand.actExpires'))} <strong>${escapeHtml(rec.expiresAt)}</strong></div>
+              <div class="mono xs" style="background: var(--bg-surface); border: 1px solid var(--border-line); padding: 0.45rem 0.55rem; border-radius: 4px; word-break: break-all;">
+                ${escapeHtml(rec.url)}
+              </div>
+              <div class="row-between">
+                <span class="xs bold" style="color: var(--status-olive);">${escapeHtml(t('brand.actResend'))} · <span class="mono">${escapeHtml(rec.resendId)}</span></span>
+              </div>
+              <button type="button" class="btn sword-ink btn-sm" id="bs-copy-whatsapp-btn" style="width: 100%;">
+                ${escapeHtml(t('brand.copyWaBtn'))}
+              </button>
+              <div id="bs-copy-confirm" class="xs bold" style="color: var(--status-olive);" aria-live="polite"></div>
+            </div>
+          `;
+        } else {
+          actWrap.hidden = true;
+          actWrap.innerHTML = '';
+        }
+      }
+
+      // Brand Studio Event Listeners
+      document.getElementById('bs-tenant-select').addEventListener('change', (e) => {
+        loadTenantIntoBrandStudio(e.target.value);
+        renderBrandStudio();
+      });
+
+      document.getElementById('bs-slug-input').addEventListener('input', (e) => {
+        state.brand.slug = slugify(e.target.value);
+        state.brand.activationRecord = null;
+        renderBrandStudio();
+      });
+
+      document.getElementById('bs-presets').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-preset-id]');
+        if (!btn) return;
+        const preset = PRESETS.find((p) => p.id === btn.dataset.presetId);
+        if (!preset) return;
+        state.brand.hex = preset.hex;
+        state.brand.scheme = preset.scheme;
+        state.brand.overrideL = null;
+        state.brand.monogram = preset.monogram;
+        state.brand.activationRecord = null;
+        renderBrandStudio();
+      });
+
+      document.getElementById('bs-color-picker').addEventListener('input', (e) => {
+        state.brand.hex = e.target.value.toUpperCase();
+        state.brand.overrideL = null;
+        state.brand.activationRecord = null;
+        renderBrandStudio();
+      });
+
+      document.getElementById('bs-hex-input').addEventListener('input', (e) => {
+        const val = e.target.value.trim();
+        const valid = normalizeHex(val);
+        if (valid) {
+          state.brand.hex = valid;
+          state.brand.overrideL = null;
+          state.brand.activationRecord = null;
+          renderBrandStudio();
+        }
+      });
+
+      document.getElementById('bs-test-fail-btn').addEventListener('click', () => {
+        // Deliberately select a failing contrast color for the active scheme so WCAG lock is easy to verify
+        state.brand.hex = state.brand.scheme === 'light' ? '#F2C94C' : '#1A2B5C';
+        state.brand.overrideL = null;
+        state.brand.activationRecord = null;
+        renderBrandStudio();
+      });
+
+      document.getElementById('bs-scheme-light').addEventListener('click', () => {
+        state.brand.scheme = 'light';
+        state.brand.overrideL = null;
+        state.brand.activationRecord = null;
+        renderBrandStudio();
+      });
+
+      document.getElementById('bs-scheme-dark').addEventListener('click', () => {
+        state.brand.scheme = 'dark';
+        state.brand.overrideL = null;
+        state.brand.activationRecord = null;
+        renderBrandStudio();
+      });
+
+      // Local Logo Upload via real FileReader
+      document.getElementById('bs-logo-file').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.brand.customLogoDataUrl = typeof reader.result === 'string' ? reader.result : null;
+          renderBrandStudio();
+          showToast(t('brand.toastLogoLoaded'));
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('bs-logo-reset').addEventListener('click', () => {
+        state.brand.customLogoDataUrl = null;
+        document.getElementById('bs-logo-file').value = '';
+        renderBrandStudio();
+      });
+
+      // Optional Claude Sonnet PDF Extraction Simulation
+      document.getElementById('bs-extract-pdf-btn').addEventListener('click', () => {
+        runSimulatedPdfExtraction('Libro-de-Marca-Kuro-2026.pdf');
+      });
+
+      document.getElementById('bs-pdf-file').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        runSimulatedPdfExtraction(file.name);
+        e.target.value = '';
+      });
+
+      function runSimulatedPdfExtraction(fileName) {
+        const resEl = document.getElementById('bs-pdf-result');
+        resEl.textContent = t('brand.pdfExtracting');
+        setTimeout(() => {
+          const extractedHex = state.brand.scheme === 'dark' ? '#C99738' : '#24527A';
+          const extractedScheme = state.brand.scheme === 'dark' ? 'dark' : 'light';
+          state.brand.hex = extractedHex;
+          state.brand.scheme = extractedScheme;
+          state.brand.overrideL = null;
+          state.brand.pdfNote = t('brand.pdfDone')(
+            fileName,
+            extractedHex,
+            extractedScheme === 'dark' ? t('brand.schemeDark') : t('brand.schemeLight')
+          );
+          renderBrandStudio();
+          showToast(state.brand.pdfNote);
+        }, 380);
+      }
+
+      // Auto-Adjust OKLCH Luminance Button
+      document.getElementById('bs-auto-fix-btn').addEventListener('click', () => {
+        state.brand.overrideL = autoAdjustLuminanceOklch(state.brand.hex, state.brand.scheme);
+        renderBrandStudio();
+        showToast(t('brand.toastAutoFix'));
+      });
+
+      // Interactive phone button
+      document.getElementById('bs-phone-complete-btn').addEventListener('click', () => {
+        state.brand.phoneSetsCompleted = state.brand.phoneSetsCompleted >= 4 ? 1 : state.brand.phoneSetsCompleted + 1;
+        document.getElementById('bs-phone-complete-btn').textContent = t('brand.phoneBtnSet')(state.brand.phoneSetsCompleted);
+      });
+
+      // Approve & Activate -> Generates 48h single-use link + WhatsApp copy + Resend simulated status
+      document.getElementById('bs-approve-btn').addEventListener('click', () => {
+        const theme = deriveTenantTheme(state.brand.hex, state.brand.scheme, state.brand.overrideL);
+        if (!theme.wcag.allPass) return;
+
+        const token = 'sem_act_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+        const expiresDate = new Date(Date.now() + 48 * 3600 * 1000);
+        const expiresAt = expiresDate.toLocaleString(state.lang === 'es' ? 'es-CR' : 'en-US', {
+          year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+
+        state.brand.activationRecord = {
+          url: `https://sem.app/activar/${token}?tenant=${state.brand.slug}`,
+          expiresAt,
+          resendId: `re_${Math.random().toString(36).slice(2, 10)}`
+        };
+
+        // Persist applied brand onto tenant & matching lead
+        const tn = state.tenants.find((x) => x.id === state.brand.tenantId);
+        if (tn) {
+          tn.slug = state.brand.slug;
+          tn.accentHex = theme.tokens.accent;
+          tn.scheme = state.brand.scheme;
+          if (!tn.isFlagship) {
+            tn.status = 'activo';
+            tn.themeMode = (theme.tokens.accent === '#A52D23' && state.brand.scheme === 'light') ? 'official' : 'custom';
+          }
+        }
+        const lead = state.leads.find((l) => l.slug === state.brand.slug || l.name === state.brand.gymName);
+        if (lead) lead.status = 'activo';
+
+        updateCounters();
+        renderBrandStudio();
+        showToast(t('brand.toastActivated')(state.brand.gymName));
+      });
+
+      // Real Clipboard Copy for WhatsApp Template
+      document.getElementById('bs-activation-output').addEventListener('click', async (e) => {
+        if (!e.target.closest('#bs-copy-whatsapp-btn')) return;
+        const rec = state.brand.activationRecord;
+        if (!rec) return;
+
+        const waText = state.lang === 'es'
+          ? `Hola equipo de ${state.brand.gymName} 👋\n\nTu espacio en SEM ya está listo con tu identidad verificada en WCAG 2.2 AA:\n• Ruta PWA: https://sem.app/g/${state.brand.slug}\n• Enlace único de activación (válido 48 h): ${rec.url}\n\nPowered by SEM.`
+          : `Hi ${state.brand.gymName} team 👋\n\nYour SEM workspace is live with your WCAG 2.2 AA verified brand identity:\n• PWA route: https://sem.app/g/${state.brand.slug}\n• Single-use activation link (valid 48 h): ${rec.url}\n\nPowered by SEM.`;
+
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(waText);
+          } else {
+            throw new Error('Clipboard API unavailable');
+          }
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = waText;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+
+        const confirmEl = document.getElementById('bs-copy-confirm');
+        if (confirmEl) confirmEl.textContent = t('brand.copiedWa');
+        showToast(t('brand.copiedWa'));
+      });
+
+      /* ========================================================================
+         11. MODULE 4: GLOBAL ANIMATIONS & EXERCISES QUEUE
+         ======================================================================== */
+      function renderAnimations() {
+        // Ensure Terracotta official matrix is exact
+        const terraMatrix = computeFeColorMatrix('#A52D23', 'light');
+        document.getElementById('terracotta-fe-matrix').setAttribute('values', terraMatrix.attrValue);
+
+        const filtersEl = document.getElementById('anim-status-filters');
+        const filterMap = [
+          { key: 'pendiente', label: t('animations.filterPending') },
+          { key: 'aprobada', label: t('animations.filterApproved') },
+          { key: 'rechazada', label: t('animations.filterRejected') },
+          { key: 'all', label: t('animations.filterAll') }
+        ];
+        filtersEl.innerHTML = filterMap.map((f) => {
+          const count = f.key === 'all' ? state.animations.length : state.animations.filter((a) => a.status === f.key).length;
+          return `
+            <button type="button" class="filter-chip tabular" data-anim-filter="${f.key}" aria-pressed="${state.animFilter === f.key}">
+              <span>${escapeHtml(f.label)}</span>
+              <span class="xs muted">(${count})</span>
+            </button>
+          `;
+        }).join('');
+
+        const filtered = state.animations.filter((a) => state.animFilter === 'all' || a.status === state.animFilter);
+        const listEl = document.getElementById('anim-list');
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<li class="washi-card" style="padding: 1.5rem; text-align:center;" class="muted">${escapeHtml(t('animations.empty'))}</li>`;
+          document.getElementById('anim-detail').innerHTML = `<p class="muted small">${escapeHtml(t('animations.empty'))}</p>`;
+          return;
+        }
+
+        if (!filtered.some((a) => a.id === state.selectedAnimId)) {
+          state.selectedAnimId = filtered[0].id;
+        }
+
+        listEl.innerHTML = filtered.map((item) => {
+          const isSelected = item.id === state.selectedAnimId;
+          const statusLabel = item.status === 'pendiente'
+            ? t('animations.statusPending')
+            : item.status === 'aprobada'
+              ? t('animations.statusApproved')
+              : t('animations.statusRejected');
+          return `
+            <li>
+              <button type="button" class="item-card-btn" data-select-anim="${item.id}" aria-current="${isSelected ? 'true' : 'false'}">
+                <div class="row-between" style="width:100%;">
+                  <strong class="font-editorial" style="font-size: 1rem;">${escapeHtml(state.lang === 'es' ? item.nameEs : item.nameEn)}</strong>
+                  <span class="stamp ${statusStampClass(item.status)}">${escapeHtml(statusLabel)}</span>
+                </div>
+                <div class="xs muted">${escapeHtml(state.lang === 'es' ? item.nameEn : item.nameEs)}</div>
+                <div class="row-between xs muted" style="width:100%; margin-top: 2px;">
+                  <span>${escapeHtml(state.lang === 'es' ? item.primaryEs : item.primaryEn)}</span>
+                  <span class="stamp stamp-muted tabular">${escapeHtml(t('animations.similarCount')(item.similarCount))}</span>
+                </div>
+              </button>
+            </li>
+          `;
+        }).join('');
+
+        renderAnimationDetail();
+      }
+
+      function renderAnimationDetail() {
+        const item = state.animations.find((a) => a.id === state.selectedAnimId);
+        const detailEl = document.getElementById('anim-detail');
+        if (!item) return;
+
+        const nameMain = state.lang === 'es' ? item.nameEs : item.nameEn;
+        const nameAlt = state.lang === 'es' ? item.nameEn : item.nameEs;
+        const statusLabel = item.status === 'pendiente'
+          ? t('animations.statusPending')
+          : item.status === 'aprobada'
+            ? t('animations.statusApproved')
+            : t('animations.statusRejected');
+
+        detailEl.innerHTML = `
+          <div class="row-between">
+            <div>
+              <div class="meta-label">${escapeHtml(t('animations.privateOrigin'))}</div>
+              <h3 class="h2-editorial" style="margin-top: 2px;">${escapeHtml(nameMain)}</h3>
+              <div class="xs muted">${escapeHtml(nameAlt)}</div>
+            </div>
+            <span class="stamp ${statusStampClass(item.status)}">${escapeHtml(statusLabel)}</span>
+          </div>
+
+          <hr class="ma-ai-divider" />
+
+          <!-- Terracotta Filtered Animation Preview -->
+          <div class="washi-card-subtle" style="padding: 0.9rem;">
+            <div class="row-between" style="margin-bottom: 0.6rem;">
+              <span class="meta-label">${escapeHtml(t('animations.previewTitle'))}</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="anim-toggle-play-btn" aria-pressed="${state.animPlaying}">
+                ${escapeHtml(state.animPlaying ? t('animations.pauseBtn') : t('animations.playBtn'))}
+              </button>
+            </div>
+            <div style="display: grid; grid-template-columns: 165px 1fr; gap: 1rem; align-items: center;">
+              <div style="background: var(--bg-paper); border: 1px solid var(--border-line); border-radius: 6px; padding: 0.5rem;">
+                ${buildAnatomicalSvg({
+                  filterUrl: 'sem-terracotta-filter',
+                  title: nameMain,
+                  animated: state.animPlaying
+                })}
+              </div>
+              <div class="col small" style="gap: 0.4rem;">
+                <div><span class="meta-label">${escapeHtml(t('animations.primaryMuscle'))}:</span> <strong>${escapeHtml(state.lang === 'es' ? item.primaryEs : item.primaryEn)}</strong></div>
+                <div><span class="meta-label">${escapeHtml(t('animations.secondaryMuscles'))}:</span> ${escapeHtml(state.lang === 'es' ? item.secondaryEs : item.secondaryEn)}</div>
+                <div><span class="meta-label">${escapeHtml(t('animations.pattern'))}:</span> ${escapeHtml(state.lang === 'es' ? item.patternEs : item.patternEn)}</div>
+                <div><span class="meta-label">${escapeHtml(t('animations.equipment'))}:</span> ${escapeHtml(state.lang === 'es' ? item.equipmentEs : item.equipmentEn)}</div>
+                <div class="xs muted">${escapeHtml(t('animations.requestedBy'))}: ${escapeHtml(item.requester)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top: 0.9rem;">
+            <div class="meta-label">${escapeHtml(t('animations.techDesc'))}</div>
+            <p class="small" style="margin: 4px 0 0;">${escapeHtml(state.lang === 'es' ? item.descEs : item.descEn)}</p>
+          </div>
+
+          <hr class="ma-ai-divider" />
+
+          <div>
+            <label for="anim-alt-select" class="field-label">${escapeHtml(t('animations.altLabel'))}</label>
+            <select id="anim-alt-select" class="washi-select">
+              ${ALTERNATIVE_CATALOG.map((alt) => `
+                <option value="${alt.id}" ${item.alternativeId === alt.id ? 'selected' : ''}>
+                  ${escapeHtml(state.lang === 'es' ? alt.es : alt.en)}
+                </option>
+              `).join('')}
+            </select>
+          </div>
+
+          ${item.status === 'rechazada' && item.rejectReason ? `
+            <div class="washi-card-subtle" style="padding: 0.75rem; margin-top: 0.85rem; border-left: 3px solid var(--status-clinical-red);">
+              <div class="xs bold" style="color: var(--status-clinical-red);">${escapeHtml(t('animations.rejectReasonTitle'))}</div>
+              <div class="small">${escapeHtml(item.rejectReason)}</div>
+            </div>
+          ` : ''}
+
+          <div class="row-between" style="margin-top: 1rem;">
+            <button type="button" class="btn btn-danger-outline btn-sm" id="anim-reject-btn" ${item.status === 'rechazada' ? 'disabled' : ''}>
+              ${escapeHtml(t('animations.rejectBtn'))}
+            </button>
+            <button type="button" class="btn sword-olive" id="anim-approve-btn" ${item.status === 'aprobada' ? 'disabled' : ''}>
+              ${escapeHtml(t('animations.approveBtn'))}
+            </button>
+          </div>
+        `;
+      }
+
+      document.getElementById('panel-animations').addEventListener('click', (e) => {
+        const filterBtn = e.target.closest('[data-anim-filter]');
+        if (filterBtn) {
+          state.animFilter = filterBtn.dataset.animFilter;
+          renderAnimations();
+          return;
+        }
+        const selectBtn = e.target.closest('[data-select-anim]');
+        if (selectBtn) {
+          state.selectedAnimId = selectBtn.dataset.selectAnim;
+          renderAnimations();
+          return;
+        }
+        if (e.target.closest('#anim-toggle-play-btn')) {
+          state.animPlaying = !state.animPlaying;
+          renderAnimationDetail();
+          return;
+        }
+        if (e.target.closest('#anim-approve-btn')) {
+          const item = state.animations.find((a) => a.id === state.selectedAnimId);
+          if (!item) return;
+          item.status = 'aprobada';
+          item.rejectReason = '';
+          updateCounters();
+          renderAnimations();
+          showToast(t('animations.toastApproved')(state.lang === 'es' ? item.nameEs : item.nameEn));
+          return;
+        }
+        if (e.target.closest('#anim-reject-btn')) {
+          const item = state.animations.find((a) => a.id === state.selectedAnimId);
+          if (!item) return;
+          openRejectDialog({
+            kind: 'anim',
+            id: item.id,
+            name: state.lang === 'es' ? item.nameEs : item.nameEn
+          });
+        }
+      });
+
+      document.getElementById('panel-animations').addEventListener('change', (e) => {
+        if (e.target.id === 'anim-alt-select') {
+          const item = state.animations.find((a) => a.id === state.selectedAnimId);
+          if (item) item.alternativeId = e.target.value;
+        }
+      });
+
+      /* ========================================================================
+         12. NATIVE <dialog> MODALS (SUSPEND & REJECT)
+         ======================================================================== */
+      const suspendDialog = document.getElementById('suspend-dialog');
+      const rejectDialog = document.getElementById('reject-dialog');
+
+      function openSuspendDialog(ctx) {
+        state.dialogContext = ctx;
+        document.getElementById('suspend-dialog-target').textContent = ctx.name;
+        document.getElementById('suspend-reason-input').value = '';
+        suspendDialog.showModal();
+      }
+
+      suspendDialog.addEventListener('close', () => {
+        const result = suspendDialog.returnValue;
+        suspendDialog.returnValue = '';
+        if (result !== 'confirm' || !state.dialogContext) return;
+
+        const reason = document.getElementById('suspend-reason-input').value.trim();
+        const { kind, id, name } = state.dialogContext;
+
+        if (kind === 'lead') {
+          const lead = state.leads.find((l) => l.id === id);
+          if (lead) {
+            lead.status = 'suspendido';
+            if (reason) lead.notes = `${lead.notes}\n[Suspensión] ${reason}`.trim();
+            syncLeadToTenant(lead);
+          }
+          renderConcierge();
+        } else if (kind === 'tenant') {
+          const tn = state.tenants.find((x) => x.id === id);
+          if (tn && !tn.isFlagship) tn.status = 'suspendido';
+          renderTenants();
+        }
+        updateCounters();
+        showToast(`${name}: ${t('statuses.suspendido')} — ${t('dialogs.suspendGuarantee')}`);
+        state.dialogContext = null;
+      });
+
+      function openRejectDialog(ctx) {
+        state.dialogContext = ctx;
+        document.getElementById('reject-dialog-target').textContent = ctx.name;
+        const presets = REJECT_PRESETS[ctx.kind] || REJECT_PRESETS.anim;
+        const selectEl = document.getElementById('reject-preset-select');
+        selectEl.innerHTML = presets.map((p, i) => `
+          <option value="${i}">${escapeHtml(state.lang === 'es' ? p.es : p.en)}</option>
+        `).join('');
+        document.getElementById('reject-notes-input').value = state.lang === 'es' ? presets[0].es : presets[0].en;
+        rejectDialog.showModal();
+      }
+
+      document.getElementById('reject-preset-select').addEventListener('change', (e) => {
+        if (!state.dialogContext) return;
+        const presets = REJECT_PRESETS[state.dialogContext.kind] || REJECT_PRESETS.anim;
+        const picked = presets[Number(e.target.value)] || presets[0];
+        document.getElementById('reject-notes-input').value = state.lang === 'es' ? picked.es : picked.en;
+      });
+
+      rejectDialog.addEventListener('close', () => {
+        const result = rejectDialog.returnValue;
+        rejectDialog.returnValue = '';
+        if (result !== 'confirm' || !state.dialogContext) return;
+
+        const reasonText = document.getElementById('reject-notes-input').value.trim();
+        const { kind, id, name } = state.dialogContext;
+
+        if (kind === 'lead') {
+          const lead = state.leads.find((l) => l.id === id);
+          if (lead) {
+            lead.status = 'rechazado';
+            if (reasonText) lead.notes = `${lead.notes}\n[Rechazo] ${reasonText}`.trim();
+          }
+          renderConcierge();
+          showToast(t('concierge.toastStatus')(name, t('statuses.rechazado')));
+        } else if (kind === 'anim') {
+          const item = state.animations.find((a) => a.id === id);
+          if (item) {
+            item.status = 'rechazada';
+            item.rejectReason = reasonText || t('statuses.rechazado');
+          }
+          renderAnimations();
+          showToast(t('animations.toastRejected')(name));
+        }
+
+        updateCounters();
+        state.dialogContext = null;
+      });
+
+      /* ========================================================================
+         13. LANGUAGE SWITCHER (ES / EN) & INITIAL BOOT
+         ======================================================================== */
+      function setLanguage(lang) {
+        state.lang = lang;
+        updateStaticI18n();
+        updateCounters();
+        renderConcierge();
+        renderTenants();
+        renderBrandStudio();
+        renderAnimations();
+      }
+
+      document.getElementById('lang-es').addEventListener('click', () => setLanguage('es'));
+      document.getElementById('lang-en').addEventListener('click', () => setLanguage('en'));
+
+      // Initial Boot
+      updateStaticI18n();
+      updateCounters();
+      renderConcierge();
+      renderTenants();
+      renderBrandStudio();
+      renderAnimations();
+    })();
+  </script>
+</body>
+</html>

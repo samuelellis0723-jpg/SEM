@@ -1,0 +1,20 @@
+# Secretos y entorno local (nunca subir .env; conservar .env.example)
+.env
+.env.*
+!.env.example
+
+# Dependencias, builds y cobertura
+node_modules/
+dist/
+coverage/
+npm-debug.log*
+
+# Python y sistema operativo
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Estado local de Obsidian
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
