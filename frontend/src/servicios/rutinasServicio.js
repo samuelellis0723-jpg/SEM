@@ -1,0 +1,299 @@
+import { solicitarApi } from './apiCliente.js';
+
+// === CLIENTE (PWA) ===
+
+export function obtenerInicioCliente(opciones = {}) {
+  return solicitarApi('/api/v1/client/home', { ...opciones, method: 'GET' });
+}
+
+export function obtenerEntrenoHoyCliente(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/client/workouts/today', { ...opciones, method: 'GET', query });
+}
+
+export function iniciarSesionEntrenoCliente(payload, opciones = {}) {
+  return solicitarApi('/api/v1/client/workouts/sessions/start', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function reordenarEjerciciosSesionCliente(sessionId, orderedItemIds, opciones = {}) {
+  return solicitarApi(`/api/v1/client/workouts/sessions/${encodeURIComponent(sessionId)}/order`, {
+    ...opciones,
+    method: 'PATCH',
+    body: { orderedItemIds },
+  });
+}
+
+export function actualizarEjercicioActivoCliente(sessionId, payload, opciones = {}) {
+  return solicitarApi(
+    `/api/v1/client/workouts/sessions/${encodeURIComponent(sessionId)}/active-exercise`,
+    {
+      ...opciones,
+      method: 'PATCH',
+      body: payload,
+    },
+  );
+}
+
+export function registrarSeriesCliente(sessionId, logs, opciones = {}) {
+  return solicitarApi(`/api/v1/client/workouts/sessions/${encodeURIComponent(sessionId)}/sets`, {
+    ...opciones,
+    method: 'POST',
+    body: { logs },
+  });
+}
+
+export function finalizarSesionCliente(sessionId, payload, opciones = {}) {
+  return solicitarApi(`/api/v1/client/workouts/sessions/${encodeURIComponent(sessionId)}/finish`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function llamarEntrenadorCliente(payload, opciones = {}) {
+  return solicitarApi('/api/v1/client/trainer-calls', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function cancelarLlamadoCliente(callId, opciones = {}) {
+  return solicitarApi(`/api/v1/client/trainer-calls/${encodeURIComponent(callId)}`, {
+    ...opciones,
+    method: 'DELETE',
+  });
+}
+
+export function listarEventosCliente(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/client/events', { ...opciones, method: 'GET', query });
+}
+
+export function obtenerProgresoCliente(opciones = {}) {
+  return solicitarApi('/api/v1/client/progress', { ...opciones, method: 'GET' });
+}
+
+export function reportarAusenciaCliente(payload, opciones = {}) {
+  return solicitarApi('/api/v1/client/absences', { ...opciones, method: 'POST', body: payload });
+}
+
+export function reportarMaquinaCliente(payload, opciones = {}) {
+  return solicitarApi('/api/v1/client/machine-reports', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function enviarFeedbackEmpresaCliente(payload, opciones = {}) {
+  return solicitarApi('/api/v1/client/company-feedback', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+// === ENTRENADOR (MODO ESTUDIO + MODO PISO) ===
+
+export function obtenerPisoEnVivoEntrenador(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/trainer/floor/live', { ...opciones, method: 'GET', query });
+}
+
+export function listarColaFifoEntrenador(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/trainer/queue', { ...opciones, method: 'GET', query });
+}
+
+export function tomarLlamadoFifo(callId, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/queue/${encodeURIComponent(callId)}/claim`, {
+    ...opciones,
+    method: 'POST',
+  });
+}
+
+export function liberarLlamadoFifo(callId, payload = {}, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/queue/${encodeURIComponent(callId)}/release`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function completarLlamadoFifo(callId, payload = {}, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/queue/${encodeURIComponent(callId)}/complete`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function registrarSelloLlamadoFifo(callId, biomechanicalStamp, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/queue/${encodeURIComponent(callId)}/stamp`, {
+    ...opciones,
+    method: 'POST',
+    body: { biomechanicalStamp },
+  });
+}
+
+export function listarClientesEntrenador(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/trainer/clients', { ...opciones, method: 'GET', query });
+}
+
+export function obtenerFichaClienteEntrenador(clientId, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/profile`, {
+    ...opciones,
+    method: 'GET',
+  });
+}
+
+export function listarNotasPrivadasCliente(clientId, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/private-notes`, {
+    ...opciones,
+    method: 'GET',
+  });
+}
+
+export function crearNotaPrivadaCliente(clientId, content, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/private-notes`, {
+    ...opciones,
+    method: 'POST',
+    body: { content },
+  });
+}
+
+export function guardarTestsFisicosCliente(clientId, payload, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/physical-tests`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function registrarInBodyCliente(clientId, payload, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/inbody`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function buscarEjerciciosCatalogo(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/exercises', { ...opciones, method: 'GET', query });
+}
+
+export function crearEjercicioPrivadoEntrenador(payload, opciones = {}) {
+  return solicitarApi('/api/v1/trainer/exercises/private', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function obtenerMesocicloDetalle(mesocycleId, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/mesocycles/${encodeURIComponent(mesocycleId)}`, {
+    ...opciones,
+    method: 'GET',
+  });
+}
+
+export function crearDiaEnSemana(mesocycleId, weekId, payload, opciones = {}) {
+  return solicitarApi(
+    `/api/v1/trainer/mesocycles/${encodeURIComponent(mesocycleId)}/weeks/${encodeURIComponent(weekId)}/days`,
+    {
+      ...opciones,
+      method: 'POST',
+      body: payload,
+    },
+  );
+}
+
+export function actualizarDiaMesociclo(mesocycleId, dayId, payload, opciones = {}) {
+  return solicitarApi(
+    `/api/v1/trainer/mesocycles/${encodeURIComponent(mesocycleId)}/days/${encodeURIComponent(dayId)}`,
+    {
+      ...opciones,
+      method: 'PATCH',
+      body: payload,
+    },
+  );
+}
+
+export function aprobarMesociclo(mesocycleId, payload = {}, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/mesocycles/${encodeURIComponent(mesocycleId)}/approve`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function descartarMesociclo(mesocycleId, payload = {}, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/mesocycles/${encodeURIComponent(mesocycleId)}/discard`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function consultarCopilotoIa(mesocycleId, payload, opciones = {}) {
+  return solicitarApi(`/api/v1/ai/routines/${encodeURIComponent(mesocycleId)}/copilot/stream`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function generarReadaptacionIa(payload, opciones = {}) {
+  return solicitarApi('/api/v1/ai/routines/generate', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function listarBandejaIaEntrenador(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/trainer/inbox', { ...opciones, method: 'GET', query });
+}
+
+export function listarCitasEntrenador(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/trainer/appointments', { ...opciones, method: 'GET', query });
+}
+
+export function crearCitaEntrenador(payload, opciones = {}) {
+  return solicitarApi('/api/v1/trainer/appointments', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function listarSalasChat(opciones = {}) {
+  return solicitarApi('/api/v1/chat/rooms', { ...opciones, method: 'GET' });
+}
+
+export function listarMensajesChat(roomId, opciones = {}) {
+  return solicitarApi(`/api/v1/chat/rooms/${encodeURIComponent(roomId)}/messages`, {
+    ...opciones,
+    method: 'GET',
+  });
+}
+
+export function enviarMensajeChat(roomId, payload, opciones = {}) {
+  return solicitarApi(`/api/v1/chat/rooms/${encodeURIComponent(roomId)}/messages`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+/**
+ * Pagos de entrenador independiente — 100 % manual SIN IA.
+ */
+export function registrarPagoClienteIndependiente(clientId, payload, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/payments`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
