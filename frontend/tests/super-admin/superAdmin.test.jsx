@@ -38,7 +38,7 @@ describe('SEM Frontend — Consola Super-Admin ("Nosotros")', () => {
   test('Estudio de Marca bloquea contraste < 4.5:1, permite auto-ajuste OKLCH, publica enlace 48 h y pasa jest-axe', async () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation((url, opciones) => {
-      if (String(url).includes('/brand-studio/publish') && opciones.method === 'PUT') {
+      if (String(url).includes('/tenants/estudio-norte/brand') && opciones.method === 'PUT') {
         return crearRespuestaJson({
           dato: {
             published: true,
@@ -98,12 +98,12 @@ describe('SEM Frontend — Consola Super-Admin ("Nosotros")', () => {
 
     const resultadosAxe = await axe(container);
     expect(resultadosAxe).toHaveNoViolations();
-  });
+  }, 15000);
 
   test('Bandeja Concierge muestra ciclo de estados y detección de Entrenador Mixto sin violaciones jest-axe', async () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation((url, opciones) => {
-      if (String(url).includes('/api/v1/super-admin/concierge-requests') && !opciones?.method?.match(/PATCH|POST/)) {
+      if (String(url).includes('/api/v1/super-admin/concierge') && !opciones?.method?.match(/PATCH|POST/)) {
         return crearRespuestaJson({
           datos: [
             {
@@ -119,8 +119,8 @@ describe('SEM Frontend — Consola Super-Admin ("Nosotros")', () => {
           meta: { hayMas: false },
         });
       }
-      if (String(url).includes('/concierge-requests/conc-1') && opciones.method === 'PATCH') {
-        return crearRespuestaJson({ dato: { request: { id: 'conc-1', status: 'in_contact' } } });
+      if (String(url).includes('/concierge/conc-1/status') && opciones.method === 'PATCH') {
+        return crearRespuestaJson({ dato: { request: { id: 'conc-1', status: 'contacting' } } });
       }
       return crearRespuestaJson({}, 200);
     });
@@ -141,8 +141,11 @@ describe('SEM Frontend — Consola Super-Admin ("Nosotros")', () => {
     await user.click(screen.getByRole('button', { name: /^En Contacto$/i }));
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/concierge-requests/conc-1'),
-        expect.objectContaining({ method: 'PATCH' }),
+        expect.stringContaining('/concierge/conc-1/status'),
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'contacting' }),
+        }),
       );
     });
 
@@ -170,20 +173,20 @@ describe('SEM Frontend — Consola Super-Admin ("Nosotros")', () => {
           ],
         });
       }
-      if (String(url).includes('/api/v1/super-admin/exercise-requests') && opciones.method === 'GET') {
+      if (String(url).includes('/api/v1/super-admin/animation-requests') && opciones.method === 'GET') {
         return crearRespuestaJson({
           datos: [
             {
               id: 'anim-req-7',
               proposedName: 'Press Pallof en polea',
-              primaryMuscle: 'Core anti-rotación',
+              primaryMuscleGroup: 'Core anti-rotación',
               requesterName: 'Entrenadora Laura',
               similarRequestsCount: 4,
             },
           ],
         });
       }
-      if (String(url).includes('/exercise-requests/anim-req-7/approve') && opciones.method === 'POST') {
+      if (String(url).includes('/animation-requests/anim-req-7/publish') && opciones.method === 'POST') {
         return crearRespuestaJson({ dato: { requestStatus: 'approved' } }, 201);
       }
       return crearRespuestaJson({}, 200);

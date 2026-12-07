@@ -237,6 +237,17 @@ describe('Fase 3 — Public Theme/Manifest PWA y Consola Super-Admin ("Nosotros"
     expect(manifest.display).toBe('standalone');
     expect(manifest.background_color).toBe('#F5F3ED');
     expect(manifest.theme_color).toBe('#2C4A3E');
+
+    // QA LOW: cuando logo_storage_path es null, manifest incluye iconos fallback oficiales de SEM
+    tenantStore.get(IDS.tenantId).logo_storage_path = null;
+    const fallbackManifestRes = await request(app).get('/g/atelier-fit/manifest.webmanifest');
+    expect(fallbackManifestRes.status).toBe(200);
+    const fallbackManifest = JSON.parse(fallbackManifestRes.text);
+    expect(fallbackManifest.icons).toEqual([
+      { src: '/icons/sem-icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icons/sem-icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icons/sem-icon.svg', sizes: 'any', type: 'image/svg+xml' },
+    ]);
   });
 
   test('Aislamiento estricto: company_admin recibe 403 en /api/v1/super-admin/*', async () => {

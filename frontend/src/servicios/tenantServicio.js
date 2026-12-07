@@ -25,7 +25,7 @@ export function obtenerResumenSuperAdmin(opciones = {}) {
 }
 
 export function listarSolicitudesConcierge(query = {}, opciones = {}) {
-  return solicitarApi('/api/v1/super-admin/concierge-requests', {
+  return solicitarApi('/api/v1/super-admin/concierge', {
     ...opciones,
     method: 'GET',
     query,
@@ -34,7 +34,7 @@ export function listarSolicitudesConcierge(query = {}, opciones = {}) {
 
 export function actualizarSolicitudConcierge(requestId, payload, opciones = {}) {
   return solicitarApi(
-    `/api/v1/super-admin/concierge-requests/${encodeURIComponent(requestId)}`,
+    `/api/v1/super-admin/concierge/${encodeURIComponent(requestId)}/status`,
     {
       ...opciones,
       method: 'PATCH',
@@ -43,26 +43,12 @@ export function actualizarSolicitudConcierge(requestId, payload, opciones = {}) 
   );
 }
 
-export function aprobarSolicitudConcierge(requestId, payload, opciones = {}) {
-  return solicitarApi(
-    `/api/v1/super-admin/concierge-requests/${encodeURIComponent(requestId)}/approve`,
-    {
-      ...opciones,
-      method: 'POST',
-      body: payload,
-    },
-  );
+export function aprobarSolicitudConcierge(requestId, payload = {}, opciones = {}) {
+  return actualizarSolicitudConcierge(requestId, { status: 'approved', ...payload }, opciones);
 }
 
-export function rechazarSolicitudConcierge(requestId, payload, opciones = {}) {
-  return solicitarApi(
-    `/api/v1/super-admin/concierge-requests/${encodeURIComponent(requestId)}/reject`,
-    {
-      ...opciones,
-      method: 'POST',
-      body: payload,
-    },
-  );
+export function rechazarSolicitudConcierge(requestId, payload = {}, opciones = {}) {
+  return actualizarSolicitudConcierge(requestId, { status: 'rejected', ...payload }, opciones);
 }
 
 export function listarTenantsSuperAdmin(query = {}, opciones = {}) {
@@ -73,6 +59,13 @@ export function listarTenantsSuperAdmin(query = {}, opciones = {}) {
   });
 }
 
+export function aprobarTenant(tenantId, opciones = {}) {
+  return solicitarApi(`/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/approve`, {
+    ...opciones,
+    method: 'POST',
+  });
+}
+
 export function obtenerTenantSuperAdmin(tenantId, opciones = {}) {
   return solicitarApi(`/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}`, {
     ...opciones,
@@ -80,20 +73,21 @@ export function obtenerTenantSuperAdmin(tenantId, opciones = {}) {
   });
 }
 
-export function suspenderTenant(tenantId, payload, opciones = {}) {
-  return solicitarApi(`/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/suspend`, {
+export function suspenderTenant(tenantId, payload = {}, opciones = {}) {
+  return solicitarApi(`/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/status`, {
     ...opciones,
-    method: 'POST',
-    body: payload,
+    method: 'PATCH',
+    body: { status: 'suspended', ...payload },
   });
 }
 
 export function reactivarTenant(tenantId, opciones = {}) {
   return solicitarApi(
-    `/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/reactivate`,
+    `/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/status`,
     {
       ...opciones,
-      method: 'POST',
+      method: 'PATCH',
+      body: { status: 'active' },
     },
   );
 }
@@ -111,7 +105,7 @@ export function actualizarCuotaIaTenant(tenantId, payload, opciones = {}) {
 
 export function calcularMarcaTenant(tenantId, payload, opciones = {}) {
   return solicitarApi(
-    `/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/brand-studio/compute`,
+    `/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/brand/preview`,
     {
       ...opciones,
       method: 'POST',
@@ -135,7 +129,7 @@ export function extraerMarcaDesdePdf(tenantId, archivoPdf, opciones = {}) {
 
 export function publicarMarcaTenant(tenantId, payload, opciones = {}) {
   return solicitarApi(
-    `/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/brand-studio/publish`,
+    `/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/brand`,
     {
       ...opciones,
       method: 'PUT',
@@ -145,7 +139,7 @@ export function publicarMarcaTenant(tenantId, payload, opciones = {}) {
 }
 
 export function listarSolicitudesAnimacion(query = {}, opciones = {}) {
-  return solicitarApi('/api/v1/super-admin/exercise-requests', {
+  return solicitarApi('/api/v1/super-admin/animation-requests', {
     ...opciones,
     method: 'GET',
     query,
@@ -154,7 +148,7 @@ export function listarSolicitudesAnimacion(query = {}, opciones = {}) {
 
 export function aprobarSolicitudAnimacion(requestId, payload, opciones = {}) {
   return solicitarApi(
-    `/api/v1/super-admin/exercise-requests/${encodeURIComponent(requestId)}/approve`,
+    `/api/v1/super-admin/animation-requests/${encodeURIComponent(requestId)}/publish`,
     {
       ...opciones,
       method: 'POST',
@@ -165,7 +159,7 @@ export function aprobarSolicitudAnimacion(requestId, payload, opciones = {}) {
 
 export function rechazarSolicitudAnimacion(requestId, payload, opciones = {}) {
   return solicitarApi(
-    `/api/v1/super-admin/exercise-requests/${encodeURIComponent(requestId)}/reject`,
+    `/api/v1/super-admin/animation-requests/${encodeURIComponent(requestId)}/reject`,
     {
       ...opciones,
       method: 'POST',

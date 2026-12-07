@@ -1,9 +1,12 @@
 const { Router } = require('express');
 const { z } = require('zod');
 
+const { env } = require('../config/env');
 const { validate } = require('../middlewares/validate');
 const { authenticate, requireRoles, requireSuperAdmin } = require('../middlewares/auth');
+const { createRateLimiter } = require('../middlewares/rateLimit');
 const { createAiController } = require('../controllers/aiController');
+const { defaultRoutineService } = require('../services/routineService');
 
 const uuidLike = z
   .string()
@@ -55,11 +58,40 @@ const extractBrandPdfSchema = z.object({
   brandName: z.string().trim().max(160).optional(),
 });
 
-function createAiRouter({ routineService } = {}) {
+function createAiRouter({
+  routineService = defaultRoutineService,
+  config = env,
+  rateLimiters = {},
+} = {}) {
   const router = Router();
   const controller = createAiController(routineService);
 
+  const aiRateLimiter =
+    rateLimiters.ai ||
+    createRateLimiter({
+      windowMs: 60 * 1000,
+      maxAttempts: 10,
+      keyGenerator: (req) =>
+        `ai:${req.auth?.tenantId || 'platform'}:${req.auth?.userId || req.ip || 'unknown'}`,
+      mensaje: 'Has excedido el límite de 10 solicitudes de IA por minuto.',
+    });
+
+  async function enforceTenantDailyQuota(req, _res, next) {
+    try {
+      if (typeof routineService?.assertAiDailyQuota === 'function') {
+        await routineService.assertAiDailyQuota(req.auth, {
+          dailyLimitOverride: config?.AI_DAILY_TENANT_LIMIT,
+        });
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  }
+
   router.use(authenticate);
+  router.use(aiRateLimiter);
+  router.use(enforceTenantDailyQuota);
 
   // 1. Generar rutina inicial (Sonnet + prefiltro + candado anti-null -> ai_proposal)
   router.post(

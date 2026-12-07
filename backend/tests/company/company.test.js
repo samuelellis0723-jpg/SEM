@@ -24,10 +24,19 @@ describe('Fase 3 — Empresa (Multi-sede, CSV Formula Injection, Pagos Manuales,
   let kioskToken;
   let persistedInbox;
   let persistedUpserts;
+  let clientProfilesState;
 
   beforeEach(() => {
     persistedInbox = [];
     persistedUpserts = [];
+    clientProfilesState = [
+      {
+        id: IDS.clientProfile,
+        tenant_id: IDS.tenantId,
+        assigned_trainer_id: IDS.trainer1,
+        portability_consent: true,
+      },
+    ];
     const branches = [
       { id: IDS.branch1, tenant_id: IDS.tenantId, name: 'Sede Escazú', code: 'ESCAZU', is_primary: true },
     ];
@@ -35,8 +44,124 @@ describe('Fase 3 — Empresa (Multi-sede, CSV Formula Injection, Pagos Manuales,
     const machineReports = new Map();
     const machineVotes = new Set();
     const events = [];
+    const membersStore = [
+      {
+        id: IDS.clientProfile,
+        user_id: IDS.clientUser,
+        full_name: 'Ana Gómez',
+        national_id: '1-1111-1111',
+        phone: '+506 8800-0001',
+        email: 'ana@gym.fit',
+        onboarding_state: 'active',
+        assigned_trainer_id: IDS.trainer1,
+        assigned_trainer_name: 'Entrenador Uno',
+        branch_id: IDS.branch1,
+        branch_name: 'Sede Escazú',
+        created_at: new Date().toISOString(),
+        latest_payment_status: 'paid',
+        latest_payment_record_type: 'membership',
+        latest_payment_period_end: new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10),
+        latest_payment_grace_days_override: null,
+      },
+      {
+        id: 'e8888888-8888-4888-8888-888888888888',
+        user_id: 'e9999999-9999-4999-8999-999999999999',
+        full_name: 'Luis Mora',
+        national_id: '1-2222-2222',
+        phone: '+506 8800-0002',
+        email: 'luis@gym.fit',
+        onboarding_state: 'day_zero',
+        assigned_trainer_id: null,
+        assigned_trainer_name: null,
+        branch_id: IDS.branch1,
+        branch_name: 'Sede Escazú',
+        created_at: new Date().toISOString(),
+        latest_payment_status: 'paid',
+        latest_payment_record_type: 'membership',
+        latest_payment_period_end: new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10),
+        latest_payment_grace_days_override: 3,
+      },
+    ];
+    const knownUsersByEmail = new Map([
+      [
+        'existente@gym.fit',
+        {
+          id: 'eaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          email: 'existente@gym.fit',
+          full_name: 'Usuario Existente',
+          national_id: '1-3333-3333',
+          phone: '+506 8800-0003',
+        },
+      ],
+    ]);
+    const inviteTokens = [];
 
     const repo = {
+      async findTenantMeta() {
+        return { id: IDS.tenantId, name: 'Gimnasio Test', currency: 'CRC', grace_days: 3 };
+      },
+      async listMembers() {
+        return membersStore;
+      },
+      async findUserByEmailForLinking(email) {
+        return knownUsersByEmail.get(String(email).trim().toLowerCase()) || null;
+      },
+      async createMemberWithProfile(_ctx, data) {
+        const userId = data.existingUser ? data.existingUser.id : crypto.randomUUID();
+        const profileId = crypto.randomUUID();
+        const row = {
+          id: profileId,
+          user_id: userId,
+          full_name: data.existingUser ? data.existingUser.full_name : data.fullName,
+          national_id: data.nationalId,
+          phone: data.phone || data.existingUser?.phone || null,
+          email: data.email,
+          onboarding_state: 'day_zero',
+          assigned_trainer_id: data.assignedTrainerId || null,
+          assigned_trainer_name: data.assignedTrainerId === IDS.trainer1 ? 'Entrenador Uno' : null,
+          branch_id: data.branchId || IDS.branch1,
+          branch_name: 'Sede Escazú',
+          created_at: new Date().toISOString(),
+          latest_payment_status: data.membershipEndsAt
+            ? data.paymentStatus === 'overdue'
+              ? 'overdue'
+              : 'paid'
+            : null,
+          latest_payment_record_type: data.membershipEndsAt ? 'membership' : null,
+          latest_payment_period_end: data.membershipEndsAt || null,
+          latest_payment_grace_days_override: null,
+        };
+        membersStore.push(row);
+        return {
+          tenant: { id: IDS.tenantId, name: 'Gimnasio Test', currency: 'CRC', grace_days: 3 },
+          memberRow: row,
+        };
+      },
+      async createMemberInviteToken(_ctx, invite) {
+        inviteTokens.push(invite);
+      },
+      async listStaff() {
+        return [
+          {
+            id: IDS.trainer1,
+            full_name: 'Entrenador Uno',
+            email: 'trainer@gym.fit',
+            role: 'trainer',
+            shift_status: 'on_duty',
+            branch_id: IDS.branch1,
+            active_clients_count: 1,
+          },
+          {
+            id: IDS.adminUser,
+            full_name: 'Admin Gym',
+            email: 'owner@gym.fit',
+            role: 'company_admin',
+            shift_status: 'off_duty',
+            branch_id: IDS.branch1,
+            active_clients_count: 0,
+          },
+        ];
+      },
       async listBranches() {
         return branches;
       },
@@ -142,8 +267,20 @@ describe('Fase 3 — Empresa (Multi-sede, CSV Formula Injection, Pagos Manuales,
         events.push(ev);
         return ev;
       },
-      async reassignPortfolio() {
-        return [IDS.clientProfile];
+      async reassignPortfolio(_ctx, { fromTrainerId, toTrainerId, clientProfileIds }) {
+        const updatedIds = [];
+        for (const cp of clientProfilesState) {
+          const matchesId =
+            !Array.isArray(clientProfileIds) ||
+            clientProfileIds.length === 0 ||
+            clientProfileIds.includes(cp.id);
+          if (cp.assigned_trainer_id === fromTrainerId && matchesId) {
+            cp.assigned_trainer_id = toTrainerId;
+            cp.portability_consent = false;
+            updatedIds.push(cp.id);
+          }
+        }
+        return updatedIds;
       },
     };
 
@@ -364,6 +501,9 @@ describe('Fase 3 — Empresa (Multi-sede, CSV Formula Injection, Pagos Manuales,
     expect(reassign.status).toBe(200);
     expect(reassign.body.dato.reassignedCount).toBe(1);
     expect(reassign.body.dato.privateNotesTransferred).toBe(false);
+    expect(reassign.body.dato.portabilityConsentReset).toBe(true);
+    expect(clientProfilesState[0].assigned_trainer_id).toBe(IDS.trainer2);
+    expect(clientProfilesState[0].portability_consent).toBe(false);
 
     // Validación: reasignación temporal sin endsAt -> 422
     const invalidReassign = await request(app)
@@ -376,5 +516,95 @@ describe('Fase 3 — Empresa (Multi-sede, CSV Formula Injection, Pagos Manuales,
       });
     expect(invalidReassign.status).toBe(422);
     expect(invalidReassign.body.error.codigo).toBe(ERROR_CODES.VALIDACION_FALLIDA);
+  });
+
+  test('Clientes administrativos (/company/members GET/POST) y Staff (/company/staff) respetan RBAC y privacidad', async () => {
+    // RBAC: trainer, client y kiosk reciben 403
+    for (const tok of [trainerToken, clientToken, kioskToken]) {
+      const deniedGet = await request(app)
+        .get('/api/v1/company/members')
+        .set('Authorization', `Bearer ${tok}`);
+      expect(deniedGet.status).toBe(403);
+
+      const deniedStaff = await request(app)
+        .get('/api/v1/company/staff')
+        .set('Authorization', `Bearer ${tok}`);
+      expect(deniedStaff.status).toBe(403);
+    }
+
+    // GET /company/members
+    const listRes = await request(app)
+      .get('/api/v1/company/members')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.datos).toHaveLength(2);
+    expect(listRes.body.dato.summary).toEqual({
+      total: 2,
+      upToDate: 1,
+      inGrace: 1,
+      overdue: 0,
+      unassigned: 1,
+    });
+    expect(listRes.body.datos[0]).toMatchObject({
+      id: IDS.clientProfile,
+      fullName: 'Ana Gómez',
+      paymentStatus: 'up_to_date',
+      assignedTrainerId: IDS.trainer1,
+    });
+    expect(listRes.body.datos[0].membershipEndsAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(listRes.body.datos[0].validUntil).toBe(listRes.body.datos[0].membershipEndsAt);
+    expect(listRes.body.datos[1].membershipEndsAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(listRes.body.datos[0].privateNotes).toBeUndefined();
+    expect(listRes.body.datos[0].inbody).toBeUndefined();
+
+    // POST /company/members (nuevo usuario con entrenador asignado y periodo inicial)
+    const futureDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const createRes = await request(app)
+      .post('/api/v1/company/members')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        fullName: 'Sofía Castro',
+        nationalId: '1-4444-4444',
+        phone: '+506 8899-1122',
+        email: 'sofia@gym.fit',
+        assignedTrainerId: IDS.trainer1,
+        membershipEndsAt: futureDate,
+        paymentStatus: 'up_to_date',
+      });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.dato.member).toMatchObject({
+      fullName: 'Sofía Castro',
+      nationalId: '1-4444-4444',
+      onboardingState: 'day_zero',
+      assignedTrainerId: IDS.trainer1,
+      paymentStatus: 'up_to_date',
+      membershipEndsAt: futureDate,
+    });
+    expect(createRes.body.dato.activationLink).toContain('/activate/sem_pwa_v1.');
+
+    // POST /company/members vinculando usuario existente por email
+    const linkRes = await request(app)
+      .post('/api/v1/company/members')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        fullName: 'Usuario Existente',
+        nationalId: '1-3333-3333',
+        email: 'existente@gym.fit',
+      });
+    expect(linkRes.status).toBe(201);
+    expect(linkRes.body.dato.member.userId).toBe('eaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+
+    // GET /company/staff
+    const staffRes = await request(app)
+      .get('/api/v1/company/staff')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(staffRes.status).toBe(200);
+    expect(staffRes.body.datos).toHaveLength(2);
+    expect(staffRes.body.dato.items[0]).toMatchObject({
+      id: IDS.trainer1,
+      fullName: 'Entrenador Uno',
+      role: 'trainer',
+      activeClientsCount: 1,
+    });
   });
 });

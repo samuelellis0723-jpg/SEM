@@ -91,11 +91,10 @@ export function SuperAdminEstudioMarcaPagina() {
     setErrorAccion(null);
     try {
       const respuesta = await publicarMarcaTenant(tenantId, {
-        cssTokens,
-        feColorMatrix,
-        mode,
-        slug,
-        logoUrl: '/icons/sem-icon.svg',
+        primaryHex: hexValido,
+        themeMode: mode,
+        autoAdjust: false,
+        logoStoragePath: '/icons/sem-icon.svg',
       });
       const urlActivacion =
         respuesta?.dato?.activationUrl ||
@@ -128,7 +127,8 @@ export function SuperAdminEstudioMarcaPagina() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="sem-serif text-3xl text-ink">{t('superAdmin.marca.titulo')}</h1>
+          <p className="sem-meta text-xs font-semibold text-accent">IDENTIDAD · OKLCH & WCAG AA</p>
+          <h1 className="sem-serif mt-0.5 text-3xl text-ink">{t('superAdmin.marca.titulo')}</h1>
           <p className="mt-1 text-sm text-muted">{t('superAdmin.marca.subtitulo')}</p>
         </div>
         <SelloHanko tono="neutro">{t('superAdmin.marca.candadoDiseno')}</SelloHanko>

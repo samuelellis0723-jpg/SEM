@@ -51,7 +51,7 @@ export function ModalAccesible({ abierto, onCerrar, titulo, descripcion, childre
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(25,25,21,0.56)] p-4 backdrop-blur-[3px]"
       onClick={(evento) => {
         if (evento.target === evento.currentTarget && typeof onCerrar === 'function') {
           onCerrar();
@@ -65,7 +65,7 @@ export function ModalAccesible({ abierto, onCerrar, titulo, descripcion, childre
         aria-labelledby={idTitulo}
         aria-describedby={descripcion ? idDescripcion : undefined}
         tabIndex={-1}
-        className="w-full max-w-lg rounded-2xl border border-line bg-surface p-6 text-ink shadow-xl outline-none"
+        className="w-full max-w-lg rounded-[20px] border border-line bg-surface p-6 text-ink shadow-[0_24px_60px_rgba(37,37,32,0.34)] outline-none"
       >
         <div className="flex items-start justify-between gap-4">
           <div>

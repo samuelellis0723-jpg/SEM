@@ -11,8 +11,91 @@ const uuidLike = z
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'UUID inválido');
 
 const clientIdParam = z.object({ clientId: uuidLike });
+const callIdParam = z.object({ callId: uuidLike });
 const noteParams = z.object({ clientId: uuidLike, noteId: uuidLike });
 const idParam = z.object({ id: uuidLike });
+const mesocycleIdParam = z.object({ mesocycleId: uuidLike });
+const mesocycleWeekParams = z.object({ mesocycleId: uuidLike, weekId: uuidLike });
+const mesocycleDayParams = z.object({ mesocycleId: uuidLike, dayId: uuidLike });
+
+const releaseQueueSchema = z
+  .object({
+    targetTrainerId: uuidLike.optional().nullable(),
+  })
+  .optional()
+  .default({});
+
+const completeQueueSchema = z
+  .object({
+    microStamp: z.string().trim().max(60).optional().nullable(),
+    stamp: z.string().trim().max(60).optional().nullable(),
+  })
+  .optional()
+  .default({});
+
+const stampQueueSchema = z
+  .object({
+    microStamp: z.string().trim().min(1).max(60).optional(),
+    stamp: z.string().trim().min(1).max(60).optional(),
+  })
+  .refine((data) => Boolean(data.microStamp || data.stamp), {
+    message: 'microStamp es obligatorio.',
+  });
+
+const createMesocycleSchema = z.object({
+  clientProfileId: uuidLike,
+  title: z.string().trim().min(2).max(180),
+  phase: z
+    .enum(['adaptation', 'progression', 'strength_pr', 'ramp_return', 'maintenance'])
+    .optional()
+    .default('adaptation'),
+  durationWeeks: z.coerce.number().int().min(1).max(12).optional().default(4),
+  daysPerWeek: z.coerce.number().int().min(1).max(7).optional().default(3),
+  goal: z.string().trim().max(500).optional(),
+  approvalStatus: z.enum(['draft', 'ai_proposal']).optional().default('draft'),
+});
+
+const createWeekDaySchema = z.object({
+  dayNumber: z.coerce.number().int().min(1).max(7).optional(),
+  dayIndex: z.coerce.number().int().min(1).max(7).optional(),
+  title: z.string().trim().min(1).max(180),
+  focusLabel: z.string().trim().max(120).optional().nullable(),
+  targetMuscleGroups: z.array(z.string().trim()).optional(),
+});
+
+const updateDayExerciseItemSchema = z.object({
+  id: uuidLike.optional(),
+  routineExerciseId: uuidLike.optional(),
+  exerciseId: uuidLike,
+  sortOrder: z.coerce.number().int().min(1).optional(),
+  orderIndex: z.coerce.number().int().min(1).optional(),
+  sets: z.coerce.number().int().min(1).max(20).optional().default(3),
+  reps: z.union([z.string().trim().min(1).max(40), z.coerce.number().int().min(1)]).optional().default('10-12'),
+  targetWeightKg: z.coerce.number().min(0).optional().nullable(),
+  restSeconds: z.coerce.number().int().min(0).max(600).optional().nullable(),
+  rir: z.coerce.number().int().min(0).max(5).optional().nullable(),
+  trainerLocked: z.boolean().optional().default(false),
+  whyNote: z.string().trim().max(1000).optional().nullable(),
+  alternativeExerciseId: uuidLike.optional().nullable(),
+});
+
+const warmupProtocolItemSchema = z.object({
+  id: z.string().trim().max(120).optional(),
+  exerciseId: uuidLike.optional().nullable(),
+  name: z.string().trim().min(1).max(180),
+  sets: z.coerce.number().int().min(1).max(10).optional().default(2),
+  reps: z.union([z.string().trim().min(1).max(40), z.coerce.number().int().min(1)]).optional().default('10'),
+  cue: z.string().trim().max(500).optional().nullable(),
+  primaryMuscle: z.string().trim().max(80).optional().nullable(),
+  gifUrl: z.string().trim().max(500).optional().nullable(),
+});
+
+const updateMesocycleDaySchema = z.object({
+  title: z.string().trim().min(1).max(180).optional(),
+  focusLabel: z.string().trim().max(120).optional().nullable(),
+  exercises: z.array(updateDayExerciseItemSchema).optional(),
+  warmupProtocol: z.array(warmupProtocolItemSchema).optional(),
+});
 
 const createPrivateNoteSchema = z.object({
   noteText: z.string().trim().min(1).max(5000),
@@ -22,6 +105,10 @@ const createPrivateNoteSchema = z.object({
 const createInBodySchema = z.object({
   sourceMode: z.enum(['manual', 'ai_extracted_confirmed']).optional().default('manual'),
   sourceFileStoragePath: z.string().trim().max(500).optional(),
+  fileBase64: z.string().min(8).optional(),
+  declaredMimeType: z
+    .enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+    .optional(),
   weightLb: z.coerce.number().positive().optional().nullable(),
   bodyFatPct: z.coerce.number().min(0).max(100).optional().nullable(),
   skeletalMuscleLb: z.coerce.number().positive().optional().nullable(),
@@ -91,11 +178,48 @@ const animationRequestSchema = z.object({
   technicalNotes: z.string().trim().max(1500).optional(),
 });
 
-function createTrainerRouter({ biomechanicsService, routineService } = {}) {
+function createTrainerRouter({ biomechanicsService, routineService, trainerService } = {}) {
   const router = Router();
-  const controller = createTrainerController(biomechanicsService, routineService);
+  const controller = createTrainerController(biomechanicsService, routineService, trainerService);
 
   router.use(authenticate);
+
+  // Portal Entrenador (cola FIFO, piso en vivo, cartera de clientes, buzón IA/alertas y citas)
+  router.get('/queue', requireRoles('trainer', 'company_admin'), controller.getQueue);
+  router.post(
+    '/queue/:callId/claim',
+    requireRoles('trainer', 'company_admin'),
+    validate({ params: callIdParam }),
+    controller.claimQueueCall
+  );
+  router.post(
+    '/queue/:callId/release',
+    requireRoles('trainer', 'company_admin'),
+    validate({ params: callIdParam, body: releaseQueueSchema }),
+    controller.releaseQueueCall
+  );
+  router.post(
+    '/queue/:callId/complete',
+    requireRoles('trainer', 'company_admin'),
+    validate({ params: callIdParam, body: completeQueueSchema }),
+    controller.completeQueueCall
+  );
+  router.post(
+    '/queue/:callId/stamp',
+    requireRoles('trainer', 'company_admin'),
+    validate({ params: callIdParam, body: stampQueueSchema }),
+    controller.stampQueueCall
+  );
+  router.get('/floor/live', requireRoles('trainer', 'company_admin'), controller.getLiveFloor);
+  router.get('/clients', requireRoles('trainer', 'company_admin'), controller.listClients);
+  router.get(
+    '/clients/:clientId/profile',
+    requireRoles('trainer', 'company_admin'),
+    validate({ params: clientIdParam }),
+    controller.getClientProfile
+  );
+  router.get('/inbox', requireRoles('trainer', 'company_admin'), controller.getInbox);
+  router.get('/appointments', requireRoles('trainer', 'company_admin'), controller.listAppointments);
 
   // Notas privadas del entrenador (estrictamente solo trainer titular; 403 a todos los demás)
   router.get(
@@ -186,6 +310,38 @@ function createTrainerRouter({ biomechanicsService, routineService } = {}) {
     requireRoles('trainer', 'client'),
     validate({ body: animationRequestSchema }),
     controller.requestAnimation
+  );
+
+  // Mesociclos (consulta, creación manual/propuesta, días/ejercicios, aprobación y descarte)
+  router.get(
+    '/mesocycles/:mesocycleId',
+    requireRoles('trainer'),
+    validate({ params: mesocycleIdParam }),
+    controller.getMesocycle
+  );
+  router.post(
+    '/mesocycles',
+    requireRoles('trainer'),
+    validate({ body: createMesocycleSchema }),
+    controller.createMesocycle
+  );
+  router.post(
+    '/mesocycles/:mesocycleId/weeks/:weekId/days',
+    requireRoles('trainer'),
+    validate({ params: mesocycleWeekParams, body: createWeekDaySchema }),
+    controller.addWeekDay
+  );
+  router.patch(
+    '/mesocycles/:mesocycleId/days/:dayId',
+    requireRoles('trainer'),
+    validate({ params: mesocycleDayParams, body: updateMesocycleDaySchema }),
+    controller.updateMesocycleDay
+  );
+  router.post(
+    '/mesocycles/:mesocycleId/discard',
+    requireRoles('trainer'),
+    validate({ params: mesocycleIdParam }),
+    controller.discardMesocycle
   );
 
   // Aprobación humana de mesociclo (ai_proposal -> approved_by_trainer; desbloquea Día 0)

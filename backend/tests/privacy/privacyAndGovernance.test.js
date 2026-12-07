@@ -46,9 +46,15 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
   let profileState;
   let mesocyclesStore;
 
+  let storageAdapter;
+  let uploadedBuffers;
+  let secondClientToken;
+  let secondClientProfile;
+
   beforeEach(() => {
     aiUsageLogs = [];
     mesocyclesStore = new Map();
+    uploadedBuffers = [];
     const notesStore = [];
     const inbodyStore = [];
     const photosStore = [];
@@ -68,6 +74,19 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
       blocked_patterns_json: [],
       portability_consent: false,
       last_attendance_at: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    secondClientProfile = {
+      id: 'f9999999-9999-4999-8999-999999999999',
+      tenant_id: IDS.tenantId,
+      user_id: 'faaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      assigned_trainer_id: IDS.trainerOwner,
+      primary_goal: 'Resistencia',
+      onboarding_state: 'active',
+      medical_flags_json: {},
+      blocked_patterns_json: [],
+      portability_consent: false,
+      last_attendance_at: new Date().toISOString(),
     };
 
     const catalog = [
@@ -109,10 +128,14 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
 
     const bioRepo = {
       async findClientProfile(_ctx, id) {
-        return id === IDS.clientProfile ? profileState : null;
+        if (id === IDS.clientProfile) return profileState;
+        if (id === secondClientProfile.id) return secondClientProfile;
+        return null;
       },
       async findClientProfileByUserId(_ctx, userId) {
-        return userId === IDS.clientUser ? profileState : null;
+        if (userId === IDS.clientUser) return profileState;
+        if (userId === secondClientProfile.user_id) return secondClientProfile;
+        return null;
       },
       async updatePortabilityConsent(_ctx, { consent }) {
         profileState.portability_consent = Boolean(consent);
@@ -146,7 +169,11 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
         return inbodyStore;
       },
       async insertInBodyRecord(_ctx, data) {
-        const rec = { id: crypto.randomUUID(), ...data };
+        const rec = {
+          id: crypto.randomUUID(),
+          ...data,
+          source_file_storage_path: data.sourceFileStoragePath || null,
+        };
         inbodyStore.push(rec);
         return rec;
       },
@@ -186,7 +213,11 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
       },
     };
 
-    const storageAdapter = {
+    storageAdapter = {
+      async uploadPrivateBuffer(bucket, objectPath, buffer, contentType) {
+        uploadedBuffers.push({ bucket, objectPath, buffer, contentType });
+        return { bucket, path: objectPath };
+      },
       async createSignedPrivateUrl(bucket, objectPath, expiresInSec) {
         return {
           bucket,
@@ -212,10 +243,14 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
         return reqItem;
       },
       async findClientProfile(_ctx, id) {
-        return id === IDS.clientProfile ? profileState : null;
+        if (id === IDS.clientProfile) return profileState;
+        if (id === secondClientProfile.id) return secondClientProfile;
+        return null;
       },
       async findClientProfileByUserId(_ctx, userId) {
-        return userId === IDS.clientUser ? profileState : null;
+        if (userId === IDS.clientUser) return profileState;
+        if (userId === secondClientProfile.user_id) return secondClientProfile;
+        return null;
       },
       async findLatestAnthropometry() {
         return { lever_lower_vs_upper: null, lever_arms_vs_torso: null, lever_neck_profile: null };
@@ -288,6 +323,13 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
 
     clientToken = signAccessToken({
       sub: IDS.clientUser,
+      activeTenantId: IDS.tenantId,
+      activeBranchId: IDS.branchId,
+      role: 'client',
+    }).token;
+
+    secondClientToken = signAccessToken({
+      sub: secondClientProfile.user_id,
       activeTenantId: IDS.tenantId,
       activeBranchId: IDS.branchId,
       role: 'client',
@@ -367,8 +409,26 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
     expect(uploadOk.status).toBe(201);
     expect(uploadOk.body.dato.exifStripped).toBe(true);
     expect(uploadOk.body.dato.aiProcessingForbidden).toBe(true);
+    expect(uploadedBuffers).toHaveLength(1);
+    expect(uploadedBuffers[0].bucket).toBe('sem-progress-photos-private');
+    expect(uploadedBuffers[0].buffer.includes(Buffer.from('Exif'))).toBe(false);
 
-    // 3. Listado devuelve Signed URL acotada a 60-300 s + Cache-Control: no-store
+    // 3. Sin consentimiento de portabilidad, entrenador recibe 403 al listar fotos
+    const listBeforeConsent = await request(app)
+      .get(`/api/v1/trainer/clients/${IDS.clientProfile}/progress-photos`)
+      .set('Authorization', `Bearer ${trainerOwnerToken}`);
+    expect(listBeforeConsent.status).toBe(403);
+    expect(listBeforeConsent.body.error.codigo).toBe(ERROR_CODES.SIN_PERMISO);
+
+    // 4. Consentimiento explícito de portabilidad por el cliente
+    const consentRes = await request(app)
+      .patch('/api/v1/client/portability-consent')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ consent: true });
+    expect(consentRes.status).toBe(200);
+    expect(consentRes.body.dato.portability_consent).toBe(true);
+
+    // 5. Listado tras consentimiento devuelve Signed URL acotada a 60-300 s + Cache-Control: no-store
     const listPhotos = await request(app)
       .get(`/api/v1/trainer/clients/${IDS.clientProfile}/progress-photos?expiresInSec=9999`)
       .set('Authorization', `Bearer ${trainerOwnerToken}`);
@@ -376,7 +436,7 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
     expect(listPhotos.headers['cache-control']).toContain('no-store');
     expect(listPhotos.body.dato.photos[0].expiresInSec).toBe(300);
 
-    // 4. Terceros (otro entrenador, admin, kiosk) reciben 403
+    // 6. Terceros (otro entrenador, admin, kiosk) reciben 403
     for (const forbiddenToken of [trainerOtherToken, adminToken, kioskToken]) {
       const denied = await request(app)
         .get(`/api/v1/trainer/clients/${IDS.clientProfile}/progress-photos`)
@@ -384,13 +444,36 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
       expect(denied.status).toBe(403);
     }
 
-    // 5. Consentimiento explícito de portabilidad por el cliente
-    const consentRes = await request(app)
-      .patch('/api/v1/client/portability-consent')
-      .set('Authorization', `Bearer ${clientToken}`)
-      .send({ consent: true });
-    expect(consentRes.status).toBe(200);
-    expect(consentRes.body.dato.portability_consent).toBe(true);
+    // 7. InBody valida magic bytes (PDF/JPEG/PNG/WebP), sube a bucket privado y listInBody entrega signedUrl sin ruta cruda
+    const fakePdf = await request(app)
+      .post(`/api/v1/trainer/clients/${IDS.clientProfile}/inbody`)
+      .set('Authorization', `Bearer ${trainerOwnerToken}`)
+      .send({
+        fileBase64: Buffer.from('NOT_A_REAL_PDF_FILE').toString('base64'),
+        declaredMimeType: 'application/pdf',
+        weightLb: 170,
+      });
+    expect(fakePdf.status).toBe(422);
+
+    const realPdf = await request(app)
+      .post(`/api/v1/trainer/clients/${IDS.clientProfile}/inbody`)
+      .set('Authorization', `Bearer ${trainerOwnerToken}`)
+      .send({
+        fileBase64: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n').toString('base64'),
+        declaredMimeType: 'application/pdf',
+        weightLb: 170.5,
+      });
+    expect(realPdf.status).toBe(201);
+    expect(uploadedBuffers.some((b) => b.bucket === 'sem-inbody-private')).toBe(true);
+
+    const listInBodyRes = await request(app)
+      .get(`/api/v1/trainer/clients/${IDS.clientProfile}/inbody`)
+      .set('Authorization', `Bearer ${trainerOwnerToken}`);
+    expect(listInBodyRes.status).toBe(200);
+    expect(listInBodyRes.headers['cache-control']).toContain('no-store');
+    expect(listInBodyRes.body.datos[0].source_file_storage_path).toBeUndefined();
+    expect(listInBodyRes.body.datos[0].signedUrl).toContain('sem-inbody-private');
+    expect(listInBodyRes.body.datos[0].expiresInSec).toBe(180);
   });
 
   test('IA-01 & IA-02 & PRIV-05: Prefiltro + ai_proposal + Día 0 + aprobación humana + bloqueo edición cliente + Modo Rampa $0', async () => {
@@ -418,6 +501,7 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
     expect(genRes.status).toBe(201);
     expect(genRes.body.dato.approvalStatus).toBe('ai_proposal');
     expect(genRes.body.dato.prefilterSummary.blockedCount).toBe(1);
+    expect(genRes.body.dato.mesocycle.weeks[0].days[0].warmup_protocol_json).toHaveLength(3);
     expect(JSON.stringify(genRes.body.dato.mesocycle)).not.toContain(IDS.exBlocked);
 
     const proposalId = genRes.body.dato.mesocycle.id;
@@ -569,5 +653,150 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
 
     // Telemetría IA registrada
     expect(aiUsageLogs.length).toBeGreaterThanOrEqual(4);
+  });
+
+  test('H-01: Cliente A recibe 403 SIN_PERMISO al intentar leer el mesociclo aprobado de Cliente B dentro del mismo tenant', async () => {
+    const genRes = await request(app)
+      .post('/api/v1/ai/routines/generate')
+      .set('Authorization', `Bearer ${trainerOwnerToken}`)
+      .send({ clientProfileId: secondClientProfile.id });
+    expect(genRes.status).toBe(201);
+    const mesoBId = genRes.body.dato.mesocycle.id;
+
+    const approveRes = await request(app)
+      .post(`/api/v1/trainer/mesocycles/${mesoBId}/approve`)
+      .set('Authorization', `Bearer ${trainerOwnerToken}`);
+    expect(approveRes.status).toBe(200);
+
+    // Propietario (Cliente B) sí puede leerlo
+    const ownerRead = await request(app)
+      .get(`/api/v1/client/mesocycles/${mesoBId}`)
+      .set('Authorization', `Bearer ${secondClientToken}`);
+    expect(ownerRead.status).toBe(200);
+
+    // Cliente A en el mismo tenant recibe 403 SIN_PERMISO (IDOR/BOLA cerrado)
+    const idorRead = await request(app)
+      .get(`/api/v1/client/mesocycles/${mesoBId}`)
+      .set('Authorization', `Bearer ${clientToken}`);
+    expect(idorRead.status).toBe(403);
+    expect(idorRead.body.error.codigo).toBe(ERROR_CODES.SIN_PERMISO);
+  });
+
+  test('M-03: En producción ignora overrides clínicos del body, limita a 10 req/min por entrenador y bloquea cuota de 50/día por tenant con 429', async () => {
+    let dbDailyUsage = 0;
+    const prodCatalog = [
+      {
+        id: IDS.exSafe1,
+        scope: 'global',
+        name_es: 'Prensa de piernas',
+        name_en: 'Leg Press',
+        primary_muscle_group: 'quads',
+        movement_pattern: 'knee_dominant',
+        equipment_type: 'machine',
+        contraindications_json: [],
+        is_active: true,
+      },
+      {
+        id: IDS.exBlocked,
+        scope: 'global',
+        name_es: 'Peso Muerto Convencional',
+        name_en: 'Conventional Deadlift',
+        primary_muscle_group: 'hamstrings',
+        movement_pattern: 'hip_hinge',
+        equipment_type: 'barbell',
+        contraindications_json: ['herniated_disc'],
+        is_active: true,
+      },
+    ];
+
+    const prodRoutineRepo = {
+      async findClientProfile() {
+        return {
+          ...profileState,
+          medical_flags_json: { herniated_disc: true },
+          blocked_patterns_json: ['hip_hinge'],
+        };
+      },
+      async listExercises() {
+        return prodCatalog;
+      },
+      async findLatestAnthropometry() {
+        return { lever_lower_vs_upper: null, lever_arms_vs_torso: null, lever_neck_profile: null };
+      },
+      async findLatestJointFlags() {
+        return ['lumbar_flexion_pain'];
+      },
+      async countDailyAiUsage() {
+        return dbDailyUsage;
+      },
+      async createMesocycleHierarchy(_ctx, data) {
+        return { id: crypto.randomUUID(), ...data };
+      },
+      async logAiUsage(_ctx, entry) {
+        if (entry.status === 'success') dbDailyUsage += 1;
+        return entry;
+      },
+    };
+
+    const prodConfig = {
+      IS_PRODUCTION: true,
+      NODE_ENV: 'production',
+      AI_DAILY_TENANT_LIMIT: 50,
+      FRONTEND_ORIGINS: ['http://localhost:5173'],
+    };
+
+    const prodRoutineService = createRoutineService({ repo: prodRoutineRepo, config: prodConfig });
+    const prodApp = createApp(prodConfig, { routineService: prodRoutineService });
+
+    // 1. En producción, req.body intenta vaciar medicalFlags/jointFlags e inyectar un catálogo falso sin contraindicaciones -> ignorado
+    const overrideRes = await request(prodApp)
+      .post('/api/v1/ai/routines/generate')
+      .set('Authorization', `Bearer ${trainerOwnerToken}`)
+      .send({
+        clientProfileId: IDS.clientProfile,
+        medicalFlags: {},
+        jointFlags: [],
+        anthropometry: { lever_lower_vs_upper: 'long_femur' },
+        catalog: [
+          {
+            id: IDS.exBlocked,
+            name_es: 'Peso Muerto Hackeado',
+            movement_pattern: 'hip_hinge',
+            contraindications_json: [],
+          },
+        ],
+      });
+    expect(overrideRes.status).toBe(201);
+    expect(overrideRes.body.dato.prefilterSummary.blockedCount).toBe(1);
+    expect(JSON.stringify(overrideRes.body.dato.mesocycle)).not.toContain(IDS.exBlocked);
+
+    // 2. Cuota diaria de 50/día por tenant -> al llegar a 50, la siguiente falla con 429 CUOTA_IA_EXCEDIDA
+    dbDailyUsage = 50;
+    const quotaRes = await request(prodApp)
+      .post('/api/v1/ai/routines/generate')
+      .set('Authorization', `Bearer ${trainerOwnerToken}`)
+      .send({ clientProfileId: IDS.clientProfile });
+    expect(quotaRes.status).toBe(429);
+    expect(quotaRes.body.error.codigo).toBe(ERROR_CODES.CUOTA_IA_EXCEDIDA);
+
+    // 3. Rate-limit de 10 req/min por entrenador -> la 11.ª petición en la misma ventana responde 429 LIMITE_EXCEDIDO
+    dbDailyUsage = 0;
+    const rateLimitedApp = createApp(
+      { IS_PRODUCTION: false, AI_DAILY_TENANT_LIMIT: 50 },
+      { routineService: createRoutineService({ repo: prodRoutineRepo }) }
+    );
+    for (let i = 0; i < 10; i += 1) {
+      const ok = await request(rateLimitedApp)
+        .post('/api/v1/ai/inbody/extract')
+        .set('Authorization', `Bearer ${trainerOwnerToken}`)
+        .send({ rawText: 'Weight: 170 lb Body Fat: 15%' });
+      expect(ok.status).toBe(200);
+    }
+    const eleventh = await request(rateLimitedApp)
+      .post('/api/v1/ai/inbody/extract')
+      .set('Authorization', `Bearer ${trainerOwnerToken}`)
+      .send({ rawText: 'Weight: 170 lb Body Fat: 15%' });
+    expect(eleventh.status).toBe(429);
+    expect(eleventh.body.error.codigo).toBe(ERROR_CODES.LIMITE_EXCEDIDO);
   });
 });

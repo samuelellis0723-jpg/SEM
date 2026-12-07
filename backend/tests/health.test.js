@@ -1,7 +1,10 @@
+const fs = require('fs');
+const path = require('path');
 const https = require('https');
 const request = require('supertest');
 
-const { app } = require('../src/app');
+const { app, createApp } = require('../src/app');
+const { formatProcessErrorLog } = require('../src/server');
 const { ERROR_CODES, errorHandler } = require('../src/utils/errors');
 
 describe('Infraestructura base SEM Backend', () => {
@@ -100,5 +103,50 @@ describe('Infraestructura base SEM Backend', () => {
     expect(() =>
       https.get({ hostname: 'api.anthropic.com', path: '/v1/messages' })
     ).toThrow(/MOCK_AI_MODE.*api\.anthropic\.com/);
+  });
+
+  test('M-01: Helmet configura CSP explícita con orígenes Supabase/WS y activa trust proxy en producción', async () => {
+    const prodApp = createApp({
+      NODE_ENV: 'production',
+      IS_PRODUCTION: true,
+      FRONTEND_ORIGIN: 'https://app.sem.fit',
+      FRONTEND_ORIGINS: ['https://app.sem.fit'],
+      SUPABASE_URL: 'https://demo-proj.supabase.co',
+      PUBLIC_API_URL: 'https://api.sem.fit',
+      MOCK_AI_MODE: false,
+    });
+
+    expect(prodApp.get('trust proxy')).toBe(1);
+
+    const res = await request(prodApp).get('/health');
+    expect(res.status).toBe(200);
+    const csp = res.headers['content-security-policy'];
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain('https://demo-proj.supabase.co');
+    expect(csp).toContain('wss://api.sem.fit');
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
+  });
+
+  test('L-01: .env.example existe sin secretos reales y formatProcessErrorLog genera JSON limpio', () => {
+    const envExamplePath = path.resolve(__dirname, '../.env.example');
+    expect(fs.existsSync(envExamplePath)).toBe(true);
+    const envContent = fs.readFileSync(envExamplePath, 'utf8');
+    expect(envContent).toContain('DATABASE_URL=');
+    expect(envContent).toContain('DATABASE_SSL_CA=');
+    expect(envContent).toContain('JWT_ACCESS_SECRET=');
+    expect(envContent).toContain('AI_DAILY_TENANT_LIMIT=50');
+    expect(envContent).not.toMatch(/sk-ant-api/);
+
+    const formatted = JSON.parse(
+      formatProcessErrorLog('unhandled_rejection', new Error('Fallo de prueba'))
+    );
+    expect(formatted).toEqual({
+      event: 'unhandled_rejection',
+      service: 'sem-backend',
+      name: 'Error',
+      message: 'Fallo de prueba',
+    });
   });
 });

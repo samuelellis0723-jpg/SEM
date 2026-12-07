@@ -98,50 +98,15 @@ function extractBearerOrCookieToken(req) {
   return null;
 }
 
-function authenticate(req, _res, next) {
-  const token = extractBearerOrCookieToken(req);
-  if (!token) {
-    return next(
-      new ErrorAplicacion({
-        statusCode: 401,
-        codigo: ERROR_CODES.NO_AUTENTICADO,
-        mensaje: 'Se requiere autenticación para acceder a este recurso.',
-      })
-    );
-  }
-
-  let decoded;
-  try {
-    decoded = jwt.verify(token, getAccessSecret(), {
-      algorithms: [JWT_ALGORITHM],
-    });
-  } catch (err) {
-    if (err && err.name === 'TokenExpiredError') {
-      return next(
-        new ErrorAplicacion({
-          statusCode: 401,
-          codigo: ERROR_CODES.TOKEN_EXPIRADO,
-          mensaje: 'La sesión ha expirado. Renueva el token de acceso.',
-        })
-      );
-    }
-    return next(
-      new ErrorAplicacion({
-        statusCode: 401,
-        codigo: ERROR_CODES.NO_AUTENTICADO,
-        mensaje: 'Token de acceso inválido.',
-      })
-    );
-  }
+function buildAuthFromToken(req, token) {
+  const decoded = jwt.verify(token, getAccessSecret(), {
+    algorithms: [JWT_ALGORITHM],
+  });
 
   if (decoded.scope === KIOSK_SCOPE && isKioskJtiRevoked(decoded.jti)) {
-    return next(
-      new ErrorAplicacion({
-        statusCode: 401,
-        codigo: ERROR_CODES.NO_AUTENTICADO,
-        mensaje: 'La sesión del Modo Recepción fue bloqueada.',
-      })
-    );
+    const err = new Error('REVOKED_KIOSK');
+    err.code = 'REVOKED_KIOSK';
+    throw err;
   }
 
   const tenantId = decoded.activeTenantId || decoded.tenantId || null;
@@ -156,16 +121,12 @@ function authenticate(req, _res, next) {
     headerTenantId.trim() !== tenantId &&
     !decoded.isSuperAdmin
   ) {
-    return next(
-      new ErrorAplicacion({
-        statusCode: 403,
-        codigo: ERROR_CODES.SIN_PERMISO,
-        mensaje: 'El encabezado X-Tenant-Id no coincide con el espacio de trabajo activo.',
-      })
-    );
+    const err = new Error('TENANT_MISMATCH');
+    err.code = 'TENANT_MISMATCH';
+    throw err;
   }
 
-  req.auth = Object.freeze({
+  return Object.freeze({
     userId: decoded.sub,
     email: decoded.email || null,
     tenantId,
@@ -176,7 +137,73 @@ function authenticate(req, _res, next) {
     isSuperAdmin: decoded.isSuperAdmin === true && decoded.scope !== KIOSK_SCOPE,
     jti: decoded.jti || null,
   });
+}
 
+function authenticate(req, _res, next) {
+  const token = extractBearerOrCookieToken(req);
+  if (!token) {
+    return next(
+      new ErrorAplicacion({
+        statusCode: 401,
+        codigo: ERROR_CODES.NO_AUTENTICADO,
+        mensaje: 'Se requiere autenticación para acceder a este recurso.',
+      })
+    );
+  }
+
+  try {
+    req.auth = buildAuthFromToken(req, token);
+    return next();
+  } catch (err) {
+    if (err && err.name === 'TokenExpiredError') {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 401,
+          codigo: ERROR_CODES.TOKEN_EXPIRADO,
+          mensaje: 'La sesión ha expirado. Renueva el token de acceso.',
+        })
+      );
+    }
+    if (err && err.code === 'REVOKED_KIOSK') {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 401,
+          codigo: ERROR_CODES.NO_AUTENTICADO,
+          mensaje: 'La sesión del Modo Recepción fue bloqueada.',
+        })
+      );
+    }
+    if (err && err.code === 'TENANT_MISMATCH') {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 403,
+          codigo: ERROR_CODES.SIN_PERMISO,
+          mensaje: 'El encabezado X-Tenant-Id no coincide con el espacio de trabajo activo.',
+        })
+      );
+    }
+    return next(
+      new ErrorAplicacion({
+        statusCode: 401,
+        codigo: ERROR_CODES.NO_AUTENTICADO,
+        mensaje: 'Token de acceso inválido.',
+      })
+    );
+  }
+}
+
+function optionalAuthenticate(req, _res, next) {
+  const token = extractBearerOrCookieToken(req);
+  if (!token) {
+    req.auth = null;
+    return next();
+  }
+
+  try {
+    req.auth = buildAuthFromToken(req, token);
+  } catch {
+    req.auth = null;
+  }
   return next();
 }
 
@@ -303,6 +330,83 @@ function requireKioskScope(req, _res, next) {
   return next();
 }
 
+const MUTATING_HTTP_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function isLocalDevelopmentOrigin(origin) {
+  try {
+    const parsed = new URL(origin);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function buildAllowedOriginsSet(config = env) {
+  const list = Array.isArray(config?.FRONTEND_ORIGINS)
+    ? config.FRONTEND_ORIGINS
+    : String(config?.FRONTEND_ORIGIN || '')
+        .split(',')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0 && item !== '*');
+  return new Set(list);
+}
+
+/**
+ * Defensa ligera anti-CSRF basada en Origin para peticiones mutables
+ * autenticadas exclusivamente por cookie (sin cabecera Authorization: Bearer).
+ */
+function createOriginProtectionMiddleware(config = env) {
+  const allowedOrigins = buildAllowedOriginsSet(config);
+  const isProd = Boolean(config?.IS_PRODUCTION || config?.NODE_ENV === 'production');
+
+  return (req, _res, next) => {
+    if (!MUTATING_HTTP_METHODS.has(String(req.method || '').toUpperCase())) {
+      return next();
+    }
+
+    const authHeader = req.get('authorization') || '';
+    const hasBearer =
+      authHeader.startsWith('Bearer ') && authHeader.slice(7).trim().length > 0;
+    const hasAuthCookie = Boolean(
+      (req.cookies &&
+        typeof req.cookies.sem_access === 'string' &&
+        req.cookies.sem_access.length > 0) ||
+        (req.cookies &&
+          typeof req.cookies.sem_refresh === 'string' &&
+          req.cookies.sem_refresh.length > 0)
+    );
+
+    if (hasBearer || !hasAuthCookie) {
+      return next();
+    }
+
+    const origin = req.get('origin');
+    if (!origin) {
+      return next();
+    }
+
+    const trimmedOrigin = origin.trim();
+    const isAllowed =
+      allowedOrigins.has(trimmedOrigin) ||
+      (!isProd && isLocalDevelopmentOrigin(trimmedOrigin));
+
+    if (!isAllowed) {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 403,
+          codigo: ERROR_CODES.ORIGEN_NO_PERMITIDO,
+          mensaje: 'Origen no permitido para operaciones mutables autenticadas por cookie.',
+        })
+      );
+    }
+
+    return next();
+  };
+}
+
 /**
  * Construye el contexto RLS para `withTenantTransaction`.
  * Mapea `reception_kiosk` al rol SQL `receptionist` definido en pool.js.
@@ -335,9 +439,12 @@ module.exports = {
   isKioskJtiRevoked,
   clearRevokedKioskJtis,
   authenticate,
+  optionalAuthenticate,
   requireSuperAdmin,
   requireRoles,
   requireKioskOrRoles,
   requireKioskScope,
+  buildAllowedOriginsSet,
+  createOriginProtectionMiddleware,
   getTenantDbContext,
 };

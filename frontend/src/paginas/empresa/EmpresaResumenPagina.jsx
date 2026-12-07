@@ -1,6 +1,18 @@
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
+import { GraficaMembresiasDonut } from '../../componentes/empresa/GraficaMembresiasDonut.jsx';
 import { GraficaSaturacionSala } from '../../componentes/empresa/GraficaSaturacionSala.jsx';
+import { GraficaTendenciaSemanal } from '../../componentes/empresa/GraficaTendenciaSemanal.jsx';
+import { Boton } from '../../componentes/ui/Boton.jsx';
+import { ModalAccesible } from '../../componentes/ui/ModalAccesible.jsx';
+import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
+import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
+import {
+  listarMiembrosEmpresa,
+  listarPersonalEmpresa,
+  registrarMiembroEmpresa,
+} from '../../servicios/operacionServicio.js';
 
 const BLOQUES_DEFAULT = [
   { hora: '06:00', aforo: 34, entrenadoresEnTurno: 3, llamadosEnCola: 1 },
@@ -8,6 +20,141 @@ const BLOQUES_DEFAULT = [
   { hora: '17:00', aforo: 52, entrenadoresEnTurno: 3, llamadosEnCola: 4 },
   { hora: '19:00', aforo: 46, entrenadoresEnTurno: 3, llamadosEnCola: 2 },
 ];
+
+const MIEMBROS_INICIALES = [
+  {
+    id: 'm-res-1',
+    fullName: 'Camila Rojas Méndez',
+    cedula: '1-1452-0891',
+    phone: '8841-2204',
+    email: 'camila.rojas@correo.cr',
+    membershipStatus: 'al_dia',
+    validUntil: '2026-12-30',
+    assignedTrainerId: 'tr-1',
+    assignedTrainerName: 'Laura Jiménez',
+    onboardingState: 'active',
+  },
+  {
+    id: 'm-res-2',
+    fullName: 'Diego Vargas Mora',
+    cedula: '1-1620-0442',
+    phone: '8712-9033',
+    email: 'diego.vargas@correo.cr',
+    membershipStatus: 'en_gracia',
+    validUntil: '2026-12-06',
+    assignedTrainerId: 'tr-2',
+    assignedTrainerName: 'Carlos Navarro',
+    onboardingState: 'day_zero',
+  },
+  {
+    id: 'm-res-3',
+    fullName: 'Sofía Brenes Castro',
+    cedula: '2-0784-0119',
+    phone: '8903-4410',
+    email: 'sofia.brenes@correo.cr',
+    membershipStatus: 'al_dia',
+    validUntil: '2027-01-15',
+    assignedTrainerId: 'tr-1',
+    assignedTrainerName: 'Laura Jiménez',
+    onboardingState: 'active',
+  },
+  {
+    id: 'm-res-4',
+    fullName: 'Mateo Solano Quesada',
+    cedula: '1-1510-0327',
+    phone: '8654-7120',
+    email: 'mateo.solano@correo.cr',
+    membershipStatus: 'vencido',
+    validUntil: '2026-11-28',
+    assignedTrainerId: 'tr-2',
+    assignedTrainerName: 'Carlos Navarro',
+    onboardingState: 'day_zero',
+  },
+];
+
+const PERSONAL_INICIAL = [
+  { id: 'tr-1', fullName: 'Laura Jiménez', role: 'trainer' },
+  { id: 'tr-2', fullName: 'Carlos Navarro', role: 'trainer' },
+];
+
+const ES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MESES_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MESES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatearVencimiento(valor, esEn = false) {
+  const texto = String(valor || '').trim();
+  if (!texto || texto === '—') return '—';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(texto);
+  if (!match) return texto;
+  const [, anio, mes, dia] = match;
+  const idxMes = Number(mes) - 1;
+  if (idxMes < 0 || idxMes > 11) return `${anio}-${mes}-${dia}`;
+  const nombreMes = (esEn ? MESES_EN : MESES_ES)[idxMes];
+  return esEn ? `${nombreMes} ${dia}, ${anio}` : `${dia} ${nombreMes} ${anio}`;
+}
+
+function normalizarEstadoMembresia(miembro) {
+  const raw = String(
+    miembro?.membershipStatus ||
+      miembro?.paymentStatus ||
+      miembro?.paymentSemaphore ||
+      miembro?.estado ||
+      miembro?.status ||
+      'al_dia',
+  ).toLowerCase();
+
+  if (raw.includes('grac') || raw === 'amber' || raw === 'ambar') return 'en_gracia';
+  if (raw.includes('venc') || raw.includes('over') || raw.includes('expir') || raw === 'red' || raw === 'voided') {
+    return 'vencido';
+  }
+  return 'al_dia';
+}
+
+function normalizarMiembro(raw, mapaPersonal) {
+  const trainerId = raw.assignedTrainerId || raw.assigned_trainer_id || '';
+  const trainerObj = mapaPersonal.get(String(trainerId));
+  const estadoMembresia = normalizarEstadoMembresia(raw);
+  const onboarding = String(raw.onboardingState || raw.onboarding_state || raw.appState || '').toLowerCase();
+  const pendienteDiaCero =
+    onboarding === 'day_zero' ||
+    onboarding === 'dia_0' ||
+    raw.pendingDayZero === true ||
+    raw.hasApprovedMesocycle === false;
+
+  const vencimientoRaw =
+    raw.membershipEndsAt ||
+    raw.membership_ends_at ||
+    raw.periodEnd ||
+    raw.validUntil ||
+    raw.membershipExpiresAt ||
+    raw.fechaVencimiento ||
+    '';
+
+  return {
+    id: raw.id || raw.clientProfileId || raw.userId || `cli-${raw.cedula || raw.nationalId || Math.random()}`,
+    fullName: raw.fullName || raw.nombre || raw.name || 'Cliente SEM',
+    cedula: raw.cedula || raw.nationalId || raw.national_id || '—',
+    phone: raw.phone || raw.telefono || '—',
+    email: raw.email || raw.correo || '—',
+    membershipStatus: estadoMembresia,
+    validUntil: vencimientoRaw,
+    assignedTrainerId: trainerId,
+    assignedTrainerName:
+      raw.assignedTrainerName ||
+      raw.trainerName ||
+      trainerObj?.fullName ||
+      (trainerId ? 'Entrenador asignado' : 'Sin asignar'),
+    pendienteDiaCero,
+  };
+}
+
+function normalizarPersonal(raw) {
+  return {
+    id: raw.id || raw.userId || raw.staffId,
+    fullName: raw.fullName || raw.nombre || raw.name || 'Entrenador SEM',
+    role: raw.role || 'trainer',
+  };
+}
 
 export function EmpresaResumenPagina({
   estadoVista = 'success',
@@ -20,40 +167,229 @@ export function EmpresaResumenPagina({
   },
   alReintentar,
 }) {
-  const { te } = useEmpresaI18n();
-  useOutletContext?.();
+  const { idioma, te } = useEmpresaI18n();
+  const esEn = idioma === 'en';
+  const contexto = useOutletContext?.() || {};
+  const sedeActivaId = contexto?.sedeActivaId;
+
+  const busquedaId = useId();
+  const nombreId = useId();
+  const cedulaId = useId();
+  const telefonoId = useId();
+  const correoId = useId();
+  const vencimientoId = useId();
+  const entrenadorId = useId();
+
+  const [miembrosRaw, setMiembrosRaw] = useState(MIEMBROS_INICIALES);
+  const [personalRaw, setPersonalRaw] = useState(PERSONAL_INICIAL);
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState('todos');
+
+  const [modalAbierto, setModalAbierto] = useState(false);
+  const [formNombre, setFormNombre] = useState('');
+  const [formCedula, setFormCedula] = useState('');
+  const [formTelefono, setFormTelefono] = useState('');
+  const [formCorreo, setFormCorreo] = useState('');
+  const [formVencimiento, setFormVencimiento] = useState('2027-01-31');
+  const [formEntrenadorId, setFormEntrenadorId] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [errorRegistro, setErrorRegistro] = useState('');
+  const [enlaceActivacion, setEnlaceActivacion] = useState('');
+  const [copiadoOk, setCopiadoOk] = useState(false);
+
+  const cargarDatosEmpresa = useCallback(
+    async (signal) => {
+      const query = ES_UUID_RE.test(sedeActivaId || '') ? { branchId: sedeActivaId } : {};
+      const [respMiembros, respPersonal] = await Promise.all([
+        listarMiembrosEmpresa(query, { signal }).catch(() => null),
+        listarPersonalEmpresa({ signal }).catch(() => null),
+      ]);
+
+      const listaPersonal = extraerListaRespuesta(respPersonal, ['staff', 'items']);
+      if (listaPersonal.length > 0) {
+        const normalizados = listaPersonal.map(normalizarPersonal);
+        setPersonalRaw(normalizados);
+        setFormEntrenadorId((prev) => prev || String(normalizados[0]?.id || ''));
+      }
+
+      const listaMiembros = extraerListaRespuesta(respMiembros, ['members', 'items']);
+      if (listaMiembros.length > 0) {
+        setMiembrosRaw(listaMiembros);
+      }
+    },
+    [sedeActivaId],
+  );
+
+  useEffect(() => {
+    if (estadoVista !== 'success') return undefined;
+    const controlador = new AbortController();
+    cargarDatosEmpresa(controlador.signal);
+    return () => controlador.abort();
+  }, [estadoVista, cargarDatosEmpresa]);
+
+  const personal = useMemo(() => personalRaw.map(normalizarPersonal), [personalRaw]);
+
+  const mapaPersonal = useMemo(
+    () => new Map(personal.map((p) => [String(p.id), p])),
+    [personal],
+  );
+
+  const miembros = useMemo(
+    () => miembrosRaw.map((m) => normalizarMiembro(m, mapaPersonal)),
+    [miembrosRaw, mapaPersonal],
+  );
+
+  const conteoMembresias = useMemo(() => {
+    let alDia = 0;
+    let enGracia = 0;
+    let vencidos = 0;
+    for (const m of miembros) {
+      if (m.membershipStatus === 'en_gracia') enGracia += 1;
+      else if (m.membershipStatus === 'vencido') vencidos += 1;
+      else alDia += 1;
+    }
+    return { alDia, enGracia, vencidos };
+  }, [miembros]);
+
+  const miembrosFiltrados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return miembros.filter((m) => {
+      if (filtroEstado !== 'todos' && m.membershipStatus !== filtroEstado) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        m.fullName.toLowerCase().includes(q) ||
+        m.cedula.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q)
+      );
+    });
+  }, [miembros, busqueda, filtroEstado]);
 
   if (estadoVista === 'loading') {
     return (
-      <section role="status" className="rounded-lg border border-line bg-surface p-8 text-center">
+      <TarjetaWashi role="status" className="text-center">
         <p className="text-sm text-muted">{te('comun.cargando')}</p>
-      </section>
+      </TarjetaWashi>
     );
   }
 
   if (estadoVista === 'error') {
     return (
-      <section role="alert" className="rounded-lg border border-clinical-red/40 bg-surface p-8 text-center">
-        <h1 className="text-2xl text-ink">{te('comun.errorTitulo')}</h1>
+      <TarjetaWashi role="alert" className="border-clinical-red/40 text-center">
+        <h1 className="sem-serif text-2xl text-ink">{te('comun.errorTitulo')}</h1>
         <p className="mt-2 text-sm text-muted">{te('comun.errorDescripcion')}</p>
-        <button
-          type="button"
-          onClick={() => alReintentar?.()}
-          className="mt-4 min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
-        >
-          {te('comun.reintentar')}
-        </button>
-      </section>
+        <div className="mt-4 flex justify-center">
+          <Boton variante="acento" onClick={() => alReintentar?.()}>
+            {te('comun.reintentar')}
+          </Boton>
+        </div>
+      </TarjetaWashi>
     );
   }
 
   if (estadoVista === 'empty') {
     return (
-      <section role="status" className="rounded-lg border border-line bg-surface p-8 text-center">
-        <h1 className="text-2xl text-ink">{te('comun.vacioTitulo')}</h1>
+      <TarjetaWashi role="status" className="text-center">
+        <h1 className="sem-serif text-2xl text-ink">{te('comun.vacioTitulo')}</h1>
         <p className="mt-2 text-sm text-muted">{te('comun.vacioDescripcion')}</p>
-      </section>
+      </TarjetaWashi>
     );
+  }
+
+  async function manejarRegistrarCliente(evento) {
+    evento.preventDefault();
+    if (!formNombre.trim() || !formCedula.trim()) return;
+
+    setEnviando(true);
+    setErrorRegistro('');
+    setCopiadoOk(false);
+
+    const entrenadorSeleccionadoId = formEntrenadorId || personal[0]?.id || '';
+    const esUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      sedeActivaId || '',
+    );
+    const payload = {
+      fullName: formNombre.trim(),
+      cedula: formCedula.trim(),
+      nationalId: formCedula.trim(),
+      phone: formTelefono.trim(),
+      email: formCorreo.trim(),
+      validUntil: formVencimiento,
+      membershipExpiresAt: formVencimiento,
+      assignedTrainerId: entrenadorSeleccionadoId || undefined,
+      branchId: esUuid ? sedeActivaId : undefined,
+    };
+
+    try {
+      const resp = await registrarMiembroEmpresa(payload);
+      const dato = resp?.dato || resp || {};
+
+      const entrenadorObj = mapaPersonal.get(String(entrenadorSeleccionadoId));
+      const nuevoRegistro = {
+        id: dato.id || dato.clientProfileId || `cli-${Date.now()}`,
+        fullName: dato.fullName || payload.fullName,
+        cedula: dato.cedula || dato.nationalId || payload.cedula,
+        nationalId: dato.nationalId || dato.cedula || payload.nationalId,
+        phone: dato.phone || payload.phone || '—',
+        email: dato.email || payload.email || '—',
+        membershipStatus: 'al_dia',
+        membershipEndsAt: dato.membershipEndsAt || dato.validUntil || payload.validUntil,
+        validUntil: dato.membershipEndsAt || dato.validUntil || payload.validUntil,
+        assignedTrainerId: entrenadorSeleccionadoId,
+        assignedTrainerName: dato.assignedTrainerName || entrenadorObj?.fullName || 'Entrenador asignado',
+        onboardingState: 'day_zero',
+        pendingDayZero: true,
+      };
+
+      await cargarDatosEmpresa();
+      setMiembrosRaw((prev) => {
+        const idNuevo = String(nuevoRegistro.id || '');
+        const cedulaNueva = String(nuevoRegistro.nationalId || nuevoRegistro.cedula || '').trim();
+        const emailNuevo = String(nuevoRegistro.email || '').trim().toLowerCase();
+        const yaExiste = prev.some((item) => {
+          if (idNuevo && String(item.id || item.clientProfileId || '') === idNuevo) {
+            return true;
+          }
+          const cedulaItem = String(item.nationalId || item.cedula || '').trim();
+          if (cedulaNueva && cedulaNueva !== '—' && cedulaItem === cedulaNueva) {
+            return true;
+          }
+          const emailItem = String(item.email || item.correo || '').trim().toLowerCase();
+          if (emailNuevo && emailNuevo !== '—' && emailItem === emailNuevo) {
+            return true;
+          }
+          return false;
+        });
+        return yaExiste ? prev : [nuevoRegistro, ...prev];
+      });
+
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://app.sem.fit';
+      const tokenDemo = dato.activationToken || dato.token || `inv-${Date.now().toString(36)}`;
+      const linkFinal = dato.activationUrl || `${origin}/activar/${tokenDemo}`;
+      setEnlaceActivacion(linkFinal);
+
+      setFormNombre('');
+      setFormCedula('');
+      setFormTelefono('');
+      setFormCorreo('');
+    } catch (err) {
+      setErrorRegistro(
+        err?.mensaje || err?.message || (esEn ? 'Could not register member.' : 'No se pudo registrar al cliente.'),
+      );
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function copiarEnlaceActivacion() {
+    if (!enlaceActivacion) return;
+    try {
+      await navigator.clipboard?.writeText?.(enlaceActivacion);
+      setCopiadoOk(true);
+    } catch {
+      setCopiadoOk(true);
+    }
   }
 
   const kpis = [
@@ -62,58 +398,416 @@ export function EmpresaResumenPagina({
       valor: metricas.aforoActual,
       meta: te('resumen.kpiAforoMeta'),
       tono: 'text-accent',
+      dot: 'bg-accent',
     },
     {
       titulo: te('resumen.kpiEntrenadores'),
       valor: metricas.entrenadoresTurno,
       meta: te('resumen.kpiEntrenadoresMeta'),
       tono: 'text-olive',
+      dot: 'bg-olive',
     },
     {
       titulo: te('resumen.kpiRetencion'),
       valor: `+${metricas.reactivadosMes}`,
       meta: te('resumen.kpiRetencionMeta'),
       tono: 'text-ink',
+      dot: 'bg-ink',
     },
     {
       titulo: te('resumen.kpiMaquinas'),
       valor: metricas.maquinasReparacion,
       meta: te('resumen.kpiMaquinasMeta'),
       tono: 'text-amber',
+      dot: 'bg-amber',
     },
   ];
 
+  const filtrosEstado = [
+    { id: 'todos', etiqueta: esEn ? 'All' : 'Todos' },
+    { id: 'al_dia', etiqueta: esEn ? 'Up to date' : 'Al día' },
+    { id: 'en_gracia', etiqueta: esEn ? 'Grace period' : 'En gracia' },
+    { id: 'vencido', etiqueta: esEn ? 'Overdue' : 'Vencidos' },
+  ];
+
+  function pillEstado(estado) {
+    if (estado === 'en_gracia') {
+      return {
+        texto: esEn ? 'Grace period' : 'En gracia',
+        clases: 'border-[#B47B2B]/40 bg-[#B47B2B]/12 text-[#7D5318]',
+      };
+    }
+    if (estado === 'vencido') {
+      return {
+        texto: esEn ? 'Overdue' : 'Vencido',
+        clases: 'border-[#A52D23]/40 bg-[#A52D23]/12 text-[#8E231A]',
+      };
+    }
+    return {
+      texto: esEn ? 'Up to date' : 'Al día',
+      clases: 'border-[#45624A]/40 bg-[#45624A]/12 text-[#334B37]',
+    };
+  }
+
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl text-ink">{te('resumen.titulo')}</h1>
-        <p className="mt-1 text-sm text-muted">{te('resumen.subtitulo')}</p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="sem-meta text-xs font-semibold text-accent">
+            {esEn ? 'DAILY OPERATIONS' : 'OPERACIÓN DIARIA'}
+          </p>
+          <h1 className="sem-serif mt-0.5 text-3xl text-ink">{te('resumen.titulo')}</h1>
+          <p className="mt-1 text-sm text-muted">{te('resumen.subtitulo')}</p>
+        </div>
+
+        <Boton
+          variante="acento"
+          onClick={() => {
+            setEnlaceActivacion('');
+            setCopiadoOk(false);
+            setErrorRegistro('');
+            setModalAbierto(true);
+          }}
+        >
+          {esEn ? '+ Register new member' : '+ Registrar nuevo cliente'}
+        </Boton>
       </header>
 
-      <section aria-label={te('resumen.titulo')} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section
+        aria-label={te('resumen.titulo')}
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
+      >
         {kpis.map((kpi) => (
-          <article key={kpi.titulo} className="rounded-lg border border-line bg-surface p-5">
-            <p className="sem-meta text-xs text-muted">{kpi.titulo}</p>
-            <p className={`sem-tabular mt-2 font-serif text-3xl ${kpi.tono}`}>{kpi.valor}</p>
-            <p className="mt-1 text-xs text-muted">{kpi.meta}</p>
-          </article>
+          <TarjetaWashi
+            key={kpi.titulo}
+            as="article"
+            variante="compacta"
+            className="flex flex-col justify-between gap-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="sem-meta text-[11px] font-semibold text-muted">{kpi.titulo}</p>
+              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${kpi.dot}`} />
+            </div>
+            <p className={`sem-tabular font-serif text-3xl font-semibold ${kpi.tono}`}>
+              {kpi.valor}
+            </p>
+            <p className="text-xs text-muted">{kpi.meta}</p>
+          </TarjetaWashi>
         ))}
       </section>
 
+      {/* Panel de Gráficas Wabi-Sabi (SVG puro) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <GraficaMembresiasDonut
+          alDia={conteoMembresias.alDia}
+          enGracia={conteoMembresias.enGracia}
+          vencidos={conteoMembresias.vencidos}
+          idioma={idioma}
+        />
+        <GraficaTendenciaSemanal
+          reactivadosMes={metricas.reactivadosMes}
+          idioma={idioma}
+        />
+      </div>
+
       <GraficaSaturacionSala bloques={bloques} />
 
-      <section
-        aria-labelledby="retencion-pulso-titulo"
-        className="rounded-lg border border-line bg-surface p-6"
+      {/* Gestión Administrativa de Clientes (SIN datos físicos ni clínicos) */}
+      <TarjetaWashi as="section" aria-labelledby="resumen-clientes-titulo" className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="sem-meta text-[11px] font-semibold text-accent">
+              {esEn ? 'ADMINISTRATIVE DIRECTORY · NO CLINICAL DATA' : 'GESTIÓN ADMINISTRATIVA · SIN DATOS CLÍNICOS'}
+            </p>
+            <h2 id="resumen-clientes-titulo" className="sem-serif mt-0.5 text-2xl text-ink">
+              {esEn ? 'Members & Day 0 assignment' : 'Clientes y asignación inicial'}
+            </h2>
+            <p className="mt-1 text-xs text-muted">
+              {esEn
+                ? 'Administrative overview only (contact, membership status, and assigned trainer). Physical evaluations live privately in the trainer portal.'
+                : 'Vista exclusivamente administrativa (contacto, vigencia y entrenador asignado). Las evaluaciones físicas y clínicas viven únicamente en el portal del entrenador.'}
+            </p>
+          </div>
+
+          <Boton
+            variante="primario"
+            tamano="sm"
+            onClick={() => {
+              setEnlaceActivacion('');
+              setCopiadoOk(false);
+              setErrorRegistro('');
+              setModalAbierto(true);
+            }}
+          >
+            {esEn ? 'Registrar nuevo cliente' : 'Registrar nuevo cliente'}
+          </Boton>
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full sm:max-w-xs">
+            <label htmlFor={busquedaId} className="sr-only">
+              {esEn ? 'Search by name, ID or email' : 'Buscar por nombre, cédula o correo'}
+            </label>
+            <input
+              id={busquedaId}
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder={
+                esEn ? 'Search name, ID or email…' : 'Buscar por nombre, cédula o correo…'
+              }
+              className="min-h-[44px] w-full rounded-xl border border-line bg-paper px-3.5 py-2 text-sm text-ink"
+            />
+          </div>
+
+          <div
+            role="group"
+            aria-label={esEn ? 'Filter by membership status' : 'Filtrar por estado de membresía'}
+            className="flex flex-wrap gap-2"
+          >
+            {filtrosEstado.map((f) => {
+              const activo = filtroEstado === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={activo}
+                  onClick={() => setFiltroEstado(f.id)}
+                  className={`min-h-[44px] cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                    activo
+                      ? 'border-ink bg-ink text-paper'
+                      : 'border-line bg-paper text-ink hover:border-ink/40'
+                  }`}
+                >
+                  {f.etiqueta}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {miembrosFiltrados.length === 0 ? (
+          <p role="status" className="rounded-xl border border-line bg-paper p-5 text-center text-sm text-muted">
+            {esEn ? 'No members match the selected filter.' : 'No hay clientes con el filtro o búsqueda actual.'}
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-line">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-line bg-paper text-[11px] uppercase tracking-wider text-muted">
+                  <th scope="col" className="px-4 py-3">{esEn ? 'Name' : 'Nombre'}</th>
+                  <th scope="col" className="px-4 py-3">{esEn ? 'ID' : 'Cédula'}</th>
+                  <th scope="col" className="px-4 py-3">{esEn ? 'Phone' : 'Teléfono'}</th>
+                  <th scope="col" className="px-4 py-3">{esEn ? 'Email' : 'Correo'}</th>
+                  <th scope="col" className="px-4 py-3">{esEn ? 'Status' : 'Estado'}</th>
+                  <th scope="col" className="px-4 py-3">{esEn ? 'Expiration' : 'Vencimiento'}</th>
+                  <th scope="col" className="px-4 py-3">{esEn ? 'Assigned trainer' : 'Entrenador asignado'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {miembrosFiltrados.map((m) => {
+                  const pill = pillEstado(m.membershipStatus);
+                  return (
+                    <tr key={m.id} className="border-b border-line/70 last:border-b-0">
+                      <td className="px-4 py-3 font-medium text-ink">{m.fullName}</td>
+                      <td className="sem-tabular px-4 py-3 text-xs text-ink">{m.cedula}</td>
+                      <td className="sem-tabular px-4 py-3 text-xs text-muted">{m.phone}</td>
+                      <td className="px-4 py-3 text-xs text-muted">{m.email}</td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${pill.clases}`}
+                        >
+                          {pill.texto}
+                        </span>
+                      </td>
+                      <td className="sem-tabular px-4 py-3 text-xs text-ink">
+                        {formatearVencimiento(m.validUntil, esEn)}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-ink">
+                        <span className="font-medium">{m.assignedTrainerName}</span>
+                        {m.pendienteDiaCero ? (
+                          <span className="mt-0.5 block text-[11px] font-medium text-[#7D5318]">
+                            {esEn ? 'Pending Day 0 evaluation' : 'Pendiente de evaluación Día 0'}
+                          </span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </TarjetaWashi>
+
+      {/* Modal accesible: Registrar nuevo cliente */}
+      <ModalAccesible
+        abierto={modalAbierto}
+        onCerrar={() => setModalAbierto(false)}
+        titulo={esEn ? 'Register new member' : 'Registrar nuevo cliente'}
+        descripcion={
+          esEn
+            ? 'Creates the administrative account and assigns a trainer in Day 0 State.'
+            : 'Crea el perfil administrativo y genera el enlace de activación PWA.'
+        }
       >
-        <h2 id="retencion-pulso-titulo" className="text-xl text-ink">
-          {te('resumen.retencionPanelTitulo')}
-        </h2>
-        <p className="mt-1 text-sm text-muted">{te('resumen.retencionPanelTexto')}</p>
-        <p className="sem-tabular mt-3 text-sm font-semibold text-olive">
-          +{metricas.reactivadosMes} · {te('resumen.kpiRetencionMeta')}
-        </p>
-      </section>
+        {enlaceActivacion ? (
+          <div className="space-y-4">
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-[#45624A]/40 bg-[#45624A]/10 p-4 text-sm text-ink"
+            >
+              <p className="font-semibold text-[#334B37]">
+                {esEn
+                  ? 'Member registered and assigned in Day 0 State.'
+                  : 'Cliente registrado y asignado en Estado Día 0.'}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                {esEn
+                  ? 'Share this personal PWA activation link with the member:'
+                  : 'Comparte este enlace personal de activación PWA con el cliente:'}
+              </p>
+              <p className="mt-2 break-all rounded-lg border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
+                {enlaceActivacion}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <Boton variante="oliva" onClick={copiarEnlaceActivacion}>
+                {copiadoOk
+                  ? esEn
+                    ? 'Link copied'
+                    : 'Enlace copiado'
+                  : esEn
+                    ? 'Copy activation link'
+                    : 'Copiar enlace'}
+              </Boton>
+              <Boton variante="secundario" onClick={() => setModalAbierto(false)}>
+                {te('comun.cerrar')}
+              </Boton>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={manejarRegistrarCliente} className="space-y-3.5">
+            <div>
+              <label htmlFor={nombreId} className="block text-xs font-semibold text-ink">
+                {esEn ? 'Full name' : 'Nombre completo'}
+              </label>
+              <input
+                id={nombreId}
+                type="text"
+                required
+                value={formNombre}
+                onChange={(e) => setFormNombre(e.target.value)}
+                placeholder="Ej. Valeria Castro Jiménez"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor={cedulaId} className="block text-xs font-semibold text-ink">
+                  {esEn ? 'ID number' : 'Número de cédula'}
+                </label>
+                <input
+                  id={cedulaId}
+                  type="text"
+                  required
+                  value={formCedula}
+                  onChange={(e) => setFormCedula(e.target.value)}
+                  placeholder="1-1589-0234"
+                  className="sem-tabular mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+                />
+              </div>
+
+              <div>
+                <label htmlFor={telefonoId} className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Phone' : 'Teléfono'}
+                </label>
+                <input
+                  id={telefonoId}
+                  type="tel"
+                  required
+                  value={formTelefono}
+                  onChange={(e) => setFormTelefono(e.target.value)}
+                  placeholder="8800-1122"
+                  className="sem-tabular mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor={correoId} className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Email address' : 'Correo electrónico'}
+                </label>
+                <input
+                  id={correoId}
+                  type="email"
+                  required
+                  value={formCorreo}
+                  onChange={(e) => setFormCorreo(e.target.value)}
+                  placeholder="cliente@correo.cr"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+                />
+              </div>
+
+              <div>
+                <label htmlFor={vencimientoId} className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Membership expiration date' : 'Fecha de vencimiento'}
+                </label>
+                <input
+                  id={vencimientoId}
+                  type="date"
+                  required
+                  value={formVencimiento}
+                  onChange={(e) => setFormVencimiento(e.target.value)}
+                  className="sem-tabular mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor={entrenadorId} className="block text-xs font-semibold text-ink">
+                {esEn ? 'Assigned trainer' : 'Entrenador asignado'}
+              </label>
+              <select
+                id={entrenadorId}
+                value={formEntrenadorId || personal[0]?.id || ''}
+                onChange={(e) => setFormEntrenadorId(e.target.value)}
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+              >
+                {personal.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.fullName}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 rounded-lg border border-line bg-paper px-3 py-2 text-[11px] text-muted">
+                {esEn
+                  ? 'The assigned trainer will receive this member in Day 0 State to perform physical evaluations and complete their biomechanical profile.'
+                  : 'Al entrenador seleccionado se le asignará el cliente en Estado Día 0 para realizar las mediciones físicas y completar su perfil biomecánico.'}
+              </p>
+            </div>
+
+            {errorRegistro ? (
+              <p role="alert" className="text-xs font-medium text-clinical-red">
+                {errorRegistro}
+              </p>
+            ) : null}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Boton variante="secundario" onClick={() => setModalAbierto(false)}>
+                {te('comun.cancelar')}
+              </Boton>
+              <Boton type="submit" variante="acento" cargando={enviando}>
+                {esEn ? 'Register & generate link' : 'Registrar y generar enlace'}
+              </Boton>
+            </div>
+          </form>
+        )}
+      </ModalAccesible>
     </div>
   );
 }

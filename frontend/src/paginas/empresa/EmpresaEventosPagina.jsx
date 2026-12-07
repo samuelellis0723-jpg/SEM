@@ -82,14 +82,15 @@ export function EmpresaEventosPagina({
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl text-ink">{te('eventos.titulo')}</h1>
+        <p className="sem-meta text-xs font-semibold text-accent">COMUNIDAD SEM</p>
+        <h1 className="sem-serif mt-0.5 text-3xl text-ink">{te('eventos.titulo')}</h1>
         <p className="mt-1 text-sm text-muted">{te('eventos.subtitulo')}</p>
       </header>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section
           aria-labelledby="form-eventos-titulo"
-          className="rounded-lg border border-line bg-surface p-6 lg:col-span-7"
+          className="rounded-2xl border border-line bg-surface p-6 lg:col-span-7"
         >
           <h2 id="form-eventos-titulo" className="text-xl text-ink">
             {te('eventos.formularioTitulo')}
@@ -179,7 +180,7 @@ export function EmpresaEventosPagina({
 
             <button
               type="submit"
-              className="min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
+              className="min-h-[44px] cursor-pointer rounded-xl bg-ink px-5 py-2 text-sm font-semibold text-paper transition hover:bg-ink/90"
             >
               {te('eventos.publicarBtn')}
             </button>

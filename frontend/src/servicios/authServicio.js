@@ -59,15 +59,16 @@ export function actualizarPreferencias(payload, opciones = {}) {
 }
 
 export function desbloquearPinRecepcion({ branchId, pin }, opciones = {}) {
-  return solicitarApi('/api/v1/auth/reception-pin/unlock', {
+  return solicitarApi('/api/v1/auth/kiosk/unlock', {
     ...opciones,
     method: 'POST',
     body: { branchId, pin },
+    reintentarRefresh: false,
   });
 }
 
 export function bloquearPinRecepcion(opciones = {}) {
-  return solicitarApi('/api/v1/auth/reception-pin/lock', {
+  return solicitarApi('/api/v1/auth/kiosk/lock', {
     ...opciones,
     method: 'POST',
   });

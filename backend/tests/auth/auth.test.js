@@ -358,4 +358,71 @@ describe('Fase 3 — Auth JWT, Refresh rotativo, Entrenador Mixto y QR Acceso PW
     expect(reuseRes.status).toBe(409);
     expect(reuseRes.body.error.codigo).toBe(ERROR_CODES.CONFLICTO_ESTADO);
   });
+
+  test('M-01: Defensa anti-CSRF rechaza Origin ajeno en mutaciones autenticadas solo por cookie (403 ORIGEN_NO_PERMITIDO)', async () => {
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'coach.mixto@sem.fit', password: 'SemPass123!' });
+    const cookies = loginRes.headers['set-cookie'];
+
+    // Origen ajeno con cookie de sesión -> 403 ORIGEN_NO_PERMITIDO
+    const csrfAttempt = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookies)
+      .set('Origin', 'https://evil-attacker.example')
+      .send({});
+    expect(csrfAttempt.status).toBe(403);
+    expect(csrfAttempt.body.error.codigo).toBe(ERROR_CODES.ORIGEN_NO_PERMITIDO);
+
+    // Origen permitido (FRONTEND_ORIGIN / localhost en dev) -> 200
+    const allowedOriginRes = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookies)
+      .set('Origin', 'http://localhost:5173')
+      .send({});
+    expect(allowedOriginRes.status).toBe(200);
+  });
+
+  test('M-04: Rate-limit protege /login (15/15m), /refresh (30/15m) y /activate/:token (10/15m)', async () => {
+    const passwordHash = await bcrypt.hash('SemPass123!', 4);
+    const localRepo = buildInMemoryAuthRepo(passwordHash);
+    const localAuthService = createAuthService({
+      repo: localRepo,
+      emailService,
+      bcryptRounds: 4,
+    });
+    const limitedApp = createApp(undefined, { authService: localAuthService });
+
+    // /auth/login -> 15 permitidos, 16.º devuelve 429
+    for (let i = 0; i < 15; i += 1) {
+      const res = await request(limitedApp)
+        .post('/api/v1/auth/login')
+        .send({ email: 'coach.mixto@sem.fit', password: 'WrongPassword!' });
+      expect(res.status).toBe(401);
+    }
+    const loginBlocked = await request(limitedApp)
+      .post('/api/v1/auth/login')
+      .send({ email: 'coach.mixto@sem.fit', password: 'WrongPassword!' });
+    expect(loginBlocked.status).toBe(429);
+
+    // /auth/refresh -> 30 permitidos, 31.º devuelve 429
+    for (let i = 0; i < 30; i += 1) {
+      const res = await request(limitedApp).post('/api/v1/auth/refresh').send({});
+      expect(res.status).toBe(401);
+    }
+    const refreshBlocked = await request(limitedApp).post('/api/v1/auth/refresh').send({});
+    expect(refreshBlocked.status).toBe(429);
+
+    // /auth/activate/:token -> 10 permitidos, 11.º devuelve 429
+    for (let i = 0; i < 10; i += 1) {
+      const res = await request(limitedApp)
+        .post('/api/v1/auth/activate/invalid-token-123')
+        .send({ password: 'MiPasswordSeguro1!' });
+      expect(res.status).toBe(422);
+    }
+    const activateBlocked = await request(limitedApp)
+      .post('/api/v1/auth/activate/invalid-token-123')
+      .send({ password: 'MiPasswordSeguro1!' });
+    expect(activateBlocked.status).toBe(429);
+  });
 });

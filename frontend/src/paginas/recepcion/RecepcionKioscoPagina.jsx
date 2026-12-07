@@ -1,8 +1,18 @@
 import { useEffect, useId, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { EscanerQrCamara } from '../../componentes/qr/EscanerQrCamara.jsx';
 import { SlotBiometricoAdaptador } from '../../componentes/qr/SlotBiometricoAdaptador.jsx';
+import { Boton } from '../../componentes/ui/Boton.jsx';
+import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
+import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { SelectorIdioma } from '../../componentes/ui/SelectorIdioma.jsx';
+import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
+import {
+  resolverRutaInicialSesion,
+  useSesionOpcional,
+} from '../../contextos/SesionContexto.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
+import { bloquearPinRecepcion } from '../../servicios/authServicio.js';
 import { RecepcionPinPagina } from './RecepcionPinPagina.jsx';
 
 const FOTO_SVG_BASE =
@@ -66,12 +76,14 @@ const CATALOGO_VERIFICACION = {
 
 export function RecepcionKioscoPagina({
   estadoVista = 'success',
-  pinSalida = '1234',
+  pinSalida,
   validarPinSalida,
   alSalirAGerencia,
   alReintentar,
 }) {
   const { te } = useEmpresaI18n();
+  const navigate = useNavigate();
+  const sesion = useSesionOpcional();
   const cedulaInputId = useId();
   const [cedulaBusqueda, setCedulaBusqueda] = useState('');
   const [verificacionActiva, setVerificacionActiva] = useState(null);
@@ -171,24 +183,54 @@ export function RecepcionKioscoPagina({
   }
 
   async function manejarValidacionPinSalida(pinIngresado) {
-    const valido =
-      typeof validarPinSalida === 'function'
-        ? await validarPinSalida(pinIngresado)
-        : pinIngresado === pinSalida;
+    if (typeof validarPinSalida === 'function') {
+      const valido = await validarPinSalida(pinIngresado);
+      if (valido) {
+        setMostrarModalPin(false);
+        alSalirAGerencia?.();
+      }
+      return Boolean(valido);
+    }
 
+    if (typeof pinSalida === 'string') {
+      const valido = pinIngresado === pinSalida;
+      if (valido) {
+        setMostrarModalPin(false);
+        alSalirAGerencia?.();
+      }
+      return valido;
+    }
+
+    if (sesion?.estaAutenticado) {
+      try {
+        await bloquearPinRecepcion();
+        const dato = await sesion.recargarSesion();
+        setMostrarModalPin(false);
+        if (alSalirAGerencia) {
+          alSalirAGerencia();
+        } else {
+          navigate(dato?.user ? resolverRutaInicialSesion(dato) : '/login', { replace: true });
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    const valido = pinIngresado === '1234';
     if (valido) {
       setMostrarModalPin(false);
       alSalirAGerencia?.();
     }
-    return Boolean(valido);
+    return valido;
   }
 
   if (estadoVista === 'loading') {
     return (
       <main className="min-h-dvh bg-paper p-6">
-        <div role="status" className="mx-auto max-w-4xl rounded-lg border border-line bg-surface p-8 text-center">
+        <TarjetaWashi role="status" className="mx-auto max-w-4xl text-center">
           <p className="text-sm text-muted">{te('comun.cargando')}</p>
-        </div>
+        </TarjetaWashi>
       </main>
     );
   }
@@ -196,17 +238,15 @@ export function RecepcionKioscoPagina({
   if (estadoVista === 'error') {
     return (
       <main className="min-h-dvh bg-paper p-6">
-        <div role="alert" className="mx-auto max-w-4xl rounded-lg border border-clinical-red/40 bg-surface p-8 text-center">
-          <h1 className="text-2xl text-ink">{te('comun.errorTitulo')}</h1>
+        <TarjetaWashi role="alert" className="mx-auto max-w-4xl border-clinical-red/40 text-center">
+          <h1 className="sem-serif text-2xl text-ink">{te('comun.errorTitulo')}</h1>
           <p className="mt-2 text-sm text-muted">{te('comun.errorDescripcion')}</p>
-          <button
-            type="button"
-            onClick={() => alReintentar?.()}
-            className="mt-4 min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
-          >
-            {te('comun.reintentar')}
-          </button>
-        </div>
+          <div className="mt-4 flex justify-center">
+            <Boton variante="acento" onClick={() => alReintentar?.()}>
+              {te('comun.reintentar')}
+            </Boton>
+          </div>
+        </TarjetaWashi>
       </main>
     );
   }
@@ -216,22 +256,21 @@ export function RecepcionKioscoPagina({
       <header className="border-b border-line bg-surface px-6 py-4">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="sem-serif text-lg text-ink">SEM</span>
-            <h1 className="text-xl text-ink">{te('recepcion.kioscoTitulo')}</h1>
-            <span className="sem-meta rounded-full border border-olive/40 bg-olive/10 px-3 py-1 text-[11px] font-semibold text-olive">
-              {te('recepcion.kioscoBadgeAislado')}
-            </span>
+            <LogoSem className="h-6 w-auto object-contain" />
+            <span aria-hidden="true" className="h-4 w-px bg-line" />
+            <h1 className="sem-serif text-xl text-ink">{te('recepcion.kioscoTitulo')}</h1>
+            <SelloHanko tono="oliva">{te('recepcion.kioscoBadgeAislado')}</SelloHanko>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <SelectorIdioma />
-            <button
-              type="button"
+            <Boton
+              variante="secundario"
+              tamano="sm"
               onClick={() => setMostrarModalPin(true)}
-              className="min-h-[44px] cursor-pointer rounded-md border border-line bg-paper px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink"
             >
               {te('recepcion.salirGerenciaBtn')}
-            </button>
+            </Boton>
           </div>
         </div>
       </header>
@@ -240,11 +279,9 @@ export function RecepcionKioscoPagina({
         <div className="space-y-6 lg:col-span-5">
           <EscanerQrCamara alEscanearCodigo={procesarCodigo} />
 
-          <section
-            aria-labelledby="busqueda-cedula-titulo"
-            className="rounded-lg border border-line bg-surface p-5"
-          >
-            <h2 id="busqueda-cedula-titulo" className="text-base text-ink">
+          <TarjetaWashi aria-labelledby="busqueda-cedula-titulo">
+            <p className="sem-meta text-[11px] font-semibold text-accent">VERIFICACIÓN DIRECTA</p>
+            <h2 id="busqueda-cedula-titulo" className="sem-serif mt-1 text-lg text-ink">
               {te('recepcion.busquedaCedulaLabel')}
             </h2>
             <form onSubmit={buscarPorCedula} className="mt-3 flex flex-wrap gap-2">
@@ -257,37 +294,33 @@ export function RecepcionKioscoPagina({
                 value={cedulaBusqueda}
                 onChange={(e) => setCedulaBusqueda(e.target.value)}
                 placeholder={te('recepcion.busquedaCedulaPlaceholder')}
-                className="min-h-[44px] flex-1 rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
+                className="min-h-[44px] flex-1 rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
               />
-              <button
-                type="submit"
-                className="min-h-[44px] cursor-pointer rounded-md bg-ink px-4 py-2 text-sm font-medium text-surface"
-              >
-                {te('recepcion.buscarCedulaBtn')}
-              </button>
+              <Boton type="submit">{te('recepcion.buscarCedulaBtn')}</Boton>
             </form>
-          </section>
+          </TarjetaWashi>
 
           <SlotBiometricoAdaptador alSimularLectura={procesarCodigo} />
         </div>
 
         <div className="space-y-6 lg:col-span-7">
           {verificacionActiva ? (
-            <section
+            <TarjetaWashi
               aria-live="polite"
-              className="rounded-lg border border-line bg-surface p-6"
+              activa
+              className="space-y-4"
             >
               <div className="flex flex-wrap items-start gap-5">
                 <img
                   src={verificacionActiva.fotoUrl}
                   alt={te('recepcion.fotoOficialAlt', { nombre: verificacionActiva.nombre })}
-                  className="h-28 w-28 rounded-lg border border-line object-cover"
+                  className="h-28 w-28 rounded-2xl border border-line object-cover"
                 />
 
-                <div className="flex-1 space-y-2">
+                <div className="flex-1 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-2xl text-ink">{verificacionActiva.nombre}</h2>
-                    <span className="sem-tabular text-xs font-medium text-muted">
+                    <h2 className="sem-serif text-2xl text-ink">{verificacionActiva.nombre}</h2>
+                    <span className="sem-tabular rounded-full border border-line bg-paper px-2.5 py-1 text-xs font-medium text-muted">
                       {pausado
                         ? te('recepcion.pausadoBadge')
                         : te('recepcion.cuentaRegresiva', { segundos: segundosRestantes })}
@@ -300,64 +333,52 @@ export function RecepcionKioscoPagina({
                   </p>
 
                   {verificacionActiva.semaforo === 'verde' ? (
-                    <div className="rounded-md border border-olive/40 bg-olive/10 p-4 text-olive">
+                    <div className="rounded-xl border-l-[3.5px] border border-olive/40 border-l-olive bg-olive/10 p-4 text-olive">
                       <p className="text-sm font-semibold">{te('recepcion.semaforoVerdeTitulo')}</p>
                       <p className="mt-1 text-xs">{te('recepcion.semaforoVerdeDetalle')}</p>
                     </div>
                   ) : null}
 
                   {verificacionActiva.semaforo === 'ambar' ? (
-                    <div className="rounded-md border border-amber/50 bg-amber/10 p-4 text-amber">
-                      <p className="text-sm font-semibold">
+                    <div className="rounded-xl border-l-[3.5px] border border-amber/50 border-l-amber bg-amber/10 p-4 text-ink">
+                      <p className="text-sm font-semibold text-amber">
                         {te('recepcion.semaforoAmbarTitulo', { dia: verificacionActiva.diaGracia })}
                       </p>
-                      <p className="mt-1 text-xs">{te('recepcion.semaforoAmbarDetalle')}</p>
+                      <p className="mt-1 text-xs text-muted">{te('recepcion.semaforoAmbarDetalle')}</p>
                       <div className="mt-3">
-                        <button
-                          type="button"
-                          onClick={abrirPagoManual}
-                          className="min-h-[44px] cursor-pointer rounded-md border border-amber bg-surface px-4 py-2 text-xs font-semibold text-ink"
-                        >
+                        <Boton variante="secundario" tamano="sm" onClick={abrirPagoManual}>
                           {te('recepcion.registrarPagoManualBtn')}
-                        </button>
+                        </Boton>
                       </div>
                     </div>
                   ) : null}
 
                   {verificacionActiva.semaforo === 'terracota' ? (
-                    <div className="rounded-md border border-accent/50 bg-accent/10 p-4 text-accent">
+                    <div className="rounded-xl border-l-[3.5px] border border-accent/50 border-l-accent bg-accent/10 p-4 text-accent">
                       <p className="text-sm font-semibold">{te('recepcion.semaforoTerracotaTitulo')}</p>
                       <p className="mt-1 text-xs">{te('recepcion.semaforoTerracotaDetalle')}</p>
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={abrirPagoManual}
-                          className="min-h-[44px] cursor-pointer rounded-md bg-accent px-4 py-2 text-xs font-semibold text-surface"
-                        >
+                        <Boton variante="acento" tamano="sm" onClick={abrirPagoManual}>
                           {te('recepcion.registrarPagoManualBtn')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={autorizarPasePorHoy}
-                          className="min-h-[44px] cursor-pointer rounded-md border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink"
-                        >
+                        </Boton>
+                        <Boton variante="secundario" tamano="sm" onClick={autorizarPasePorHoy}>
                           {te('recepcion.autorizarPaseHoyBtn')}
-                        </button>
+                        </Boton>
                       </div>
                     </div>
                   ) : null}
 
-                  <div className="pt-2">
-                    <button
-                      type="button"
+                  <div className="pt-1">
+                    <Boton
+                      variante="secundario"
+                      tamano="sm"
                       onClick={() => {
                         setPausado((prev) => !prev);
                         setSegundosRestantes(4);
                       }}
-                      className="min-h-[44px] cursor-pointer rounded-md border border-line bg-paper px-3 py-2 text-xs font-medium text-ink"
                     >
                       {pausado ? te('recepcion.reanudarBtn') : te('recepcion.pausarBtn')}
-                    </button>
+                    </Boton>
                   </div>
                 </div>
               </div>
@@ -365,7 +386,7 @@ export function RecepcionKioscoPagina({
               {mensajeAccion ? (
                 <p
                   role="status"
-                  className="mt-4 rounded-md border border-olive/40 bg-olive/10 px-4 py-3 text-xs font-medium text-olive"
+                  className="rounded-xl border border-olive/40 bg-olive/10 px-4 py-3 text-xs font-medium text-olive"
                 >
                   {mensajeAccion}
                 </p>
@@ -374,9 +395,9 @@ export function RecepcionKioscoPagina({
               {mostrarPagoRapido ? (
                 <form
                   onSubmit={confirmarPagoManualKiosco}
-                  className="mt-5 space-y-3 rounded-md border border-line bg-paper p-4"
+                  className="mt-4 space-y-3 rounded-2xl border border-line bg-paper p-4"
                 >
-                  <h3 className="text-base text-ink">{te('pagos.modalTitulo')}</h3>
+                  <h3 className="sem-serif text-base text-ink">{te('pagos.modalTitulo')}</h3>
                   <p className="text-xs text-muted">{te('pagos.avisoSinIa')}</p>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -390,7 +411,7 @@ export function RecepcionKioscoPagina({
                         value={montoManual}
                         onChange={(e) => setMontoManual(e.target.value)}
                         required
-                        className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
                       />
                     </div>
                     <div>
@@ -401,7 +422,7 @@ export function RecepcionKioscoPagina({
                         id="kiosco-metodo"
                         value={metodoManual}
                         onChange={(e) => setMetodoManual(e.target.value)}
-                        className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
                       >
                         <option value="SINPE">{te('pagos.metodoSinpe')}</option>
                         <option value="Transferencia">{te('pagos.metodoTransferencia')}</option>
@@ -419,40 +440,36 @@ export function RecepcionKioscoPagina({
                         value={referenciaManual}
                         onChange={(e) => setReferenciaManual(e.target.value)}
                         required
-                        className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
                       />
                     </div>
                   </div>
 
                   <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
+                    <Boton
+                      variante="secundario"
+                      tamano="sm"
                       onClick={() => setMostrarPagoRapido(false)}
-                      className="min-h-[44px] cursor-pointer rounded-md border border-line bg-surface px-4 py-2 text-xs text-ink"
                     >
                       {te('comun.cancelar')}
-                    </button>
-                    <button
-                      type="submit"
-                      className="min-h-[44px] cursor-pointer rounded-md bg-accent px-4 py-2 text-xs font-semibold text-surface"
-                    >
+                    </Boton>
+                    <Boton type="submit" variante="acento" tamano="sm">
                       {te('pagos.guardarPago')}
-                    </button>
+                    </Boton>
                   </div>
                 </form>
               ) : null}
-            </section>
+            </TarjetaWashi>
           ) : (
-            <section className="rounded-lg border border-line bg-surface p-8 text-center">
-              <p className="text-sm text-muted">{te('recepcion.sinVerificacionActiva')}</p>
-            </section>
+            <TarjetaWashi className="py-10 text-center">
+              <p className="sem-meta text-xs font-semibold text-accent">EN ESPERA</p>
+              <p className="mt-2 text-sm text-muted">{te('recepcion.sinVerificacionActiva')}</p>
+            </TarjetaWashi>
           )}
 
-          <section
-            aria-labelledby="bitacora-kiosco-titulo"
-            className="rounded-lg border border-line bg-surface p-6"
-          >
-            <h2 id="bitacora-kiosco-titulo" className="text-lg text-ink">
+          <TarjetaWashi aria-labelledby="bitacora-kiosco-titulo">
+            <p className="sem-meta text-[11px] font-semibold text-accent">REGISTRO EN VIVO</p>
+            <h2 id="bitacora-kiosco-titulo" className="sem-serif mt-1 text-lg text-ink">
               {te('recepcion.bitacoraTitulo')}
             </h2>
 
@@ -462,16 +479,26 @@ export function RecepcionKioscoPagina({
               <ul className="mt-3 divide-y divide-line">
                 {bitacora.map((item) => (
                   <li key={item.id} className="flex items-center justify-between py-2.5 text-sm">
-                    <div>
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 rounded-full ${
+                          item.semaforo === 'verde'
+                            ? 'bg-olive'
+                            : item.semaforo === 'ambar'
+                              ? 'bg-amber'
+                              : 'bg-accent'
+                        }`}
+                      />
                       <span className="font-medium text-ink">{item.nombre}</span>
-                      <span className="ml-2 text-xs text-muted">· {item.nota}</span>
+                      <span className="text-xs text-muted">· {item.nota}</span>
                     </div>
                     <span className="sem-tabular text-xs text-muted">{item.hora}</span>
                   </li>
                 ))}
               </ul>
             )}
-          </section>
+          </TarjetaWashi>
         </div>
       </main>
 

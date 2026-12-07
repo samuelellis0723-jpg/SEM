@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
 import { EstadoVista } from '../../componentes/ui/EstadoVista.jsx';
+import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { SelectorIdioma } from '../../componentes/ui/SelectorIdioma.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
@@ -65,8 +66,8 @@ export function ActivarCuentaPagina() {
     <div className="min-h-[100dvh] bg-paper text-ink">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
-          <Link to="/" className="sem-meta text-xs font-semibold text-ink">
-            {t('marca.nombre')}
+          <Link to="/" aria-label={t('marca.nombre')} className="inline-flex items-center">
+            <LogoSem className="h-7 w-auto object-contain" />
           </Link>
           <SelectorIdioma />
         </div>

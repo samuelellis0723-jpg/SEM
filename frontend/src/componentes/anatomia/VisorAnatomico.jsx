@@ -11,16 +11,272 @@ function detectarMovimientoReducido() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+const MUSCULOS_I18N = Object.freeze({
+  quadriceps: { es: 'Cuádriceps', en: 'Quadriceps' },
+  cuadriceps: { es: 'Cuádriceps', en: 'Quadriceps' },
+  chest: { es: 'Pectoral', en: 'Chest' },
+  pectoral: { es: 'Pectoral', en: 'Chest' },
+  back: { es: 'Espalda', en: 'Back' },
+  espalda: { es: 'Espalda', en: 'Back' },
+  core: { es: 'Core', en: 'Core' },
+  glutes: { es: 'Glúteos', en: 'Glutes' },
+  gluteos: { es: 'Glúteos', en: 'Glutes' },
+  hamstrings: { es: 'Isquiotibiales', en: 'Hamstrings' },
+  isquiotibiales: { es: 'Isquiotibiales', en: 'Hamstrings' },
+  shoulders: { es: 'Hombros', en: 'Shoulders' },
+  hombros: { es: 'Hombros', en: 'Shoulders' },
+  arms: { es: 'Brazos', en: 'Arms' },
+  brazos: { es: 'Brazos', en: 'Arms' },
+});
+
+function normalizarClaveTexto(texto) {
+  return texto
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+export function traducirGrupoMuscular(musculo, idioma = 'es') {
+  if (!musculo || typeof musculo !== 'string' || !musculo.trim()) {
+    return idioma === 'en' ? 'Active muscle' : 'Músculo activo';
+  }
+  const clave = normalizarClaveTexto(musculo);
+  const entrada = MUSCULOS_I18N[clave];
+  if (entrada) {
+    return idioma === 'en' ? entrada.en : entrada.es;
+  }
+  return musculo.trim();
+}
+
+function esUrlImagenValida(url) {
+  if (typeof url !== 'string') {
+    return false;
+  }
+  const limpia = url.trim();
+  if (!limpia) {
+    return false;
+  }
+  return /^(https?:\/\/|data:|blob:)/i.test(limpia);
+}
+
+function resolverZonaAnatomica(musculo) {
+  if (!musculo || typeof musculo !== 'string') {
+    return 'general';
+  }
+  const clave = normalizarClaveTexto(musculo);
+  if (clave.includes('quad') || clave.includes('cuadricep')) return 'quadriceps';
+  if (clave.includes('hamstring') || clave.includes('isquio')) return 'hamstrings';
+  if (clave.includes('glute')) return 'glutes';
+  if (clave.includes('chest') || clave.includes('pector') || clave.includes('pecho')) return 'chest';
+  if (clave.includes('back') || clave.includes('espalda') || clave.includes('dorsal')) return 'back';
+  if (clave.includes('core') || clave.includes('abdom')) return 'core';
+  if (clave.includes('shoulder') || clave.includes('hombro') || clave.includes('deltoid')) {
+    return 'shoulders';
+  }
+  if (clave.includes('arm') || clave.includes('brazo') || clave.includes('bicep') || clave.includes('tricep')) {
+    return 'arms';
+  }
+  return 'general';
+}
+
+function IlustracionAnatomicaWabiSabi({ zona, filterId, altTexto }) {
+  return (
+    <svg
+      viewBox="0 0 180 200"
+      role="img"
+      aria-label={altTexto}
+      data-testid="visor-anatomico-svg"
+      style={{ filter: `url(#${filterId})` }}
+      className="h-44 w-40"
+    >
+      {/* Eje axial editorial */}
+      <line
+        x1="90"
+        y1="14"
+        x2="90"
+        y2="188"
+        stroke="var(--border-line)"
+        strokeWidth="1"
+        strokeDasharray="3 4"
+      />
+
+      {/* Cabeza y cuello */}
+      <circle
+        cx="90"
+        cy="26"
+        r="12"
+        fill="none"
+        stroke="var(--ink-primary)"
+        strokeWidth="2.2"
+      />
+      <line
+        x1="90"
+        y1="38"
+        x2="90"
+        y2="48"
+        stroke="var(--ink-primary)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+
+      {/* Clavículas y caja torácica */}
+      <path
+        d="M58 54 Q90 46 122 54 L114 96 Q90 102 66 96 Z"
+        fill="none"
+        stroke="var(--ink-primary)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+
+      {/* Pelvis */}
+      <path
+        d="M68 102 L112 102 L106 118 Q90 123 74 118 Z"
+        fill="none"
+        stroke="var(--ink-primary)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+
+      {/* Columna */}
+      <line
+        x1="90"
+        y1="48"
+        x2="90"
+        y2="116"
+        stroke="var(--ink-primary)"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+
+      {/* Brazos */}
+      <path
+        d="M58 54 L44 84 L38 114"
+        fill="none"
+        stroke="var(--ink-primary)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M122 54 L136 84 L142 114"
+        fill="none"
+        stroke="var(--ink-primary)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Piernas */}
+      <path
+        d="M76 118 L70 154 L66 186"
+        fill="none"
+        stroke="var(--ink-primary)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M104 118 L110 154 L114 186"
+        fill="none"
+        stroke="var(--ink-primary)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Nodos articulares */}
+      {[
+        [58, 54],
+        [122, 54],
+        [44, 84],
+        [136, 84],
+        [76, 118],
+        [104, 118],
+        [70, 154],
+        [110, 154],
+      ].map(([cx, cy], idx) => (
+        <circle key={`art-${idx}`} cx={cx} cy={cy} r="2.3" fill="var(--ink-primary)" />
+      ))}
+
+      {/* Grupo muscular destacado en terracota editorial */}
+      {zona === 'chest' ? (
+        <g fill="var(--accent-terracotta)" fillOpacity="0.82" stroke="var(--ink-primary)" strokeWidth="1">
+          <path d="M64 56 Q77 53 88 60 L88 74 Q74 76 64 68 Z" />
+          <path d="M116 56 Q103 53 92 60 L92 74 Q106 76 116 68 Z" />
+        </g>
+      ) : null}
+
+      {zona === 'back' ? (
+        <g fill="var(--accent-terracotta)" fillOpacity="0.82" stroke="var(--ink-primary)" strokeWidth="1">
+          <path d="M62 56 L88 60 L86 92 Q71 86 64 70 Z" />
+          <path d="M118 56 L92 60 L94 92 Q109 86 116 70 Z" />
+        </g>
+      ) : null}
+
+      {zona === 'shoulders' ? (
+        <g fill="var(--accent-terracotta)" fillOpacity="0.84" stroke="var(--ink-primary)" strokeWidth="1">
+          <ellipse cx="55" cy="57" rx="9" ry="7" transform="rotate(-18 55 57)" />
+          <ellipse cx="125" cy="57" rx="9" ry="7" transform="rotate(18 125 57)" />
+        </g>
+      ) : null}
+
+      {zona === 'arms' ? (
+        <g fill="var(--accent-terracotta)" fillOpacity="0.84" stroke="var(--ink-primary)" strokeWidth="1">
+          <ellipse cx="48" cy="72" rx="5.5" ry="12" transform="rotate(22 48 72)" />
+          <ellipse cx="132" cy="72" rx="5.5" ry="12" transform="rotate(-22 132 72)" />
+        </g>
+      ) : null}
+
+      {zona === 'core' ? (
+        <g fill="var(--accent-terracotta)" fillOpacity="0.82" stroke="var(--ink-primary)" strokeWidth="1">
+          <rect x="76" y="74" width="28" height="24" rx="6" />
+        </g>
+      ) : null}
+
+      {zona === 'glutes' ? (
+        <g fill="var(--accent-terracotta)" fillOpacity="0.84" stroke="var(--ink-primary)" strokeWidth="1">
+          <ellipse cx="79" cy="112" rx="10" ry="8" />
+          <ellipse cx="101" cy="112" rx="10" ry="8" />
+        </g>
+      ) : null}
+
+      {zona === 'quadriceps' ? (
+        <g fill="var(--accent-terracotta)" fillOpacity="0.84" stroke="var(--ink-primary)" strokeWidth="1">
+          <ellipse cx="73" cy="135" rx="7" ry="15" transform="rotate(6 73 135)" />
+          <ellipse cx="107" cy="135" rx="7" ry="15" transform="rotate(-6 107 135)" />
+        </g>
+      ) : null}
+
+      {zona === 'hamstrings' ? (
+        <g fill="var(--accent-terracotta)" fillOpacity="0.84" stroke="var(--ink-primary)" strokeWidth="1">
+          <ellipse cx="73" cy="138" rx="6" ry="14" transform="rotate(6 73 138)" />
+          <ellipse cx="107" cy="138" rx="6" ry="14" transform="rotate(-6 107 138)" />
+          <ellipse cx="68" cy="168" rx="4" ry="9" />
+          <ellipse cx="112" cy="168" rx="4" ry="9" />
+        </g>
+      ) : null}
+
+      {zona === 'general' ? (
+        <g fill="var(--accent-terracotta)" fillOpacity="0.82" stroke="var(--ink-primary)" strokeWidth="1">
+          <ellipse cx="90" cy="72" rx="18" ry="14" />
+        </g>
+      ) : null}
+    </svg>
+  );
+}
+
 /**
  * Visor anatómico oficial de SEM.
  * Garantías:
  * 1. Un solo bucle activo en foco (`isActive` / `estaActivo`) + IntersectionObserver.
  * 2. Filtro SVG `<feColorMatrix>` en vivo ligado al tema multi-tenant.
  * 3. Tarjeta de respaldo privada automática si el ejercicio es privado y no tiene animación oficial.
- * 4. Soporte completo para `prefers-reduced-motion`.
+ * 4. Soporte completo para `prefers-reduced-motion` y respaldo SVG Wabi-Sabi si falta o falla el recurso.
  */
 export function VisorAnatomico({
   ejercicio,
+  gifUrl: gifUrlProp,
   isActive,
   estaActivo,
   feColorMatrixPersonalizada,
@@ -28,7 +284,7 @@ export function VisorAnatomico({
   className = '',
 }) {
   const { idioma, t } = useI18n();
-  const { feColorMatrix: matrizContexto, tema } = useTemaTenant();
+  const { feColorMatrix: matrizContexto } = useTemaTenant();
   const idBase = useId().replace(/:/g, '');
   const filterId = `sem-muscle-tint-${idBase}`;
   const contenedorRef = useRef(null);
@@ -43,7 +299,27 @@ export function VisorAnatomico({
   const [esVisible, setEsVisible] = useState(true);
   const [documentoVisible, setDocumentoVisible] = useState(true);
   const [prefiereMovimientoReducido] = useState(detectarMovimientoReducido);
-  const [reproduccionManual, setReproduccionManual] = useState(false);
+  const [pausadoManual, setPausadoManual] = useState(false);
+
+  const rawMediaUrl =
+    gifUrlProp ||
+    ejercicio?.gifUrl ||
+    ejercicio?.animationUrl ||
+    ejercicio?.animationAssetUrl ||
+    ejercicio?.gifStoragePath ||
+    null;
+  const rawPosterUrl = ejercicio?.posterUrl || null;
+
+  const [imagenFallida, setImagenFallida] = useState(false);
+  const [posterFallido, setPosterFallido] = useState(false);
+
+  useEffect(() => {
+    setImagenFallida(false);
+  }, [rawMediaUrl]);
+
+  useEffect(() => {
+    setPosterFallido(false);
+  }, [rawPosterUrl]);
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined' || !contenedorRef.current) {
@@ -72,15 +348,13 @@ export function VisorAnatomico({
     return () => document.removeEventListener('visibilitychange', manejarVisibilidad);
   }, []);
 
-  const animationUrl = ejercicio?.animationUrl || ejercicio?.animationAssetUrl || null;
-  const posterUrl = ejercicio?.posterUrl || null;
   const esPrivado = Boolean(
     ejercicio?.esPrivado ||
       ejercicio?.isPrivate ||
       ejercicio?.visibility === 'private_only',
   );
 
-  if (esPrivado && !animationUrl) {
+  if (esPrivado && !rawMediaUrl) {
     return (
       <TarjetaRespaldoPrivado
         ejercicio={ejercicio}
@@ -89,20 +363,31 @@ export function VisorAnatomico({
     );
   }
 
+  const animationUrl =
+    esUrlImagenValida(rawMediaUrl) && !imagenFallida ? rawMediaUrl.trim() : null;
+  const posterUrl =
+    esUrlImagenValida(rawPosterUrl) && !posterFallido ? rawPosterUrl.trim() : null;
+
   const nombre =
     (idioma === 'en' ? ejercicio?.nameEn : ejercicio?.nameEs) ||
     ejercicio?.nombre ||
     ejercicio?.nameEs ||
     ejercicio?.nameEn ||
     'Ejercicio';
-  const musculoPrimario = ejercicio?.primaryMuscle || ejercicio?.musculoPrimario || 'Músculo activo';
+  const musculoCrudo =
+    ejercicio?.primaryMuscle ||
+    ejercicio?.primaryMuscleGroup ||
+    ejercicio?.musculoPrimario ||
+    null;
+  const musculoPrimario = traducirGrupoMuscular(musculoCrudo, idioma);
+  const zonaAnatomica = resolverZonaAnatomica(musculoCrudo);
   const matrizActiva = feColorMatrixPersonalizada || matrizContexto;
 
   const debeReproducir =
     activoEnFoco &&
     esVisible &&
     documentoVisible &&
-    (!prefiereMovimientoReducido || reproduccionManual);
+    !pausadoManual;
 
   const altTexto = t('anatomia.altAnimacion', {
     nombre,
@@ -114,6 +399,7 @@ export function VisorAnatomico({
       ref={contenedorRef}
       data-testid="visor-anatomico"
       data-active={String(debeReproducir)}
+      data-color-matrix={matrizActiva}
       className={`relative overflow-hidden rounded-2xl border border-line bg-paper p-4 ${className}`}
     >
       <svg
@@ -129,73 +415,42 @@ export function VisorAnatomico({
         </defs>
       </svg>
 
-      <div className="flex min-h-[180px] items-center justify-center rounded-xl bg-surface p-3">
+      <div className="flex min-h-[180px] flex-col items-center justify-center rounded-xl bg-surface p-3">
         {debeReproducir && animationUrl ? (
           <img
             src={animationUrl}
             alt={altTexto}
+            loading="eager"
             decoding="async"
-            style={{
-              filter: `url(#${filterId})`,
-              mixBlendMode: tema?.mode === 'dark' ? 'normal' : 'multiply',
-            }}
-            className="max-h-56 w-auto object-contain"
+            onError={() => setImagenFallida(true)}
+            className="max-h-56 w-full rounded-xl object-contain"
           />
         ) : posterUrl ? (
           <img
             src={posterUrl}
             alt={altTexto}
-            style={{ filter: `url(#${filterId})` }}
-            className="max-h-56 w-auto object-contain opacity-85"
+            onError={() => setPosterFallido(true)}
+            className="max-h-56 w-full rounded-xl object-contain opacity-85"
           />
         ) : (
-          <svg
-            viewBox="0 0 120 150"
-            role="img"
-            aria-label={altTexto}
-            style={{ filter: `url(#${filterId})` }}
-            className="h-44 w-44"
-          >
-            <circle cx="60" cy="22" r="12" fill="none" stroke="#252520" strokeWidth="3" />
-            <line
-              x1="60"
-              y1="34"
-              x2="60"
-              y2="92"
-              stroke="#252520"
-              strokeWidth="3"
-              strokeLinecap="round"
+          <div className="flex flex-col items-center gap-2">
+            <IlustracionAnatomicaWabiSabi
+              zona={zonaAnatomica}
+              filterId={filterId}
+              altTexto={altTexto}
             />
-            <line
-              x1="32"
-              y1="52"
-              x2="88"
-              y2="52"
-              stroke="#252520"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            <line
-              x1="60"
-              y1="92"
-              x2="40"
-              y2="136"
-              stroke="#252520"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            <line
-              x1="60"
-              y1="92"
-              x2="80"
-              y2="136"
-              stroke="#252520"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            {/* Músculo rojo base que el filtro <feColorMatrix> tiñe dinámicamente al color de marca */}
-            <ellipse cx="60" cy="60" rx="16" ry="12" fill="#E11D2E" />
-          </svg>
+            <span
+              data-testid="visor-anatomico-etiqueta-musculo"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-0.5 text-[11px] font-medium text-ink"
+            >
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: 'var(--accent-terracotta)' }}
+              />
+              {musculoPrimario}
+            </span>
+          </div>
         )}
       </div>
 
@@ -210,11 +465,11 @@ export function VisorAnatomico({
           <Boton
             variante="secundario"
             tamano="sm"
-            onClick={() => setReproduccionManual((prev) => !prev)}
+            onClick={() => setPausadoManual((prev) => !prev)}
           >
-            {reproduccionManual
-              ? t('anatomia.pausarAnimacion')
-              : t('anatomia.reproducirAnimacion')}
+            {pausadoManual
+              ? t('anatomia.reproducirAnimacion')
+              : t('anatomia.pausarAnimacion')}
           </Boton>
         ) : null}
       </figcaption>

@@ -2,6 +2,42 @@ const { defaultCompanyService } = require('../services/companyService');
 
 function createCompanyController(companyService = defaultCompanyService) {
   return {
+    async listMembers(req, res, next) {
+      try {
+        const result = await companyService.listMembers({ auth: req.auth });
+        res.status(200).json({
+          datos: result.items,
+          dato: result,
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async createMember(req, res, next) {
+      try {
+        const result = await companyService.createMember({
+          auth: req.auth,
+          ...req.body,
+        });
+        res.status(201).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async listStaff(req, res, next) {
+      try {
+        const items = await companyService.listStaff({ auth: req.auth });
+        res.status(200).json({
+          datos: items,
+          dato: { items },
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     async listBranches(req, res, next) {
       try {
         const result = await companyService.listBranches({ auth: req.auth });

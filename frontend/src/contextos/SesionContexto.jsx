@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { limpiarCacheConsultas } from '../hooks/useConsultaApi.js';
 import {
   cambiarEntorno as cambiarEntornoApi,
   cerrarSesion as cerrarSesionApi,
@@ -10,11 +11,13 @@ const SesionContexto = createContext(null);
 
 const EQUIVALENCIAS_ROL = Object.freeze({
   PLATFORM_SUPER_ADMIN: ['PLATFORM_SUPER_ADMIN'],
-  GYM_OWNER: ['GYM_OWNER', 'ADMIN_GIMNASIO'],
-  ADMIN_GIMNASIO: ['GYM_OWNER', 'ADMIN_GIMNASIO'],
+  COMPANY_ADMIN: ['GYM_OWNER', 'ADMIN_GIMNASIO', 'COMPANY_ADMIN'],
+  GYM_OWNER: ['GYM_OWNER', 'ADMIN_GIMNASIO', 'COMPANY_ADMIN'],
+  ADMIN_GIMNASIO: ['GYM_OWNER', 'ADMIN_GIMNASIO', 'COMPANY_ADMIN'],
   BRANCH_MANAGER: ['BRANCH_MANAGER', 'ENCARGADO_SEDE'],
   ENCARGADO_SEDE: ['BRANCH_MANAGER', 'ENCARGADO_SEDE'],
-  RECEPTION_KIOSK: ['RECEPTION_KIOSK'],
+  RECEPTION: ['RECEPTION_KIOSK', 'RECEPTION'],
+  RECEPTION_KIOSK: ['RECEPTION_KIOSK', 'RECEPTION'],
   TRAINER: ['TRAINER', 'ENTRENADOR'],
   ENTRENADOR: ['TRAINER', 'ENTRENADOR'],
   INDEPENDENT_TRAINER: ['INDEPENDENT_TRAINER', 'ENTRENADOR_INDEPENDIENTE'],
@@ -43,9 +46,60 @@ export function coincideRol(rolActual, rolesPermitidos = []) {
   });
 }
 
+export function resolverRutaInicialSesion({
+  user,
+  usuario,
+  activeWorkspace,
+  entornoActivo,
+  workspaces,
+  entornos,
+  requiresWorkspaceSelection,
+  kiosk,
+} = {}) {
+  const cuenta = user || usuario || null;
+  const entorno = activeWorkspace || entornoActivo || null;
+  const listaEntornos = Array.isArray(workspaces)
+    ? workspaces
+    : Array.isArray(entornos)
+      ? entornos
+      : [];
+
+  const rol = normalizarRol(
+    entorno?.role ||
+      (cuenta?.isPlatformSuperAdmin ? 'PLATFORM_SUPER_ADMIN' : cuenta?.role) ||
+      (kiosk ? 'RECEPTION_KIOSK' : ''),
+  );
+
+  if (kiosk || rol === 'RECEPTION_KIOSK' || rol === 'RECEPTION') {
+    return '/recepcion/kiosco';
+  }
+
+  if ((requiresWorkspaceSelection || listaEntornos.length > 1) && !cuenta?.isPlatformSuperAdmin) {
+    return '/selector-entorno';
+  }
+
+  if (rol === 'PLATFORM_SUPER_ADMIN' || cuenta?.isPlatformSuperAdmin) {
+    return '/super-admin/bandeja';
+  }
+
+  if (
+    ['COMPANY_ADMIN', 'GYM_OWNER', 'ADMIN_GIMNASIO', 'BRANCH_MANAGER', 'ENCARGADO_SEDE'].includes(
+      rol,
+    )
+  ) {
+    return '/empresa/resumen';
+  }
+
+  if (['TRAINER', 'INDEPENDENT_TRAINER', 'ENTRENADOR', 'ENTRENADOR_INDEPENDIENTE'].includes(rol)) {
+    return '/entrenador/hoy';
+  }
+
+  return '/cliente/inicio';
+}
+
 export function SesionProveedor({ children, sesionInicial = null, omitirRestauracion = false }) {
   const [estado, setEstado] = useState(() => {
-    if (sesionInicial?.usuario) {
+    if (sesionInicial?.usuario || sesionInicial?.kiosk) {
       return 'authenticated';
     }
     if (omitirRestauracion) {
@@ -53,20 +107,58 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
     }
     return 'loading';
   });
-  const [usuario, setUsuario] = useState(sesionInicial?.usuario || null);
-  const [entornoActivo, setEntornoActivo] = useState(sesionInicial?.entornoActivo || null);
+  const [usuario, setUsuario] = useState(() => {
+    if (sesionInicial?.usuario) return sesionInicial.usuario;
+    if (sesionInicial?.kiosk) {
+      return { fullName: 'Recepción Kiosco', role: 'RECEPTION_KIOSK', isKiosk: true };
+    }
+    return null;
+  });
+  const [entornoActivo, setEntornoActivo] = useState(() => {
+    if (sesionInicial?.entornoActivo) return sesionInicial.entornoActivo;
+    if (sesionInicial?.kiosk) {
+      return {
+        tenantId: sesionInicial.kiosk.tenantId,
+        branchId: sesionInicial.kiosk.branchId,
+        role: 'RECEPTION_KIOSK',
+        scope: sesionInicial.kiosk.scope || 'kiosk:reception',
+      };
+    }
+    return null;
+  });
   const [entornos, setEntornos] = useState(sesionInicial?.entornos || []);
   const [preferencias, setPreferencias] = useState(sesionInicial?.preferencias || {});
   const [error, setError] = useState(null);
 
   const aplicarDatoSesion = useCallback((dato) => {
+    if (!dato?.user && dato?.kiosk) {
+      setUsuario({
+        fullName: 'Recepción Kiosco',
+        role: 'RECEPTION_KIOSK',
+        isKiosk: true,
+      });
+      setEntornoActivo({
+        tenantId: dato.kiosk.tenantId,
+        branchId: dato.kiosk.branchId,
+        role: 'RECEPTION_KIOSK',
+        scope: dato.kiosk.scope || 'kiosk:reception',
+      });
+      setEntornos([]);
+      setPreferencias(dato.preferences || {});
+      setError(null);
+      setEstado('authenticated');
+      return;
+    }
+
     if (!dato?.user) {
+      limpiarCacheConsultas();
       setUsuario(null);
       setEntornoActivo(null);
       setEntornos([]);
       setEstado('unauthenticated');
       return;
     }
+
     setUsuario(dato.user);
     setEntornoActivo(dato.activeWorkspace || dato.workspaces?.[0] || null);
     setEntornos(Array.isArray(dato.workspaces) ? dato.workspaces : []);
@@ -113,6 +205,7 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
     async ({ identifier, password }) => {
       const respuesta = await iniciarSesionApi({ identifier, password });
       const dato = respuesta?.dato || null;
+      limpiarCacheConsultas();
       aplicarDatoSesion(dato);
       return dato;
     },
@@ -123,6 +216,7 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
     try {
       await cerrarSesionApi({ allDevices });
     } finally {
+      limpiarCacheConsultas();
       setUsuario(null);
       setEntornoActivo(null);
       setEntornos([]);
@@ -135,12 +229,16 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
     const respuesta = await cambiarEntornoApi({ tenantId, branchId });
     const dato = respuesta?.dato || null;
     if (dato?.activeWorkspace) {
+      limpiarCacheConsultas();
       setEntornoActivo(dato.activeWorkspace);
     }
     return dato;
   }, []);
 
-  const rolActual = entornoActivo?.role || usuario?.role || null;
+  const rolActual =
+    entornoActivo?.role ||
+    (usuario?.isPlatformSuperAdmin ? 'PLATFORM_SUPER_ADMIN' : usuario?.role) ||
+    null;
 
   const tieneRol = useCallback(
     (rolesPermitidos) => coincideRol(rolActual, rolesPermitidos),
@@ -191,4 +289,8 @@ export function useSesion() {
     throw new Error('useSesion debe utilizarse dentro de <SesionProveedor>.');
   }
   return contexto;
+}
+
+export function useSesionOpcional() {
+  return useContext(SesionContexto);
 }

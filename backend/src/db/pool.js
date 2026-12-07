@@ -1,3 +1,4 @@
+const fs = require('fs');
 const { Pool, Client } = require('pg');
 const { env } = require('../config/env');
 
@@ -22,12 +23,34 @@ const VALID_ROLES = new Set([
 
 let sharedPool = null;
 
+function resolveSslCa(config = env) {
+  const raw = String(
+    config?.DATABASE_SSL_CA ||
+      process.env.DATABASE_SSL_CA ||
+      config?.PGSSLROOTCERT ||
+      process.env.PGSSLROOTCERT ||
+      ''
+  ).trim();
+
+  if (!raw) {
+    return null;
+  }
+  if (raw.includes('-----BEGIN')) {
+    return raw.replace(/\\n/g, '\n');
+  }
+  if (fs.existsSync(raw)) {
+    return fs.readFileSync(raw, 'utf8');
+  }
+  return raw;
+}
+
 /**
  * Determina la configuración SSL para conexiones PostgreSQL.
  * En Supabase Cloud (*.supabase.co / *.supabase.com) o cuando la URL exige
  * sslmode=require, activa SSL obligatorio. En localhost sin sslmode se omite.
+ * Si se configura DATABASE_SSL_CA o PGSSLROOTCERT, verifica el certificado (rejectUnauthorized: true).
  */
-function buildSslConfig(connectionString) {
+function buildSslConfig(connectionString, config = env) {
   if (!connectionString || typeof connectionString !== 'string') {
     return false;
   }
@@ -53,6 +76,21 @@ function buildSslConfig(connectionString) {
 
   if (!requiresSsl) {
     return false;
+  }
+
+  const ca = resolveSslCa(config);
+  if (ca) {
+    return {
+      rejectUnauthorized: true,
+      ca,
+    };
+  }
+
+  if (
+    config?.IS_PRODUCTION &&
+    (normalized.includes('sslmode=verify-full') || normalized.includes('sslmode=verify-ca'))
+  ) {
+    return { rejectUnauthorized: true };
   }
 
   return { rejectUnauthorized: false };
@@ -158,6 +196,7 @@ async function withTenantTransaction(ctx, fn, poolOverride = null) {
 
   try {
     await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE sem_app_role');
     await client.query(TENANT_CONTEXT_SQL, [
       normalized.userId,
       normalized.tenantId,

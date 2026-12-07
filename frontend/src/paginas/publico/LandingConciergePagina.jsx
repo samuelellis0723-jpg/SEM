@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
+import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { SelectorIdioma } from '../../componentes/ui/SelectorIdioma.jsx';
 import { SelectorMoneda } from '../../componentes/ui/SelectorMoneda.jsx';
@@ -77,7 +78,7 @@ export function LandingConciergePagina() {
     <div className="min-h-[100dvh] bg-paper text-ink">
       <a
         href="#contenido-principal"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:text-surface"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-xl focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-paper"
       >
         {t('accesibilidad.saltarContenido')}
       </a>
@@ -85,23 +86,16 @@ export function LandingConciergePagina() {
       <header className="border-b border-line bg-surface/90 backdrop-blur-xs">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-accent font-serif text-lg text-surface"
-            >
-              S
-            </span>
-            <div>
-              <p className="sem-meta text-xs font-semibold text-ink">{t('marca.nombre')}</p>
-              <p className="text-xs text-muted">{t('marca.lema')}</p>
-            </div>
+            <LogoSem className="h-7 w-auto object-contain" />
+            <span aria-hidden="true" className="hidden h-4 w-px bg-line sm:inline-block" />
+            <p className="hidden text-xs text-muted sm:block">{t('marca.lema')}</p>
           </div>
 
           <nav aria-label="Navegación principal" className="flex items-center gap-3">
             <SelectorIdioma />
             <Link
               to="/login"
-              className="inline-flex min-h-[44px] items-center rounded-full border border-accent bg-accent px-5 text-sm font-medium text-surface transition-opacity hover:opacity-95"
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-ink bg-ink px-5 text-sm font-semibold text-paper transition hover:bg-ink/90"
             >
               {t('landing.ctaLogin')}
             </Link>
@@ -110,48 +104,69 @@ export function LandingConciergePagina() {
       </header>
 
       <main id="contenido-principal" className="mx-auto max-w-6xl px-6 py-12 sm:py-16">
-        <section className="max-w-3xl space-y-5">
-          <SelloHanko tono="acento">{t('landing.etiqueta')}</SelloHanko>
-          <h1 className="sem-serif text-4xl leading-tight text-ink sm:text-5xl">
-            {t('landing.titulo')}
-          </h1>
-          <p className="text-base leading-relaxed text-muted sm:text-lg">
-            {t('landing.subtitulo')}
-          </p>
-          <p className="rounded-xl border border-line bg-surface px-4 py-3 text-xs text-muted">
-            {t('landing.avisoSinRegistroLibre')}
-          </p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <a
-              href="#solicitud-concierge"
-              className="inline-flex min-h-[48px] items-center rounded-full bg-accent px-6 text-sm font-medium text-surface hover:opacity-95"
-            >
-              {t('landing.ctaSolicitar')}
-            </a>
-            <Link
-              to="/login"
-              className="inline-flex min-h-[48px] items-center rounded-full border border-line bg-surface px-6 text-sm font-medium text-ink hover:bg-paper"
-            >
-              {t('landing.ctaLogin')}
-            </Link>
+        <section className="grid items-center gap-10 lg:grid-cols-12">
+          <div className="space-y-5 lg:col-span-7">
+            <SelloHanko tono="acento">{t('landing.etiqueta')}</SelloHanko>
+            <h1 className="sem-serif text-4xl leading-tight text-ink sm:text-5xl">
+              {t('landing.titulo')}
+            </h1>
+            <p className="text-base leading-relaxed text-muted sm:text-lg">
+              {t('landing.subtitulo')}
+            </p>
+            <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-xs leading-relaxed text-muted">
+              {t('landing.avisoSinRegistroLibre')}
+            </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <a
+                href="#solicitud-concierge"
+                className="inline-flex min-h-[48px] items-center rounded-xl bg-ink px-6 text-sm font-semibold text-paper transition hover:bg-ink/90"
+              >
+                {t('landing.ctaSolicitar')}
+              </a>
+              <Link
+                to="/login"
+                className="inline-flex min-h-[48px] items-center rounded-xl border border-line bg-paper px-6 text-sm font-semibold text-ink transition hover:border-ink/40"
+              >
+                {t('landing.ctaLogin')}
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <TarjetaWashi className="overflow-hidden p-3">
+              <img
+                src="/brand/art-anatomy-ink.jpg"
+                alt="Ilustración anatómica editorial Wabi-Sabi de SEM"
+                className="aspect-[4/5] w-full rounded-xl object-cover"
+              />
+              <div className="mt-3 flex items-center justify-between px-1">
+                <span className="sem-meta text-[11px] font-semibold text-accent">
+                  WABI-SABI · MA-AI
+                </span>
+                <span className="text-xs text-muted">{t('marca.lema')}</span>
+              </div>
+            </TarjetaWashi>
           </div>
         </section>
 
         <section aria-label="Pilares de SEM" className="mt-14 grid gap-5 md:grid-cols-3">
           <TarjetaWashi as="article">
-            <h2 className="sem-serif text-2xl text-ink">{t('landing.pilares.biomecanicaTitulo')}</h2>
+            <p className="sem-meta text-[11px] font-semibold text-accent">01 · BIOMECÁNICA</p>
+            <h2 className="sem-serif mt-2 text-2xl text-ink">{t('landing.pilares.biomecanicaTitulo')}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {t('landing.pilares.biomecanicaDesc')}
             </p>
           </TarjetaWashi>
           <TarjetaWashi as="article">
-            <h2 className="sem-serif text-2xl text-ink">{t('landing.pilares.salaTitulo')}</h2>
+            <p className="sem-meta text-[11px] font-semibold text-accent">02 · SALA SERENA</p>
+            <h2 className="sem-serif mt-2 text-2xl text-ink">{t('landing.pilares.salaTitulo')}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {t('landing.pilares.salaDesc')}
             </p>
           </TarjetaWashi>
           <TarjetaWashi as="article">
-            <h2 className="sem-serif text-2xl text-ink">{t('landing.pilares.marcaTitulo')}</h2>
+            <p className="sem-meta text-[11px] font-semibold text-accent">03 · MARCA PROPIA</p>
+            <h2 className="sem-serif mt-2 text-2xl text-ink">{t('landing.pilares.marcaTitulo')}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {t('landing.pilares.marcaDesc')}
             </p>
@@ -160,14 +175,15 @@ export function LandingConciergePagina() {
 
         <section id="solicitud-concierge" className="mt-14">
           <TarjetaWashi className="mx-auto max-w-3xl">
-            <h2 className="sem-serif text-3xl text-ink">{t('landing.formulario.titulo')}</h2>
+            <p className="sem-meta text-xs font-semibold text-accent">CONCIERGE SEM</p>
+            <h2 className="sem-serif mt-1 text-3xl text-ink">{t('landing.formulario.titulo')}</h2>
             <p className="mt-2 text-sm text-muted">{t('landing.formulario.descripcion')}</p>
 
             {solicitudCreada ? (
               <div
                 role="status"
                 aria-live="polite"
-                className="mt-6 rounded-xl border border-olive/40 bg-olive/10 p-5 text-ink"
+                className="mt-6 rounded-2xl border border-olive/40 bg-olive/10 p-5 text-ink"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="sem-serif text-xl text-ink">

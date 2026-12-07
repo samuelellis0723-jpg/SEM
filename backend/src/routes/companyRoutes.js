@@ -24,6 +24,32 @@ const createBranchSchema = z.object({
   isPrimary: z.boolean().optional(),
 });
 
+const optionalDateOnly = z
+  .string()
+  .regex(dateOnlyRegex, 'Fecha inválida (YYYY-MM-DD)')
+  .optional()
+  .nullable();
+
+const createMemberSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(160),
+    nationalId: z.string().trim().min(3).max(40).optional(),
+    cedula: z.string().trim().min(3).max(40).optional(),
+    phone: z.string().trim().max(40).optional().nullable(),
+    email: z.string().trim().email('Correo electrónico inválido').max(200),
+    branchId: uuidLike.optional().nullable(),
+    assignedTrainerId: uuidLike.optional().nullable(),
+    membershipEndsAt: optionalDateOnly,
+    validUntil: optionalDateOnly,
+    membershipExpiresAt: optionalDateOnly,
+    periodEnd: optionalDateOnly,
+    paymentStatus: z.enum(['up_to_date', 'in_grace', 'overdue']).optional().default('up_to_date'),
+  })
+  .refine((data) => Boolean(data.nationalId || data.cedula), {
+    message: 'nationalId es obligatorio.',
+    path: ['nationalId'],
+  });
+
 const membersImportPreviewSchema = z
   .object({
     branchId: uuidLike.optional(),
@@ -107,6 +133,16 @@ function createCompanyRouter({ companyService } = {}) {
   const controller = createCompanyController(companyService);
 
   router.use(authenticate);
+
+  // Clientes administrativos y Staff
+  router.get('/members', requireRoles('company_admin', 'branch_manager'), controller.listMembers);
+  router.post(
+    '/members',
+    requireRoles('company_admin', 'branch_manager'),
+    validate({ body: createMemberSchema }),
+    controller.createMember
+  );
+  router.get('/staff', requireRoles('company_admin', 'branch_manager'), controller.listStaff);
 
   // Sedes (multi-sede)
   router.get('/branches', requireRoles('company_admin', 'branch_manager'), controller.listBranches);

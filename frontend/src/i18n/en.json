@@ -50,7 +50,10 @@
     "poweredBySem": "Powered by SEM",
     "sinPermisoTitulo": "Restricted access",
     "sinPermisoDescripcion": "Your current role does not have permission to view this module.",
-    "verificandoSesion": "Verifying secure session..."
+    "verificandoSesion": "Verifying secure session...",
+    "irMiPortal": "Go to my portal",
+    "cambiarCuenta": "Switch account",
+    "cerrarSesion": "Sign out"
   },
   "anatomia": {
     "sinAnimacionOficial": "No official animation",
@@ -113,7 +116,9 @@
       "ingresar": "Enter SEM",
       "ingresando": "Verifying credentials...",
       "volverLanding": "Back to SEM home",
-      "errorCampos": "Please enter your identifier and password."
+      "errorCampos": "Please enter your identifier and password.",
+      "citaMarca": "“Whoever loves discipline loves knowledge”",
+      "citaSubtitulo": "Biomechanical prescription with human judgment and calm operational clarity."
     },
     "activar": {
       "etiqueta": "Account activation · 48h unique link",
@@ -170,9 +175,11 @@
       "estadoPendiente": "Pending",
       "estadoEnContacto": "In Contact",
       "estadoMarca": "Brand Setup",
+      "estadoAprobado": "Approved",
       "estadoActivo": "Active",
       "estadoSuspendido": "Suspended",
       "estadoRechazado": "Rejected",
+      "avisoRechazo": "Marks the Concierge request as rejected without activating a workspace.",
       "badgeEntrenadorMixto": "Existing account detected — approval will attach «My personal client list» with official Wabi-Sabi theme without duplicating account",
       "avisoSuspension": "Pauses access with a SEM contact notice while preserving 100% of biomechanical history.",
       "abrirEstudio": "Open in Brand Studio",

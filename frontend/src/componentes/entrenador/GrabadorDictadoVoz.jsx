@@ -3,11 +3,12 @@ import { useEntrenamientoI18n } from '../../i18n/entrenamientoTextos.js';
 import { crearSesionDictadoVoz, soportaDictadoVoz } from '../../servicios/vozServicio.js';
 import { Boton } from '../ui/Boton.jsx';
 
-export function GrabadorDictadoVoz({ onTranscripcion }) {
+export function GrabadorDictadoVoz({ onTranscripcion, mostrarFallback = false }) {
   const { idioma, tf } = useEntrenamientoI18n();
   const [escuchando, setEscuchando] = useState(false);
   const [parcial, setParcial] = useState('');
   const sesionRef = useRef(null);
+  const soportado = soportaDictadoVoz();
 
   useEffect(() => {
     return () => {
@@ -15,7 +16,7 @@ export function GrabadorDictadoVoz({ onTranscripcion }) {
     };
   }, []);
 
-  if (!soportaDictadoVoz()) {
+  if (!soportado && !mostrarFallback) {
     return null;
   }
 
@@ -45,11 +46,19 @@ export function GrabadorDictadoVoz({ onTranscripcion }) {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Boton
         variante={escuchando ? 'peligro' : 'secundario'}
         tamano="lg"
-        aria-pressed={escuchando}
+        disabled={!soportado}
+        aria-pressed={soportado ? escuchando : undefined}
+        title={
+          soportado
+            ? tf('entrenador.chat.dictar')
+            : idioma === 'en'
+              ? 'Voice dictation requires Web Speech API in this browser'
+              : 'Dictado por voz disponible en navegadores con Web Speech API'
+        }
         onClick={alternarDictado}
       >
         🎙 {escuchando ? tf('entrenador.chat.detenerDictado') : tf('entrenador.chat.dictar')}

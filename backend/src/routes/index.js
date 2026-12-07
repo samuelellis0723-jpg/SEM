@@ -1,5 +1,7 @@
 const { Router } = require('express');
 
+const { authenticate } = require('../middlewares/auth');
+const { createTrainerController } = require('../controllers/trainerController');
 const { createAuthRouter } = require('./authRoutes');
 const { createPublicRouter } = require('./publicRoutes');
 const { createSuperAdminRouter } = require('./superAdminRoutes');
@@ -12,6 +14,11 @@ const { createPushRouter, createAppointmentsRouter } = require('./opsRoutes');
 
 function createApiV1Router(deps = {}) {
   const router = Router();
+  const catalogController = createTrainerController(
+    deps.biomechanicsService,
+    deps.routineService,
+    deps.trainerService
+  );
 
   router.use('/auth', createAuthRouter(deps));
   router.use('/public', createPublicRouter(deps));
@@ -19,6 +26,7 @@ function createApiV1Router(deps = {}) {
   router.use('/company', createCompanyRouter(deps));
   router.use('/reception', createReceptionRouter(deps));
   router.use('/trainer', createTrainerRouter(deps));
+  router.get('/exercises', authenticate, catalogController.listExercises);
   router.use('/client', createClientRouter(deps));
   router.use('/ai', createAiRouter(deps));
   router.use('/push', createPushRouter(deps));

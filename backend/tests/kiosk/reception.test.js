@@ -5,7 +5,7 @@ const request = require('supertest');
 const { createApp } = require('../../src/app');
 const { createAuthService } = require('../../src/services/authService');
 const { createReceptionService, getQrMasterSecret } = require('../../src/services/receptionService');
-const { clearRevokedKioskJtis } = require('../../src/middlewares/auth');
+const { clearRevokedKioskJtis, signAccessToken } = require('../../src/middlewares/auth');
 const qrTokens = require('../../src/utils/qrTokens');
 const { ERROR_CODES } = require('../../src/utils/errors');
 
@@ -28,6 +28,18 @@ describe('Fase 3 — Modo Recepción (PIN Lockout, Scope 403, Check-in QR/Cédul
     const authRepo = {
       async findBranchForKiosk(branchId) {
         if (branchId !== IDS.branchId) return null;
+        return {
+          id: IDS.branchId,
+          tenant_id: IDS.tenantId,
+          name: 'Sede Central SEM',
+          kiosk_pin_hash: pinHash,
+          is_active: true,
+          tenant_status: 'active',
+          tenant_slug: 'sem-flagship',
+        };
+      },
+      async findPrimaryBranchForKiosk(tenantId) {
+        if (tenantId !== IDS.tenantId) return null;
         return {
           id: IDS.branchId,
           tenant_id: IDS.tenantId,
@@ -272,5 +284,46 @@ describe('Fase 3 — Modo Recepción (PIN Lockout, Scope 403, Check-in QR/Cédul
     expect(manualPayRes.body.dato.paymentSemaphore).toBe('green');
     expect(manualPayRes.body.dato.aiUsed).toBe(false);
     expect(manualPayRes.body.dato.paymentsAiCostUsd).toBe(0);
+  });
+
+  test('Kiosk unlock emite cookie sem_access, resuelve sede primaria con sesión Empresa y devuelve 400 VALIDACION_ERROR sin sesión ni branchId', async () => {
+    const noSessionNoBranch = await request(app)
+      .post('/api/v1/auth/kiosk/unlock')
+      .send({ pin: '4821' });
+    expect(noSessionNoBranch.status).toBe(400);
+    expect(noSessionNoBranch.body.error.codigo).toBe('VALIDACION_ERROR');
+
+    const companyAdminToken = signAccessToken({
+      sub: '50000000-5000-4000-8000-500000000005',
+      activeTenantId: IDS.tenantId,
+      role: 'company_admin',
+    }).token;
+
+    const unlockRes = await request(app)
+      .post('/api/v1/auth/kiosk/unlock')
+      .set('Authorization', `Bearer ${companyAdminToken}`)
+      .send({ pin: '4821' });
+
+    expect(unlockRes.status).toBe(200);
+    expect(unlockRes.body.dato.kiosk).toEqual({
+      branchId: IDS.branchId,
+      tenantId: IDS.tenantId,
+      branchName: 'Sede Central SEM',
+      role: 'reception_kiosk',
+      scope: 'kiosk:reception',
+    });
+
+    const setCookie = unlockRes.headers['set-cookie'] || [];
+    const accessCookie = setCookie.find((c) => c.startsWith('sem_access='));
+    expect(accessCookie).toBeDefined();
+    expect(accessCookie).toContain('HttpOnly');
+    expect(accessCookie).toContain('SameSite=Lax');
+
+    const checkInViaCookie = await request(app)
+      .post('/api/v1/reception/check-in')
+      .set('Cookie', setCookie)
+      .send({ method: 'national_id', nationalId: '1-1455-0890' });
+    expect(checkInViaCookie.status).toBe(200);
+    expect(checkInViaCookie.body.dato.paymentSemaphore).toBe('green');
   });
 });

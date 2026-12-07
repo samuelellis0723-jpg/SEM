@@ -205,6 +205,49 @@ async function createSignedPrivateUrl(
   };
 }
 
+function isStorageConfigured(config = env) {
+  return Boolean(config?.SUPABASE_URL && config?.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+/**
+ * Sube un buffer binario a uno de los 4 buckets privados de Supabase Storage.
+ */
+async function uploadPrivateBuffer(
+  bucket,
+  objectPath,
+  buffer,
+  contentType,
+  supabaseClient = null
+) {
+  if (!PRIVATE_BUCKET_IDS.has(bucket)) {
+    throw new Error(
+      `Bucket inválido para subida privada: "${bucket}". Solo se permiten: ${Array.from(
+        PRIVATE_BUCKET_IDS
+      ).join(', ')}.`
+    );
+  }
+
+  const safePath = validateObjectPath(objectPath);
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    throw new Error('El buffer binario a subir es obligatorio.');
+  }
+
+  const client = supabaseClient || getSupabaseAdminClient();
+  const { data, error } = await client.storage.from(bucket).upload(safePath, buffer, {
+    contentType,
+    upsert: false,
+  });
+
+  if (error) {
+    throw new Error(`No se pudo subir objeto privado a ${bucket}/${safePath}: ${error.message}`);
+  }
+
+  return {
+    bucket,
+    path: (data && data.path) || safePath,
+  };
+}
+
 /**
  * Devuelve la URL pública CDN de un activo en sem-public-assets.
  */
@@ -221,8 +264,11 @@ module.exports = {
   SIGNED_URL_MIN_TTL_SEC,
   SIGNED_URL_MAX_TTL_SEC,
   SIGNED_URL_DEFAULT_TTL_SEC,
+  isStorageConfigured,
   getSupabaseAdminClient,
   ensureStorageBuckets,
+  uploadPrivateBuffer,
   createSignedPrivateUrl,
+  createSignedDownloadUrl: createSignedPrivateUrl,
   getPublicAssetUrl,
 };

@@ -11,6 +11,10 @@ import {
   obtenerSesionActivaOffline,
 } from '../../src/servicios/offlineDb.js';
 import { sincronizarColaOffline } from '../../src/servicios/sincronizadorOffline.js';
+import {
+  esUrlPrecargaSegura,
+  filtrarUrlsPrecargaSeguras,
+} from '../../src/servicios/swUrlValidador.js';
 
 const BD_TEST = 'sem-offline-suite-f-test';
 
@@ -180,5 +184,36 @@ describe('Suite F (OFF-01..03) — Persistencia IndexedDB Offline y Sincronizaci
     await waitFor(() => {
       expect(screen.getByTestId('conteo-pendientes')).toHaveTextContent('0');
     });
+  });
+
+  test('M-04: restringe la precarga SW a /animations/, /icons/ y bucket público sem-public-assets sin token', () => {
+    const urlsValidas = [
+      '/animations/sentadilla.json',
+      '/icons/sem-icon-192.png',
+      'https://proyecto.supabase.co/storage/v1/object/public/sem-public-assets/press-banca.json',
+    ];
+    const urlsRechazadas = [
+      'https://atacante.ejemplo/payload.js',
+      'https://proyecto.supabase.co/storage/v1/object/public/sem-public-assets/press.json?token=secreto',
+      'https://proyecto.supabase.co/storage/v1/object/sign/sem-private-assets/privado.json?token=abc',
+      'https://proyecto.supabase.co/storage/v1/object/public/otro-bucket/archivo.json',
+      'http://proyecto.supabase.co/storage/v1/object/public/sem-public-assets/inseguro.json',
+      '//atacante.ejemplo/animations/hack.json',
+      '/animations/../api/v1/privado',
+      '/icons/sem-icon.svg?token=firmado',
+      '/api/v1/client/workouts',
+      'javascript:alert(1)',
+      '',
+      null,
+    ];
+
+    for (const url of urlsValidas) {
+      expect(esUrlPrecargaSegura(url)).toBe(true);
+    }
+    for (const url of urlsRechazadas) {
+      expect(esUrlPrecargaSegura(url)).toBe(false);
+    }
+
+    expect(filtrarUrlsPrecargaSeguras([...urlsValidas, ...urlsRechazadas])).toEqual(urlsValidas);
   });
 });

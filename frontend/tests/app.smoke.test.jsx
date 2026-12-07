@@ -11,13 +11,76 @@ import { obtenerConfigEntorno } from '../src/config/entorno.js';
 expect.extend(toHaveNoViolations);
 
 describe('SEM Frontend — Smoke tests base', () => {
+  const fetchOriginal = global.fetch;
+
   beforeEach(() => {
     window.localStorage.clear();
     window.history.pushState({}, '', '/estado');
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: false,
+        status: 401,
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve({ error: { codigo: 'NO_AUTH', mensaje: 'Sin sesión' } }),
+      }),
+    );
+  });
+
+  afterAll(() => {
+    global.fetch = fetchOriginal;
+  });
+
+  test('App restaura sesión vía /api/v1/auth/me por defecto al recargar sin omitirRestauracion', async () => {
+    window.history.pushState({}, '', '/cliente/inicio');
+    global.fetch.mockImplementation((url) => {
+      if (String(url).includes('/api/v1/auth/me')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: () =>
+            Promise.resolve({
+              dato: {
+                user: { id: 'cli-1', fullName: 'Sofía Cliente', role: 'CLIENT' },
+                activeWorkspace: { tenantId: 'ten-1', role: 'CLIENT' },
+                workspaces: [{ tenantId: 'ten-1', role: 'CLIENT' }],
+              },
+            }),
+        });
+      }
+      if (String(url).includes('/api/v1/client/home')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: () =>
+            Promise.resolve({
+              dato: {
+                state: 'DAY_ZERO',
+                assignedTrainer: { id: 'tr-1', name: 'Coach Marcos', onFloor: true },
+              },
+            }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve({ dato: {} }),
+      });
+    });
+
+    render(<App />);
+
+    expect(await screen.findByTestId('cliente-estado-dia-cero')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/auth/me'),
+      expect.objectContaining({ method: 'GET' }),
+    );
   });
 
   test('renderiza la pantalla editorial Wabi-Sabi de SEM en español y estado operativo', () => {
-    render(<App />);
+    render(<App omitirRestauracion />);
 
     expect(screen.getByRole('heading', { level: 1, name: /Tu proceso, con propósito/i })).toBeInTheDocument();
     expect(screen.getByText('Operativo')).toBeInTheDocument();
@@ -27,7 +90,7 @@ describe('SEM Frontend — Smoke tests base', () => {
 
   test('permite cambiar el idioma real entre ES y EN actualizando interfaz y <html lang>', async () => {
     const user = userEvent.setup();
-    render(<App />);
+    render(<App omitirRestauracion />);
 
     const botonEn = screen.getByRole('button', { name: /EN/i });
     const botonEs = screen.getByRole('button', { name: /ES/i });
@@ -49,7 +112,7 @@ describe('SEM Frontend — Smoke tests base', () => {
   });
 
   test('cumple accesibilidad básica sin violaciones en jest-axe', async () => {
-    const { container } = render(<App />);
+    const { container } = render(<App omitirRestauracion />);
     const resultados = await axe(container);
     expect(resultados).toHaveNoViolations();
   });
@@ -68,6 +131,20 @@ describe('SEM Frontend — Smoke tests base', () => {
 
     const resultados = await axe(container);
     expect(resultados).toHaveNoViolations();
+  });
+
+  test('resuelve rutas de perfil cargadas con React.lazy() y Suspense', async () => {
+    render(
+      <I18nProveedor idiomaInicial="es">
+        <MemoryRouter initialEntries={['/recepcion/pin']}>
+          <EnrutadorApp />
+        </MemoryRouter>
+      </I18nProveedor>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Acceso protegido por PIN de 4 dígitos/i }),
+    ).toBeInTheDocument();
   });
 
   test('encapsula variables de entorno de forma segura y valida protocolo URL', () => {

@@ -5,10 +5,10 @@ import { SesionProveedor } from './contextos/SesionContexto.jsx';
 import { TemaTenantProveedor } from './contextos/TemaTenantContexto.jsx';
 import { EnrutadorApp } from './rutas/EnrutadorApp.jsx';
 
-export function App() {
+export function App({ omitirRestauracion = false } = {}) {
   return (
     <I18nProveedor>
-      <SesionProveedor omitirRestauracion>
+      <SesionProveedor omitirRestauracion={omitirRestauracion}>
         <TemaTenantProveedor>
           <OfflineProveedor>
             <BrowserRouter>

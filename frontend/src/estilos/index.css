@@ -4,6 +4,7 @@
 @theme {
   --color-paper: var(--bg-paper);
   --color-surface: var(--bg-surface);
+  --color-surface-done: var(--bg-surface-done);
   --color-ink: var(--ink-primary);
   --color-accent: var(--accent-terracotta);
   --color-line: var(--border-line);

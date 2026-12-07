@@ -110,7 +110,8 @@ export function EmpresaBuzonPagina({
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl text-ink">{te('buzon.titulo')}</h1>
+        <p className="sem-meta text-xs font-semibold text-accent">CONVIVENCIA Y SALA</p>
+        <h1 className="sem-serif mt-0.5 text-3xl text-ink">{te('buzon.titulo')}</h1>
         <p className="mt-1 text-sm text-muted">{te('buzon.subtitulo')}</p>
       </header>
 

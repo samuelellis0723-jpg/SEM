@@ -79,21 +79,22 @@ async function run(client, options = {}) {
   const branchSouthId = branchSouthRes.rows[0].id;
 
   // 3. Crear usuarios demo: entrenador mixto, admin de empresa y 3 clientes (day_zero, active, overdue)
-  const upsertUser = async ({ email, fullName, nationalId, isVerifiedTrainer = false }) => {
+  const upsertUser = async ({ email, fullName, nationalId, phone = null, isVerifiedTrainer = false }) => {
     const res = await client.query(
       `
         INSERT INTO public.users (
-          email, password_hash, full_name, national_id,
+          email, password_hash, full_name, national_id, phone,
           preferred_locale, is_platform_super_admin, is_verified_trainer, is_active
         )
-        VALUES ($1, $2, $3, $4, 'es', false, $5, true)
+        VALUES ($1, $2, $3, $4, $5, 'es', false, $6, true)
         ON CONFLICT (email_normalized) WHERE deleted_at IS NULL
         DO UPDATE SET
           full_name = EXCLUDED.full_name,
+          phone = COALESCE(EXCLUDED.phone, public.users.phone),
           is_verified_trainer = EXCLUDED.is_verified_trainer
         RETURNING id
       `,
-      [email, passwordHash, fullName, nationalId, isVerifiedTrainer]
+      [email, passwordHash, fullName, nationalId, phone, isVerifiedTrainer]
     );
     return res.rows[0].id;
   };
@@ -102,27 +103,32 @@ async function run(client, options = {}) {
     email: 'admin.demo@sem.fit',
     fullName: 'Administradora Demo B2B',
     nationalId: '1-1000-0001',
+    phone: '+506 8811-0001',
   });
   const trainerUserId = await upsertUser({
     email: 'entrenador.demo@sem.fit',
     fullName: 'Entrenador Mixto Demo',
     nationalId: '1-1000-0002',
+    phone: '+506 8811-0002',
     isVerifiedTrainer: true,
   });
   const clientDayZeroUserId = await upsertUser({
     email: 'cliente.dia0@sem.fit',
     fullName: 'Cliente Día Cero Demo',
     nationalId: '1-1000-0010',
+    phone: '+506 8811-0010',
   });
   const clientActiveUserId = await upsertUser({
     email: 'cliente.activo@sem.fit',
     fullName: 'Cliente Activo Demo',
     nationalId: '1-1000-0011',
+    phone: '+506 8811-0011',
   });
   const clientOverdueUserId = await upsertUser({
     email: 'cliente.gracia@sem.fit',
     fullName: 'Cliente En Gracia Demo',
     nationalId: '1-1000-0012',
+    phone: '+506 8811-0012',
   });
 
   // 4. Espacio personal independiente del entrenador mixto
@@ -265,7 +271,14 @@ async function run(client, options = {}) {
     days: 3,
   });
 
-  // 7. Pagos manuales de muestra (idempotentes por reference_code)
+  // 7. Pagos manuales de muestra (idempotentes por reference_code, con fechas realistas relativas a hoy)
+  const daysFromToday = (deltaDays) => {
+    const dt = new Date();
+    dt.setUTCHours(0, 0, 0, 0);
+    dt.setUTCDate(dt.getUTCDate() + deltaDays);
+    return dt.toISOString().slice(0, 10);
+  };
+
   const ensurePayment = async ({
     clientProfileId,
     referenceCode,
@@ -283,6 +296,18 @@ async function run(client, options = {}) {
       [demoTenantId, clientProfileId, referenceCode]
     );
     if (existing.rows.length > 0) {
+      await client.query(
+        `
+          UPDATE public.memberships_payments
+             SET period_start = $2::date,
+                 period_end = $3::date,
+                 grace_days_override = $4,
+                 status = $5,
+                 paid_at = COALESCE(paid_at, CASE WHEN $5 = 'paid' THEN now() ELSE NULL END)
+           WHERE id = $1
+        `,
+        [existing.rows[0].id, periodStart, periodEnd, graceDaysOverride, status]
+      );
       return existing.rows[0].id;
     }
 
@@ -317,17 +342,24 @@ async function run(client, options = {}) {
   await ensurePayment({
     clientProfileId: activeProfileId,
     referenceCode: 'SEED-DEMO-ACTIVE-001',
-    periodStart: '2026-12-01',
-    periodEnd: '2026-12-31',
+    periodStart: daysFromToday(-5),
+    periodEnd: daysFromToday(25),
     status: 'paid',
   });
   await ensurePayment({
     clientProfileId: overdueProfileId,
     referenceCode: 'SEED-DEMO-GRACE-001',
-    periodStart: '2026-11-01',
-    periodEnd: '2026-11-30',
-    status: 'overdue',
+    periodStart: daysFromToday(-32),
+    periodEnd: daysFromToday(-2),
+    status: 'paid',
     graceDaysOverride: 3,
+  });
+  await ensurePayment({
+    clientProfileId: dayZeroProfileId,
+    referenceCode: 'SEED-DEMO-DAY0-001',
+    periodStart: daysFromToday(-40),
+    periodEnd: daysFromToday(-10),
+    status: 'overdue',
   });
 
   // 8. Mesociclo aprobado de muestra para cliente activo (idempotente)
@@ -362,68 +394,76 @@ async function run(client, options = {}) {
       [demoTenantId, activeProfileId, trainerUserId]
     );
     mesocycleId = mesoRes.rows[0].id;
+  }
 
-    const weekRes = await client.query(
-      `
-        INSERT INTO public.microcycles_weeks (
-          tenant_id, mesocycle_id, week_number, focus_label, is_ramp_week
-        )
-        VALUES ($1, $2, 1, 'Semana 1 — Control técnico y palancas', false)
-        ON CONFLICT (mesocycle_id, week_number) DO UPDATE SET focus_label = EXCLUDED.focus_label
-        RETURNING id
-      `,
-      [demoTenantId, mesocycleId]
-    );
-    const weekId = weekRes.rows[0].id;
+  const weekRes = await client.query(
+    `
+      INSERT INTO public.microcycles_weeks (
+        tenant_id, mesocycle_id, week_number, focus_label, is_ramp_week
+      )
+      VALUES ($1, $2, 1, 'Semana 1 — Control técnico y palancas', false)
+      ON CONFLICT (mesocycle_id, week_number) DO UPDATE SET focus_label = EXCLUDED.focus_label
+      RETURNING id
+    `,
+    [demoTenantId, mesocycleId]
+  );
+  const weekId = weekRes.rows[0].id;
 
-    const dayRes = await client.query(
-      `
-        INSERT INTO public.routine_days (
-          tenant_id, microcycle_week_id, day_index, title, target_muscle_groups, estimated_duration_min
-        )
-        VALUES ($1, $2, 1, 'Día 1 — Full Body Biomecánico', '["quadriceps","chest","back","core"]'::jsonb, 55)
-        ON CONFLICT (microcycle_week_id, day_index) DO UPDATE SET title = EXCLUDED.title
-        RETURNING id
-      `,
-      [demoTenantId, weekId]
-    );
-    const dayId = dayRes.rows[0].id;
+  const dayRes = await client.query(
+    `
+      INSERT INTO public.routine_days (
+        tenant_id, microcycle_week_id, day_index, title, target_muscle_groups, estimated_duration_min
+      )
+      VALUES ($1, $2, 1, 'Día 1 — Full Body Biomecánico', '["quadriceps","chest","back","core"]'::jsonb, 55)
+      ON CONFLICT (microcycle_week_id, day_index) DO UPDATE SET title = EXCLUDED.title
+      RETURNING id
+    `,
+    [demoTenantId, weekId]
+  );
+  const dayId = dayRes.rows[0].id;
 
-    const sampleSlugs = [
-      'goblet-squat-heel-elevated',
-      'machine-chest-press',
-      'chest-supported-row-machine',
-      'dead-bug',
+  const existingExCountRes = await client.query(
+    `SELECT COUNT(*)::int AS total FROM public.routine_exercises WHERE routine_day_id = $1`,
+    [dayId]
+  );
+
+  if ((existingExCountRes.rows[0]?.total ?? 0) === 0) {
+    const sampleExercises = [
+      { slug: 'goblet-squat-heel-elevated', targetWeightKg: 20 },
+      { slug: 'machine-chest-press', targetWeightKg: 40 },
+      { slug: 'chest-supported-row-machine', targetWeightKg: 35 },
+      { slug: 'dead-bug', targetWeightKg: null },
     ];
     const exRes = await client.query(
       `
         SELECT id, slug FROM public.exercises_catalog
         WHERE scope = 'global' AND slug = ANY($1::text[])
       `,
-      [sampleSlugs]
+      [sampleExercises.map((s) => s.slug)]
     );
     const exBySlug = new Map(exRes.rows.map((r) => [r.slug, r.id]));
 
-    for (let idx = 0; idx < sampleSlugs.length; idx += 1) {
-      const exerciseId = exBySlug.get(sampleSlugs[idx]);
+    for (let idx = 0; idx < sampleExercises.length; idx += 1) {
+      const item = sampleExercises[idx];
+      const exerciseId = exBySlug.get(item.slug);
       if (!exerciseId) continue;
 
       await client.query(
         `
           INSERT INTO public.routine_exercises (
             tenant_id, routine_day_id, exercise_id, order_index,
-            sets_count, target_reps, rest_seconds, rir,
+            sets_count, target_reps, target_weight_kg, rest_seconds, rir,
             approval_state, is_locked_by_trainer,
             why_capsule_es, why_capsule_en
           )
           VALUES (
-            $1, $2, $3, $4, 3, '10-12', 90, 2,
+            $1, $2, $3, $4, 3, '10-12', $5, 90, 2,
             'approved_by_trainer', false,
             'Seleccionado por palancas y control articular seguro.',
             'Selected for safe lever mechanics and joint control.'
           )
         `,
-        [demoTenantId, dayId, exerciseId, idx + 1]
+        [demoTenantId, dayId, exerciseId, idx + 1, item.targetWeightKg]
       );
     }
   }

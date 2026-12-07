@@ -6,6 +6,7 @@ const { ErrorAplicacion, ERROR_CODES } = require('../utils/errors');
 const { getTenantDbContext } = require('../middlewares/auth');
 
 const ALLOWED_PHOTO_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_INBODY_MIMES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MB
 
 const PHYSICAL_TEST_CATEGORIES = Object.freeze([
@@ -62,6 +63,22 @@ function detectImageMimeFromMagicBytes(buffer) {
   }
 
   return null;
+}
+
+/**
+ * Detecta el MIME real para archivos InBody (PDF, JPEG, PNG, WebP) por magic bytes.
+ */
+function detectInBodyMimeFromMagicBytes(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 5) {
+    return null;
+  }
+
+  // PDF: %PDF-
+  if (buffer.subarray(0, 5).toString('ascii') === '%PDF-') {
+    return 'application/pdf';
+  }
+
+  return detectImageMimeFromMagicBytes(buffer);
 }
 
 /**
@@ -427,6 +444,9 @@ function createBiomechanicsService({
   repo = createPgBiomechanicsRepository(),
   storageAdapter = {
     createSignedPrivateUrl: storage.createSignedPrivateUrl,
+    createSignedDownloadUrl: storage.createSignedDownloadUrl,
+    uploadPrivateBuffer: storage.uploadPrivateBuffer,
+    isConfigured: storage.isStorageConfigured,
   },
 } = {}) {
   async function assertAssignedTrainer(auth, clientProfileId) {
@@ -542,17 +562,119 @@ function createBiomechanicsService({
     return { deleted: true, id: noteId };
   }
 
+  function isStorageUploadEnabled() {
+    return (
+      typeof storageAdapter.uploadPrivateBuffer === 'function' &&
+      (typeof storageAdapter.isConfigured !== 'function' || storageAdapter.isConfigured())
+    );
+  }
+
+  function resolveSignedDownloadFn() {
+    const fn = storageAdapter.createSignedDownloadUrl || storageAdapter.createSignedPrivateUrl;
+    if (typeof fn !== 'function') {
+      return null;
+    }
+    if (typeof storageAdapter.isConfigured === 'function' && !storageAdapter.isConfigured()) {
+      return null;
+    }
+    return fn;
+  }
+
   // --- InBody (24 campos) ---
-  async function listInBodyRecords({ auth, clientProfileId }) {
+  async function listInBodyRecords({ auth, clientProfileId, expiresInSec = 180 }) {
     await assertOwnerClientOrAssignedTrainer(auth, clientProfileId);
-    return repo.listInBodyRecords(getTenantDbContext(auth), { clientProfileId });
+    const boundedTtl = Math.min(
+      storage.SIGNED_URL_MAX_TTL_SEC,
+      Math.max(storage.SIGNED_URL_MIN_TTL_SEC, Number(expiresInSec) || 180)
+    );
+    const records = await repo.listInBodyRecords(getTenantDbContext(auth), { clientProfileId });
+    const signFn = resolveSignedDownloadFn();
+
+    return Promise.all(
+      records.map(async (record) => {
+        const { source_file_storage_path: rawPath, ...safeRecord } = record;
+        let signedUrl = null;
+        let signedExpiresInSec = null;
+
+        if (rawPath && signFn) {
+          const signed = await signFn('sem-inbody-private', rawPath, boundedTtl);
+          signedUrl = signed.signedUrl;
+          signedExpiresInSec = signed.expiresInSec;
+        }
+
+        return {
+          ...safeRecord,
+          signedUrl,
+          ...(signedExpiresInSec ? { expiresInSec: signedExpiresInSec } : {}),
+        };
+      })
+    );
   }
 
   async function createInBodyRecord({ auth, clientProfileId, payload }) {
     await assertOwnerClientOrAssignedTrainer(auth, clientProfileId);
+
+    const { fileBase64, declaredMimeType, ...restPayload } = payload || {};
+    let sourceFileStoragePath = restPayload.sourceFileStoragePath || null;
+
+    if (fileBase64 !== undefined) {
+      const rawBuffer = Buffer.from(String(fileBase64 || ''), 'base64');
+      if (rawBuffer.length === 0 || rawBuffer.length > MAX_PHOTO_BYTES) {
+        throw new ErrorAplicacion({
+          statusCode: 422,
+          codigo: ERROR_CODES.VALIDACION_FALLIDA,
+          mensaje: 'El archivo InBody está vacío o excede el límite de 10 MB.',
+        });
+      }
+
+      const detectedMime = detectInBodyMimeFromMagicBytes(rawBuffer);
+      if (!detectedMime || !ALLOWED_INBODY_MIMES.has(detectedMime)) {
+        throw new ErrorAplicacion({
+          statusCode: 422,
+          codigo: ERROR_CODES.VALIDACION_FALLIDA,
+          mensaje:
+            'Formato de archivo InBody inválido según magic bytes. Solo se permiten PDF, JPEG, PNG o WebP.',
+        });
+      }
+
+      if (declaredMimeType && declaredMimeType !== detectedMime) {
+        throw new ErrorAplicacion({
+          statusCode: 422,
+          codigo: ERROR_CODES.VALIDACION_FALLIDA,
+          mensaje: `El MIME declarado (${declaredMimeType}) no coincide con los magic bytes reales (${detectedMime}).`,
+        });
+      }
+
+      const finalBuffer =
+        detectedMime === 'application/pdf'
+          ? rawBuffer
+          : stripExifFromBuffer(rawBuffer, detectedMime).buffer;
+
+      const ext =
+        detectedMime === 'application/pdf'
+          ? 'pdf'
+          : detectedMime === 'image/jpeg'
+            ? 'jpg'
+            : detectedMime === 'image/png'
+              ? 'png'
+              : 'webp';
+
+      sourceFileStoragePath = `${clientProfileId}/inbody/${crypto.randomUUID()}.${ext}`;
+
+      if (isStorageUploadEnabled()) {
+        await storageAdapter.uploadPrivateBuffer(
+          'sem-inbody-private',
+          sourceFileStoragePath,
+          finalBuffer,
+          detectedMime
+        );
+      }
+    }
+
     return repo.insertInBodyRecord(getTenantDbContext(auth), {
       clientProfileId,
-      ...payload,
+      ...restPayload,
+      sourceFileStoragePath,
     });
   }
 
@@ -601,6 +723,15 @@ function createBiomechanicsService({
     const assetId = crypto.randomUUID();
     const storagePath = `${clientProfileId}/progress/${assetId}.${ext}`;
 
+    if (isStorageUploadEnabled()) {
+      await storageAdapter.uploadPrivateBuffer(
+        'sem-progress-photos-private',
+        storagePath,
+        stripped.buffer,
+        detectedMime
+      );
+    }
+
     const record = await repo.insertProgressPhoto(getTenantDbContext(auth), {
       clientProfileId,
       mesocycleId,
@@ -623,16 +754,19 @@ function createBiomechanicsService({
   }
 
   async function listProgressPhotos({ auth, clientProfileId, expiresInSec = 180 }) {
-    const profile = await assertOwnerClientOrAssignedTrainer(auth, clientProfileId);
+    const profile = await assertOwnerClientOrAssignedTrainer(auth, clientProfileId, {
+      requirePortabilityConsent: true,
+    });
     const boundedTtl = Math.min(
       storage.SIGNED_URL_MAX_TTL_SEC,
       Math.max(storage.SIGNED_URL_MIN_TTL_SEC, Number(expiresInSec) || 180)
     );
 
     const photos = await repo.listProgressPhotos(getTenantDbContext(auth), { clientProfileId });
+    const signFn = storageAdapter.createSignedDownloadUrl || storageAdapter.createSignedPrivateUrl;
     const enriched = await Promise.all(
       photos.map(async (photo) => {
-        const signed = await storageAdapter.createSignedPrivateUrl(
+        const signed = await signFn(
           'sem-progress-photos-private',
           photo.storage_path,
           boundedTtl
@@ -733,7 +867,7 @@ function createBiomechanicsService({
     }
 
     const [inbodyHistory, physicalTests, anthropometryHistory, photosResult] = await Promise.all([
-      repo.listInBodyRecords(ctx, { clientProfileId: profile.id }),
+      listInBodyRecords({ auth, clientProfileId: profile.id, expiresInSec: 180 }),
       repo.listPhysicalTests(ctx, { clientProfileId: profile.id }),
       repo.listAnthropometry(ctx, { clientProfileId: profile.id }),
       listProgressPhotos({ auth, clientProfileId: profile.id, expiresInSec: 180 }),
@@ -773,6 +907,7 @@ const defaultBiomechanicsService = createBiomechanicsService();
 module.exports = {
   PHYSICAL_TEST_CATEGORIES,
   detectImageMimeFromMagicBytes,
+  detectInBodyMimeFromMagicBytes,
   stripExifFromBuffer,
   createPgBiomechanicsRepository,
   createBiomechanicsService,

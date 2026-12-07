@@ -141,6 +141,14 @@ export function listarClientesEntrenador(query = {}, opciones = {}) {
   return solicitarApi('/api/v1/trainer/clients', { ...opciones, method: 'GET', query });
 }
 
+export function crearClienteEntrenador(payload, opciones = {}) {
+  return solicitarApi('/api/v1/trainer/clients', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
 export function obtenerFichaClienteEntrenador(clientId, opciones = {}) {
   return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/profile`, {
     ...opciones,
@@ -156,10 +164,15 @@ export function listarNotasPrivadasCliente(clientId, opciones = {}) {
 }
 
 export function crearNotaPrivadaCliente(clientId, content, opciones = {}) {
+  const { inputMethod = 'text', ...restOpciones } = opciones || {};
   return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/private-notes`, {
-    ...opciones,
+    ...restOpciones,
     method: 'POST',
-    body: { content },
+    body: {
+      content,
+      noteText: content,
+      inputMethod,
+    },
   });
 }
 
@@ -168,6 +181,21 @@ export function guardarTestsFisicosCliente(clientId, payload, opciones = {}) {
     ...opciones,
     method: 'POST',
     body: payload,
+  });
+}
+
+export function guardarAntropometriaCliente(clientId, payload, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/anthropometry`, {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function listarInBodyCliente(clientId, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/inbody`, {
+    ...opciones,
+    method: 'GET',
   });
 }
 
@@ -184,7 +212,21 @@ export function buscarEjerciciosCatalogo(query = {}, opciones = {}) {
 }
 
 export function crearEjercicioPrivadoEntrenador(payload, opciones = {}) {
+  const body = {
+    ...payload,
+    primaryMuscleGroup: payload?.primaryMuscleGroup || payload?.primaryMuscle || 'General',
+    movementPattern: payload?.movementPattern || 'isolation',
+    equipmentType: payload?.equipmentType || 'bodyweight',
+  };
   return solicitarApi('/api/v1/trainer/exercises/private', {
+    ...opciones,
+    method: 'POST',
+    body,
+  });
+}
+
+export function crearMesocicloEntrenador(payload, opciones = {}) {
+  return solicitarApi('/api/v1/trainer/mesocycles', {
     ...opciones,
     method: 'POST',
     body: payload,

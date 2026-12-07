@@ -94,7 +94,8 @@ export function EmpresaMiembrosPagina({
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl text-ink">{te('miembros.titulo')}</h1>
+        <p className="sem-meta text-xs font-semibold text-accent">DIRECTORIO · UPSERT</p>
+        <h1 className="sem-serif mt-0.5 text-3xl text-ink">{te('miembros.titulo')}</h1>
         <p className="mt-1 text-sm text-muted">{te('miembros.subtitulo')}</p>
       </header>
 
@@ -105,7 +106,7 @@ export function EmpresaMiembrosPagina({
 
       <section
         aria-labelledby="directorio-miembros-titulo"
-        className="rounded-lg border border-line bg-surface p-6"
+        className="rounded-2xl border border-line bg-surface p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="directorio-miembros-titulo" className="text-xl text-ink">

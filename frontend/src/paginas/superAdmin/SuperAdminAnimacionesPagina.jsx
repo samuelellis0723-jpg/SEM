@@ -7,11 +7,25 @@ import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { useConsultaApi } from '../../hooks/useConsultaApi.js';
+import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
   aprobarSolicitudAnimacion,
   listarSolicitudesAnimacion,
   rechazarSolicitudAnimacion,
 } from '../../servicios/tenantServicio.js';
+
+const PATRONES_MOVIMIENTO_VALIDOS = new Set([
+  'push_horizontal',
+  'push_vertical',
+  'pull_horizontal',
+  'pull_vertical',
+  'knee_dominant',
+  'hip_hinge',
+  'core_stability',
+  'cardio',
+  'mobility_corrective',
+  'isolation',
+]);
 
 export function SuperAdminAnimacionesPagina() {
   const { t } = useI18n();
@@ -23,7 +37,7 @@ export function SuperAdminAnimacionesPagina() {
   const { estado, datos, error, recargar, setDatos } = useConsultaApi(
     async (signal) => {
       const respuesta = await listarSolicitudesAnimacion({ status: 'pending' }, { signal });
-      return Array.isArray(respuesta?.datos) ? respuesta.datos : [];
+      return extraerListaRespuesta(respuesta);
     },
     { datosIniciales: [] },
   );
@@ -34,15 +48,28 @@ export function SuperAdminAnimacionesPagina() {
     setProcesandoId(solicitud.id);
     setAviso(null);
     try {
+      const patronCandidato = solicitud.movementPattern || solicitud.biomechanicalPattern;
+      const movementPattern = PATRONES_MOVIMIENTO_VALIDOS.has(patronCandidato)
+        ? patronCandidato
+        : 'isolation';
+
       await aprobarSolicitudAnimacion(solicitud.id, {
         nameEs: solicitud.proposedName || solicitud.nameEs,
-        nameEn: solicitud.nameEn || solicitud.proposedName,
-        primaryMuscle: solicitud.primaryMuscle,
-        secondaryMuscles: solicitud.secondaryMuscles || [],
-        biomechanicalPattern: solicitud.biomechanicalPattern || 'compound',
-        equipment: solicitud.equipment || 'bodyweight',
-        animationAssetUrl: solicitud.animationAssetUrl || '/animations/oficial-pendiente.gif',
-        contraindications: solicitud.contraindications || [],
+        nameEn: solicitud.nameEn || solicitud.proposedName || solicitud.nameEs,
+        primaryMuscleGroup:
+          solicitud.primaryMuscleGroup || solicitud.primaryMuscle || 'General',
+        secondaryMuscles: Array.isArray(solicitud.secondaryMuscles)
+          ? solicitud.secondaryMuscles
+          : [],
+        movementPattern,
+        equipmentType: solicitud.equipmentType || solicitud.equipment || 'bodyweight',
+        gifStoragePath:
+          solicitud.gifStoragePath ||
+          solicitud.animationAssetUrl ||
+          '/animations/oficial-pendiente.gif',
+        contraindications: Array.isArray(solicitud.contraindications)
+          ? solicitud.contraindications
+          : [],
       });
       setDatos((prev) => (prev || []).filter((item) => item.id !== solicitud.id));
       setAviso(`${solicitud.proposedName || solicitud.nameEs}: aprobado en catálogo global`);
@@ -76,7 +103,8 @@ export function SuperAdminAnimacionesPagina() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="sem-serif text-3xl text-ink">{t('superAdmin.animaciones.titulo')}</h1>
+        <p className="sem-meta text-xs font-semibold text-accent">CATÁLOGO ANATÓMICO GLOBAL</p>
+        <h1 className="sem-serif mt-0.5 text-3xl text-ink">{t('superAdmin.animaciones.titulo')}</h1>
         <p className="mt-1 text-sm text-muted">{t('superAdmin.animaciones.subtitulo')}</p>
       </div>
 
@@ -105,7 +133,8 @@ export function SuperAdminAnimacionesPagina() {
                     {solicitud.proposedName || solicitud.nameEs}
                   </h2>
                   <p className="mt-1 text-xs text-muted">
-                    {solicitud.primaryMuscle} · {solicitud.requesterName || 'Entrenador SEM'}
+                    {solicitud.primaryMuscleGroup || solicitud.primaryMuscle} ·{' '}
+                    {solicitud.requesterName || 'Entrenador SEM'}
                   </p>
                 </div>
                 <SelloHanko tono="ambar">
@@ -122,8 +151,9 @@ export function SuperAdminAnimacionesPagina() {
                 ejercicio={{
                   id: solicitud.id,
                   nameEs: solicitud.proposedName || solicitud.nameEs,
-                  primaryMuscle: solicitud.primaryMuscle,
-                  animationUrl: solicitud.animationAssetUrl || null,
+                  primaryMuscle: solicitud.primaryMuscleGroup || solicitud.primaryMuscle,
+                  animationUrl:
+                    solicitud.gifStoragePath || solicitud.animationAssetUrl || null,
                 }}
                 isActive
               />

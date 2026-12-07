@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { InsigniaPoweredBySem } from '../../componentes/ui/InsigniaPoweredBySem.jsx';
+import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { SelectorIdioma } from '../../componentes/ui/SelectorIdioma.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
@@ -27,7 +28,9 @@ export function TenantPortadaPagina() {
                 alt={`Logo ${nombreTenant}`}
                 className="h-10 w-10 rounded-xl border border-line bg-paper object-contain p-1"
               />
-            ) : null}
+            ) : (
+              <LogoSem variante="sintesis" className="h-8 w-8 object-contain" />
+            )}
             <div>
               <p className="sem-serif text-lg text-ink">{nombreTenant}</p>
               <InsigniaPoweredBySem />
@@ -44,7 +47,7 @@ export function TenantPortadaPagina() {
           <h1 className="sem-serif text-4xl text-ink">{nombreTenant}</h1>
           <p className="max-w-2xl text-base leading-relaxed text-muted">{bienvenida}</p>
 
-          <div className="rounded-xl border border-line bg-paper p-4">
+          <div className="rounded-2xl border border-line bg-paper p-4">
             <h2 className="sem-serif text-xl text-ink">
               {t('tenantPortada.pwaTitulo', { nombre: nombreTenant })}
             </h2>
@@ -54,13 +57,13 @@ export function TenantPortadaPagina() {
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link
               to="/login"
-              className="inline-flex min-h-[48px] items-center rounded-full bg-accent px-6 text-sm font-medium text-surface hover:opacity-95"
+              className="inline-flex min-h-[48px] items-center rounded-xl bg-ink px-6 text-sm font-semibold text-paper transition hover:bg-ink/90"
             >
               {t('tenantPortada.ctaIngresar')}
             </Link>
             <Link
               to="/"
-              className="inline-flex min-h-[48px] items-center rounded-full border border-line bg-paper px-5 text-sm font-medium text-ink hover:bg-surface"
+              className="inline-flex min-h-[48px] items-center rounded-xl border border-line bg-paper px-5 text-sm font-semibold text-ink transition hover:border-ink/40"
             >
               {t('tenantPortada.ctaVolverSem')}
             </Link>

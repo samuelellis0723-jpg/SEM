@@ -110,7 +110,8 @@ export function EmpresaPersonalPagina({
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl text-ink">{te('personal.titulo')}</h1>
+        <p className="sem-meta text-xs font-semibold text-accent">EQUIPO Y CARTERAS</p>
+        <h1 className="sem-serif mt-0.5 text-3xl text-ink">{te('personal.titulo')}</h1>
         <p className="mt-1 text-sm text-muted">{te('personal.subtitulo')}</p>
       </header>
 
@@ -132,7 +133,7 @@ export function EmpresaPersonalPagina({
           {listaVisible.map((entrenador) => (
             <article
               key={entrenador.id}
-              className="flex flex-col justify-between rounded-lg border border-line bg-surface p-5"
+              className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-5"
             >
               <div>
                 <p className="sem-meta text-xs text-muted">{entrenador.sede}</p>

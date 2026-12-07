@@ -7,28 +7,26 @@ import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { useConsultaApi } from '../../hooks/useConsultaApi.js';
+import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
   actualizarSolicitudConcierge,
-  aprobarSolicitudConcierge,
   listarSolicitudesConcierge,
-  rechazarSolicitudConcierge,
 } from '../../servicios/tenantServicio.js';
 
 const FILTROS_ESTADO = [
   { id: 'all', clave: 'superAdmin.bandeja.filtroTodos' },
   { id: 'pending', clave: 'superAdmin.bandeja.estadoPendiente' },
-  { id: 'in_contact', clave: 'superAdmin.bandeja.estadoEnContacto' },
-  { id: 'brand_setup', clave: 'superAdmin.bandeja.estadoMarca' },
-  { id: 'active', clave: 'superAdmin.bandeja.estadoActivo' },
-  { id: 'suspended', clave: 'superAdmin.bandeja.estadoSuspendido' },
+  { id: 'contacting', clave: 'superAdmin.bandeja.estadoEnContacto' },
+  { id: 'brand_configuring', clave: 'superAdmin.bandeja.estadoMarca' },
+  { id: 'approved', clave: 'superAdmin.bandeja.estadoAprobado' },
+  { id: 'rejected', clave: 'superAdmin.bandeja.estadoRechazado' },
 ];
 
 const TONO_ESTADO = Object.freeze({
   pending: 'ambar',
-  in_contact: 'neutro',
-  brand_setup: 'acento',
-  active: 'oliva',
-  suspended: 'clinico',
+  contacting: 'neutro',
+  brand_configuring: 'acento',
+  approved: 'oliva',
   rejected: 'clinico',
 });
 
@@ -37,7 +35,7 @@ export function SuperAdminBandejaPagina() {
   const [filtroEstado, setFiltroEstado] = useState('all');
   const [procesandoId, setProcesandoId] = useState(null);
   const [avisoAccion, setAvisoAccion] = useState(null);
-  const [modalSuspender, setModalSuspender] = useState(null);
+  const [modalRechazar, setModalRechazar] = useState(null);
 
   const { estado, datos, error, recargar, setDatos } = useConsultaApi(
     async (signal) => {
@@ -45,7 +43,7 @@ export function SuperAdminBandejaPagina() {
         filtroEstado === 'all' ? {} : { status: filtroEstado },
         { signal },
       );
-      return Array.isArray(respuesta?.datos) ? respuesta.datos : [];
+      return extraerListaRespuesta(respuesta);
     },
     { claveDependencia: filtroEstado, datosIniciales: [] },
   );
@@ -55,38 +53,23 @@ export function SuperAdminBandejaPagina() {
   function etiquetaEstado(status) {
     const mapa = {
       pending: t('superAdmin.bandeja.estadoPendiente'),
-      in_contact: t('superAdmin.bandeja.estadoEnContacto'),
-      brand_setup: t('superAdmin.bandeja.estadoMarca'),
-      active: t('superAdmin.bandeja.estadoActivo'),
-      suspended: t('superAdmin.bandeja.estadoSuspendido'),
+      contacting: t('superAdmin.bandeja.estadoEnContacto'),
+      brand_configuring: t('superAdmin.bandeja.estadoMarca'),
+      approved: t('superAdmin.bandeja.estadoAprobado'),
       rejected: t('superAdmin.bandeja.estadoRechazado'),
     };
     return mapa[status] || status;
   }
 
-  async function cambiarEstadoSolicitud(solicitud, nuevoEstado) {
+  async function cambiarEstadoSolicitud(solicitud, nuevoEstado, notes) {
     setProcesandoId(solicitud.id);
     setAvisoAccion(null);
 
     try {
-      if (nuevoEstado === 'active') {
-        const slugBase = (solicitud.businessName || 'gimnasio')
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/(^-|-$)/g, '');
-        await aprobarSolicitudConcierge(solicitud.id, {
-          slug: slugBase || 'tenant-sem',
-          planTier: 'standard',
-          maxClients: solicitud.estimatedClients || 150,
-          defaultCurrency: solicitud.currencyPreference || 'CRC',
-        });
-      } else if (nuevoEstado === 'rejected') {
-        await rechazarSolicitudConcierge(solicitud.id, {
-          reason: 'No cumple requisitos de incorporación',
-        });
-      } else {
-        await actualizarSolicitudConcierge(solicitud.id, { status: nuevoEstado });
-      }
+      await actualizarSolicitudConcierge(solicitud.id, {
+        status: nuevoEstado,
+        ...(notes ? { notes } : {}),
+      });
 
       setDatos((previas) =>
         (previas || []).map((item) =>
@@ -98,14 +81,15 @@ export function SuperAdminBandejaPagina() {
       setAvisoAccion(err?.mensaje || t('comun.errorGenerico'));
     } finally {
       setProcesandoId(null);
-      setModalSuspender(null);
+      setModalRechazar(null);
     }
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="sem-serif text-3xl text-ink">{t('superAdmin.bandeja.titulo')}</h1>
+        <p className="sem-meta text-xs font-semibold text-accent">CONCIERGE · ADMISIÓN</p>
+        <h1 className="sem-serif mt-0.5 text-3xl text-ink">{t('superAdmin.bandeja.titulo')}</h1>
         <p className="mt-1 text-sm text-muted">{t('superAdmin.bandeja.subtitulo')}</p>
       </div>
 
@@ -187,7 +171,7 @@ export function SuperAdminBandejaPagina() {
                   variante="secundario"
                   tamano="sm"
                   cargando={procesandoId === solicitud.id}
-                  onClick={() => cambiarEstadoSolicitud(solicitud, 'in_contact')}
+                  onClick={() => cambiarEstadoSolicitud(solicitud, 'contacting')}
                 >
                   {t('superAdmin.bandeja.estadoEnContacto')}
                 </Boton>
@@ -195,7 +179,7 @@ export function SuperAdminBandejaPagina() {
                   variante="secundario"
                   tamano="sm"
                   cargando={procesandoId === solicitud.id}
-                  onClick={() => cambiarEstadoSolicitud(solicitud, 'brand_setup')}
+                  onClick={() => cambiarEstadoSolicitud(solicitud, 'brand_configuring')}
                 >
                   {t('superAdmin.bandeja.estadoMarca')}
                 </Boton>
@@ -203,17 +187,17 @@ export function SuperAdminBandejaPagina() {
                   variante="oliva"
                   tamano="sm"
                   cargando={procesandoId === solicitud.id}
-                  onClick={() => cambiarEstadoSolicitud(solicitud, 'active')}
+                  onClick={() => cambiarEstadoSolicitud(solicitud, 'approved')}
                 >
-                  {t('superAdmin.bandeja.estadoActivo')}
+                  {t('superAdmin.bandeja.estadoAprobado')}
                 </Boton>
                 <Boton
                   variante="peligro"
                   tamano="sm"
                   cargando={procesandoId === solicitud.id}
-                  onClick={() => setModalSuspender(solicitud)}
+                  onClick={() => setModalRechazar(solicitud)}
                 >
-                  {t('superAdmin.bandeja.estadoSuspendido')}
+                  {t('superAdmin.bandeja.estadoRechazado')}
                 </Boton>
               </div>
             </TarjetaWashi>
@@ -222,25 +206,31 @@ export function SuperAdminBandejaPagina() {
       </EstadoVista>
 
       <ModalAccesible
-        abierto={Boolean(modalSuspender)}
-        onCerrar={() => setModalSuspender(null)}
-        titulo={t('superAdmin.bandeja.estadoSuspendido')}
-        descripcion={t('superAdmin.bandeja.avisoSuspension')}
+        abierto={Boolean(modalRechazar)}
+        onCerrar={() => setModalRechazar(null)}
+        titulo={t('superAdmin.bandeja.estadoRechazado')}
+        descripcion={t('superAdmin.bandeja.avisoRechazo')}
         pie={
           <>
-            <Boton variante="secundario" onClick={() => setModalSuspender(null)}>
+            <Boton variante="secundario" onClick={() => setModalRechazar(null)}>
               {t('comun.cancelar')}
             </Boton>
             <Boton
               variante="peligro"
-              onClick={() => cambiarEstadoSolicitud(modalSuspender, 'suspended')}
+              onClick={() =>
+                cambiarEstadoSolicitud(
+                  modalRechazar,
+                  'rejected',
+                  'No cumple requisitos de incorporación',
+                )
+              }
             >
               {t('comun.confirmar')}
             </Boton>
           </>
         }
       >
-        <p className="text-sm text-ink">{modalSuspender?.businessName}</p>
+        <p className="text-sm text-ink">{modalRechazar?.businessName}</p>
       </ModalAccesible>
     </div>
   );

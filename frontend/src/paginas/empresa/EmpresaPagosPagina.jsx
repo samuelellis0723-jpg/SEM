@@ -155,7 +155,8 @@ export function EmpresaPagosPagina({
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl text-ink">{te('pagos.titulo')}</h1>
+          <p className="sem-meta text-xs font-semibold text-accent">TESORERÍA · SIN IA</p>
+          <h1 className="sem-serif mt-0.5 text-3xl text-ink">{te('pagos.titulo')}</h1>
           <p className="mt-1 text-sm text-muted">{te('pagos.subtitulo')}</p>
         </div>
 
@@ -185,7 +186,7 @@ export function EmpresaPagosPagina({
           <button
             type="button"
             onClick={() => setMostrarModal(true)}
-            className="min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
+            className="min-h-[44px] cursor-pointer rounded-xl bg-ink px-5 py-2 text-sm font-semibold text-paper transition hover:bg-ink/90"
           >
             {te('pagos.registrarBtn')}
           </button>
@@ -205,7 +206,7 @@ export function EmpresaPagosPagina({
         </p>
       ) : null}
 
-      <section className="rounded-lg border border-line bg-surface p-6">
+      <section className="rounded-2xl border border-line bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label={te('pagos.colEstado')}>
             {[
@@ -321,9 +322,9 @@ export function EmpresaPagosPagina({
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-pago-manual-titulo"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(25,25,21,0.56)] p-4 backdrop-blur-[3px]"
         >
-          <div className="w-full max-w-lg rounded-lg border border-line bg-surface p-6 shadow-lg">
+          <div className="w-full max-w-lg rounded-[20px] border border-line bg-surface p-6 shadow-[0_24px_60px_rgba(37,37,32,0.34)]">
             <h2 id="modal-pago-manual-titulo" className="text-xl text-ink">
               {te('pagos.modalTitulo')}
             </h2>

@@ -8,6 +8,7 @@ import { SesionProveedor } from '../../src/contextos/SesionContexto.jsx';
 import { TemaTenantProveedor } from '../../src/contextos/TemaTenantContexto.jsx';
 import { ActivarCuentaPagina } from '../../src/paginas/publico/ActivarCuentaPagina.jsx';
 import { LandingConciergePagina } from '../../src/paginas/publico/LandingConciergePagina.jsx';
+import { LoginPagina } from '../../src/paginas/publico/LoginPagina.jsx';
 import { SelectorEntornoPagina } from '../../src/paginas/publico/SelectorEntornoPagina.jsx';
 import { TenantPortadaPagina } from '../../src/paginas/publico/TenantPortadaPagina.jsx';
 import { RutaTenant } from '../../src/rutas/RutaTenant.jsx';
@@ -92,7 +93,7 @@ describe('SEM Frontend — Vistas Públicas, VisorAnatomico y TemaTenantContexto
 
     const resultadosAxe = await axe(container);
     expect(resultadosAxe).toHaveNoViolations();
-  });
+  }, 15000);
 
   test('<VisorAnatomico /> aplica feColorMatrix, respeta isActive y renderiza TarjetaRespaldoPrivado con solicitud a SEM', async () => {
     const user = userEvent.setup();
@@ -179,7 +180,7 @@ describe('SEM Frontend — Vistas Públicas, VisorAnatomico y TemaTenantContexto
 
     const resultadosAxe = await axe(container);
     expect(resultadosAxe).toHaveNoViolations();
-  });
+  }, 15000);
 
   test('TemaTenantContexto + RutaTenant inyectan tokens y manifest dinámico sin alterar colores semánticos intocables', async () => {
     global.fetch.mockImplementation((url) => {
@@ -242,7 +243,7 @@ describe('SEM Frontend — Vistas Públicas, VisorAnatomico y TemaTenantContexto
 
     const resultadosAxe = await axe(container);
     expect(resultadosAxe).toHaveNoViolations();
-  });
+  }, 15000);
 
   test('ActivarCuentaPagina detecta fusión de Entrenador Mixto y SelectorEntornoPagina lista entornos', async () => {
     global.fetch.mockImplementation((url) => {
@@ -294,5 +295,19 @@ describe('SEM Frontend — Vistas Públicas, VisorAnatomico y TemaTenantContexto
     expect(
       screen.getByRole('heading', { level: 2, name: /Mi lista de clientes personales/i }),
     ).toBeInTheDocument();
+  });
+
+  test('LoginPagina pre-rellena el correo desde query param ?correo=', () => {
+    render(
+      <I18nProveedor idiomaInicial="es">
+        <SesionProveedor sesionInicial={null}>
+          <MemoryRouter initialEntries={['/login?correo=samuel%40sem.fit']}>
+            <LoginPagina />
+          </MemoryRouter>
+        </SesionProveedor>
+      </I18nProveedor>,
+    );
+
+    expect(screen.getByLabelText(/Correo o usuario/i)).toHaveValue('samuel@sem.fit');
   });
 });

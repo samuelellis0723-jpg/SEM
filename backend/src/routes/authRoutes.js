@@ -4,6 +4,7 @@ const { z } = require('zod');
 const { validate } = require('../middlewares/validate');
 const {
   authenticate,
+  optionalAuthenticate,
   requireRoles,
   requireKioskScope,
 } = require('../middlewares/auth');
@@ -53,7 +54,7 @@ const activateInviteBodySchema = z.object({
 });
 
 const kioskUnlockBodySchema = z.object({
-  branchId: uuidLike,
+  branchId: uuidLike.optional(),
   pin: z.string().regex(/^\d{4}$/, 'El PIN de recepción debe ser exactamente de 4 dígitos.'),
 });
 
@@ -65,12 +66,28 @@ function createAuthRouter({ authService, config, rateLimiters = {} } = {}) {
     rateLimiters.login ||
     createRateLimiter({
       windowMs: 15 * 60 * 1000,
-      maxAttempts: 50,
+      maxAttempts: 15,
       keyGenerator: (req) => `login:${req.ip || 'unknown'}`,
     });
 
+  const refreshRateLimiter =
+    rateLimiters.refresh ||
+    createRateLimiter({
+      windowMs: 15 * 60 * 1000,
+      maxAttempts: 30,
+      keyGenerator: (req) => `refresh:${req.ip || 'unknown'}`,
+    });
+
+  const activateRateLimiter =
+    rateLimiters.activate ||
+    createRateLimiter({
+      windowMs: 15 * 60 * 1000,
+      maxAttempts: 10,
+      keyGenerator: (req) => `activate:${req.ip || 'unknown'}`,
+    });
+
   router.post('/login', loginRateLimiter, validate({ body: loginBodySchema }), controller.login);
-  router.post('/refresh', validate({ body: refreshBodySchema }), controller.refresh);
+  router.post('/refresh', refreshRateLimiter, validate({ body: refreshBodySchema }), controller.refresh);
   router.post('/logout', authenticate, validate({ body: logoutBodySchema }), controller.logout);
   router.get('/me', authenticate, controller.me);
   router.post(
@@ -88,11 +105,13 @@ function createAuthRouter({ authService, config, rateLimiters = {} } = {}) {
   );
   router.post(
     '/activate/:token',
+    activateRateLimiter,
     validate({ body: activateInviteBodySchema }),
     controller.activateInvite
   );
   router.post(
     '/kiosk/unlock',
+    optionalAuthenticate,
     validate({ body: kioskUnlockBodySchema }),
     controller.unlockKiosk
   );

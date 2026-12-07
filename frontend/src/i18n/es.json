@@ -50,7 +50,10 @@
     "poweredBySem": "Powered by SEM",
     "sinPermisoTitulo": "Acceso restringido",
     "sinPermisoDescripcion": "Tu rol actual no tiene autorización para ingresar a este módulo.",
-    "verificandoSesion": "Verificando sesión segura..."
+    "verificandoSesion": "Verificando sesión segura...",
+    "irMiPortal": "Ir a mi portal",
+    "cambiarCuenta": "Cambiar cuenta",
+    "cerrarSesion": "Cerrar sesión"
   },
   "anatomia": {
     "sinAnimacionOficial": "Sin animación oficial",
@@ -113,7 +116,9 @@
       "ingresar": "Entrar a SEM",
       "ingresando": "Verificando credenciales...",
       "volverLanding": "Volver a la portada de SEM",
-      "errorCampos": "Ingresa tu identificador y contraseña."
+      "errorCampos": "Ingresa tu identificador y contraseña.",
+      "citaMarca": "«El que ama la disciplina ama el conocimiento»",
+      "citaSubtitulo": "Prescripción biomecánica con criterio humano y control operativo sin fricción."
     },
     "activar": {
       "etiqueta": "Activación de cuenta · Enlace único 48 h",
@@ -170,9 +175,11 @@
       "estadoPendiente": "Pendiente",
       "estadoEnContacto": "En Contacto",
       "estadoMarca": "Configuración Marca",
+      "estadoAprobado": "Aprobado",
       "estadoActivo": "Activo",
       "estadoSuspendido": "Suspendido",
       "estadoRechazado": "Rechazado",
+      "avisoRechazo": "Marca la solicitud como rechazada en la bandeja Concierge sin crear un espacio activo.",
       "badgeEntrenadorMixto": "Cuenta existente detectada — al aprobar se adjuntará «Mi lista de clientes personales» con tema oficial Wabi-Sabi sin duplicar cuenta",
       "avisoSuspension": "Pausa el acceso con aviso de contacto a SEM conservando 100 % intactos los historiales biomecánicos.",
       "abrirEstudio": "Abrir en Estudio de Marca",

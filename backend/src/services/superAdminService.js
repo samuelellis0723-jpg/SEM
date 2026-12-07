@@ -480,7 +480,11 @@ function createSuperAdminService({
             { src: theme.logoStoragePath, sizes: '192x192', type: 'image/png' },
             { src: theme.logoStoragePath, sizes: '512x512', type: 'image/png' },
           ]
-        : [],
+        : [
+            { src: '/icons/sem-icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: '/icons/sem-icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: '/icons/sem-icon.svg', sizes: 'any', type: 'image/svg+xml' },
+          ],
     };
   }
 

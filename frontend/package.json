@@ -13,10 +13,14 @@
   },
   "dependencies": {
     "idb": "^8.0.2",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.5.0",
     "socket.io-client": "^4.8.1"
+  },
+  "overrides": {
+    "ws": ">=8.23.1"
   },
   "devDependencies": {
     "@babel/core": "^7.26.10",

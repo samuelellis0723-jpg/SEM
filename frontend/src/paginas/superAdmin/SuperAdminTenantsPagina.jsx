@@ -6,6 +6,7 @@ import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { useConsultaApi } from '../../hooks/useConsultaApi.js';
+import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
   listarTenantsSuperAdmin,
   reactivarTenant,
@@ -19,7 +20,7 @@ export function SuperAdminTenantsPagina() {
   const { estado, datos, error, recargar, setDatos } = useConsultaApi(
     async (signal) => {
       const respuesta = await listarTenantsSuperAdmin({}, { signal });
-      return Array.isArray(respuesta?.datos) ? respuesta.datos : [];
+      return extraerListaRespuesta(respuesta);
     },
     { datosIniciales: [] },
   );
@@ -50,7 +51,8 @@ export function SuperAdminTenantsPagina() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="sem-serif text-3xl text-ink">{t('superAdmin.tenants.titulo')}</h1>
+          <p className="sem-meta text-xs font-semibold text-accent">MULTI-TENANT · CUOTAS IA</p>
+          <h1 className="sem-serif mt-0.5 text-3xl text-ink">{t('superAdmin.tenants.titulo')}</h1>
           <p className="mt-1 text-sm text-muted">{t('superAdmin.tenants.subtitulo')}</p>
         </div>
         <SelloHanko tono="oliva">{t('superAdmin.tenants.pagosSinIa')}</SelloHanko>

@@ -13,6 +13,7 @@ const {
   SIGNED_URL_MIN_TTL_SEC,
   SIGNED_URL_MAX_TTL_SEC,
   ensureStorageBuckets,
+  uploadPrivateBuffer,
   createSignedPrivateUrl,
 } = require('../../src/db/storage');
 const devFixturesSeed = require('../../src/db/seeds/004_dev_fixtures');
@@ -268,15 +269,17 @@ describe('Estructura de migraciones SQL, RLS, pool, Storage y catálogo SEM', ()
 
       expect(output).toBe(true);
       expect(executedQueries[0].sql).toBe('BEGIN');
-      expect(executedQueries[1].sql).toBe(TENANT_CONTEXT_SQL);
-      expect(executedQueries[1].params).toEqual([
+      expect(executedQueries[1].sql).toBe('SET LOCAL ROLE sem_app_role');
+      expect(executedQueries[2].sql).toBe(TENANT_CONTEXT_SQL);
+      expect(executedQueries[2].params).toEqual([
         '11111111-1111-4111-8111-111111111111',
         '22222222-2222-4222-8222-222222222222',
         'trainer',
         '33333333-3333-4333-8333-333333333333',
         'false',
       ]);
-      expect(executedQueries[3].sql).toBe('COMMIT');
+      expect(executedQueries[3].sql).toBe('SELECT 1 AS ok');
+      expect(executedQueries[4].sql).toBe('COMMIT');
       expect(mockClient.release).toHaveBeenCalledTimes(1);
     });
 
@@ -307,11 +310,22 @@ describe('Estructura de migraciones SQL, RLS, pool, Storage y catálogo SEM', ()
       expect(mockClient.release).toHaveBeenCalledTimes(1);
     });
 
-    test('activa SSL en URLs de Supabase Cloud y lo desactiva en localhost plano', () => {
+    test('activa SSL en URLs de Supabase Cloud, soporta DATABASE_SSL_CA y desactiva en localhost plano', () => {
       expect(
         buildSslConfig('postgres://user:pass@aws-0-us-east-1.pooler.supabase.com:6543/postgres')
       ).toEqual({ rejectUnauthorized: false });
       expect(buildSslConfig('postgres://postgres:postgres@localhost:5432/sem')).toBe(false);
+
+      const pemCa = '-----BEGIN CERTIFICATE-----\\nTESTCA\\n-----END CERTIFICATE-----';
+      expect(
+        buildSslConfig('postgres://user:pass@aws-0-us-east-1.pooler.supabase.com:6543/postgres', {
+          IS_PRODUCTION: true,
+          DATABASE_SSL_CA: pemCa,
+        })
+      ).toEqual({
+        rejectUnauthorized: true,
+        ca: '-----BEGIN CERTIFICATE-----\nTESTCA\n-----END CERTIFICATE-----',
+      });
     });
   });
 
@@ -418,6 +432,36 @@ describe('Estructura de migraciones SQL, RLS, pool, Storage y catálogo SEM', ()
       await expect(
         createSignedPrivateUrl('sem-inbody-private', '../secrets/key.pdf', 180, mockSupabase)
       ).rejects.toThrow(/Ruta de objeto inválida/);
+    });
+
+    test('uploadPrivateBuffer sube únicamente a buckets privados y rechaza bucket público o path traversal', async () => {
+      const mockUpload = jest.fn(async (objPath) => ({ data: { path: objPath }, error: null }));
+      const mockSupabase = {
+        storage: {
+          from: jest.fn(() => ({ upload: mockUpload })),
+        },
+      };
+
+      const buf = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+      const uploaded = await uploadPrivateBuffer(
+        'sem-progress-photos-private',
+        'client-1/progress/photo.jpg',
+        buf,
+        'image/jpeg',
+        mockSupabase
+      );
+      expect(uploaded).toEqual({
+        bucket: 'sem-progress-photos-private',
+        path: 'client-1/progress/photo.jpg',
+      });
+      expect(mockUpload).toHaveBeenCalledWith('client-1/progress/photo.jpg', buf, {
+        contentType: 'image/jpeg',
+        upsert: false,
+      });
+
+      await expect(
+        uploadPrivateBuffer('sem-public-assets', 'x/y.png', buf, 'image/png', mockSupabase)
+      ).rejects.toThrow(/Bucket inválido/);
     });
   });
 

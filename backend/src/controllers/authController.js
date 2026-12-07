@@ -4,10 +4,14 @@ const { defaultAuthService } = require('../services/authService');
 const REFRESH_COOKIE_NAME = 'sem_refresh';
 const ACCESS_COOKIE_NAME = 'sem_access';
 
-function setAuthCookies(res, { accessToken, refreshToken, config = env }) {
+function isProductionConfig(config = env) {
+  return Boolean(config?.IS_PRODUCTION || config?.NODE_ENV === 'production');
+}
+
+function setAuthCookies(res, { accessToken, refreshToken, accessMaxAgeMs = 15 * 60 * 1000, config = env }) {
   const cookieBase = {
     httpOnly: true,
-    secure: Boolean(config.IS_PRODUCTION),
+    secure: isProductionConfig(config),
     sameSite: 'lax',
     path: '/',
   };
@@ -15,7 +19,7 @@ function setAuthCookies(res, { accessToken, refreshToken, config = env }) {
   if (accessToken) {
     res.cookie(ACCESS_COOKIE_NAME, accessToken, {
       ...cookieBase,
-      maxAge: 15 * 60 * 1000,
+      maxAge: accessMaxAgeMs,
     });
   }
 
@@ -30,7 +34,7 @@ function setAuthCookies(res, { accessToken, refreshToken, config = env }) {
 function clearAuthCookies(res, config = env) {
   const cookieBase = {
     httpOnly: true,
-    secure: Boolean(config.IS_PRODUCTION),
+    secure: isProductionConfig(config),
     sameSite: 'lax',
     path: '/',
   };
@@ -173,8 +177,16 @@ function createAuthController(authService = defaultAuthService, config = env) {
         const result = await authService.unlockKiosk({
           branchId: req.body.branchId,
           pin: req.body.pin,
+          auth: req.auth || null,
           ipAddress: req.ip,
         });
+
+        setAuthCookies(res, {
+          accessToken: result.kioskToken,
+          accessMaxAgeMs: (result.expiresIn || 8 * 60 * 60) * 1000,
+          config,
+        });
+
         res.status(200).json({ dato: result });
       } catch (err) {
         next(err);
@@ -184,6 +196,7 @@ function createAuthController(authService = defaultAuthService, config = env) {
     async lockKiosk(req, res, next) {
       try {
         const result = await authService.lockKiosk({ auth: req.auth });
+        clearAuthCookies(res, config);
         res.status(200).json({ dato: result });
       } catch (err) {
         next(err);

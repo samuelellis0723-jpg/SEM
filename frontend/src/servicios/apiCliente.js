@@ -41,7 +41,12 @@ async function intentarRefrescarSesion() {
 
 function construirUrl(ruta, query) {
   const rutaLimpia = ruta.startsWith('/') ? ruta : `/${ruta}`;
-  const url = new URL(`${entorno.apiUrl}${rutaLimpia}`);
+  const base =
+    entorno.apiUrl ||
+    (typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost:4000');
+  const url = new URL(`${entorno.apiUrl}${rutaLimpia}`, base);
   if (query && typeof query === 'object') {
     for (const [clave, valor] of Object.entries(query)) {
       if (valor !== undefined && valor !== null && valor !== '') {
@@ -49,7 +54,7 @@ function construirUrl(ruta, query) {
       }
     }
   }
-  return url.toString();
+  return entorno.apiUrl ? url.toString() : `${url.pathname}${url.search}`;
 }
 
 async function parsearRespuestaSegura(respuesta) {
@@ -171,4 +176,29 @@ export async function solicitarApi(
   }
 
   return cuerpo;
+}
+
+/**
+ * Extrae una colección de forma resiliente desde contratos `{ datos: [...] }`,
+ * `{ dato: { items: [...] } }`, `{ dato: [...] }` o claves personalizadas dentro de `dato`.
+ */
+export function extraerListaRespuesta(respuesta, clavesDato = ['items']) {
+  if (Array.isArray(respuesta)) {
+    return respuesta;
+  }
+  if (Array.isArray(respuesta?.datos)) {
+    return respuesta.datos;
+  }
+  if (Array.isArray(respuesta?.dato)) {
+    return respuesta.dato;
+  }
+  for (const clave of clavesDato) {
+    if (Array.isArray(respuesta?.dato?.[clave])) {
+      return respuesta.dato[clave];
+    }
+  }
+  if (Array.isArray(respuesta?.items)) {
+    return respuesta.items;
+  }
+  return [];
 }

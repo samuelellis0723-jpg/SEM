@@ -1,11 +1,20 @@
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
+import { filtrarUrlsPrecargaSeguras } from './servicios/swUrlValidador.js';
 
 const CACHE_ANIMACIONES = 'sem-animaciones-v1';
 
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
+
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
 
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/index.html'), {
@@ -32,9 +41,10 @@ self.addEventListener('message', (event) => {
   }
 
   if (mensaje.type === 'PRECARGAR_ANIMACIONES' && Array.isArray(mensaje.urls)) {
-    const urlsSeguras = mensaje.urls.filter(
-      (url) => typeof url === 'string' && (url.startsWith('/') || url.startsWith('https://')),
-    );
+    const urlsSeguras = filtrarUrlsPrecargaSeguras(mensaje.urls);
+    if (urlsSeguras.length === 0) {
+      return;
+    }
     event.waitUntil(
       caches.open(CACHE_ANIMACIONES).then((cache) => Promise.allSettled(urlsSeguras.map((url) => cache.add(url)))),
     );

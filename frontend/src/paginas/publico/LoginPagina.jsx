@@ -1,34 +1,20 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
+import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { SelectorIdioma } from '../../componentes/ui/SelectorIdioma.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
-import { useSesion } from '../../contextos/SesionContexto.jsx';
-
-function resolverRutaDestino(datoSesion) {
-  if (datoSesion?.requiresWorkspaceSelection || (datoSesion?.workspaces?.length || 0) > 1) {
-    return '/selector-entorno';
-  }
-  const rol = (datoSesion?.activeWorkspace?.role || datoSesion?.user?.role || '').toUpperCase();
-  if (rol === 'PLATFORM_SUPER_ADMIN') return '/super-admin/bandeja';
-  if (rol === 'GYM_OWNER' || rol === 'ADMIN_GIMNASIO' || rol === 'BRANCH_MANAGER') {
-    return '/empresa/resumen';
-  }
-  if (rol === 'RECEPTION_KIOSK') return '/recepcion/kiosco';
-  if (rol === 'TRAINER' || rol === 'INDEPENDENT_TRAINER' || rol === 'ENTRENADOR') {
-    return '/entrenador/hoy';
-  }
-  return '/cliente/inicio';
-}
+import { resolverRutaInicialSesion, useSesion } from '../../contextos/SesionContexto.jsx';
 
 export function LoginPagina() {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { iniciarSesionCuenta } = useSesion();
 
-  const [identifier, setIdentifier] = useState('');
+  const [identifier, setIdentifier] = useState(() => searchParams.get('correo') || '');
   const [password, setPassword] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
@@ -47,7 +33,7 @@ export function LoginPagina() {
         identifier: identifier.trim(),
         password,
       });
-      navigate(resolverRutaDestino(dato), { replace: true });
+      navigate(resolverRutaInicialSesion(dato), { replace: true });
     } catch (err) {
       setError(err?.mensaje || t('comun.errorGenerico'));
     } finally {
@@ -56,78 +42,102 @@ export function LoginPagina() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-paper text-ink">
+    <div className="flex min-h-[100dvh] flex-col bg-paper text-ink">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
-          <Link to="/" className="sem-meta text-xs font-semibold text-ink">
-            {t('marca.nombre')}
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <Link to="/" aria-label={t('marca.nombre')} className="inline-flex items-center gap-3">
+            <LogoSem className="h-7 w-auto object-contain" />
           </Link>
           <SelectorIdioma />
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-md flex-col justify-center px-6 py-14">
-        <TarjetaWashi>
-          <SelloHanko tono="acento">{t('auth.login.etiqueta')}</SelloHanko>
-          <h1 className="sem-serif mt-4 text-3xl text-ink">{t('auth.login.titulo')}</h1>
-          <p className="mt-2 text-sm text-muted">{t('auth.login.subtitulo')}</p>
-
-          <form onSubmit={manejarSubmit} noValidate className="mt-6 space-y-4">
-            {error ? (
-              <p
-                id="login-error"
-                role="alert"
-                className="rounded-xl border border-clinical-red/40 bg-clinical-red/10 px-4 py-3 text-sm text-clinical-red"
-              >
-                {error}
-              </p>
-            ) : null}
-
-            <div>
-              <label htmlFor="login-identifier" className="block text-xs font-semibold text-ink">
-                {t('auth.login.identificador')}
-              </label>
-              <input
-                id="login-identifier"
-                type="text"
-                autoComplete="username"
-                required
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                aria-invalid={Boolean(error && !identifier.trim())}
-                aria-describedby={error ? 'login-error' : undefined}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="login-password" className="block text-xs font-semibold text-ink">
-                {t('auth.login.contrasena')}
-              </label>
-              <input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                aria-invalid={Boolean(error && !password)}
-                aria-describedby={error ? 'login-error' : undefined}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
-              />
-            </div>
-
-            <Boton type="submit" tamano="lg" cargando={enviando} className="w-full">
-              {enviando ? t('auth.login.ingresando') : t('auth.login.ingresar')}
-            </Boton>
-          </form>
-
-          <div className="mt-6 border-t border-line pt-4 text-center">
-            <Link to="/" className="text-xs font-medium text-muted underline hover:text-ink">
-              {t('auth.login.volverLanding')}
-            </Link>
+      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-6 py-10 lg:grid-cols-2 lg:py-14">
+        {/* Columna editorial Claroscuro */}
+        <section aria-label={t('marca.lema')} className="hidden space-y-6 lg:block">
+          <div className="space-y-3">
+            <p className="sem-meta text-xs font-semibold text-accent">{t('marca.lema')}</p>
+            <blockquote className="sem-serif text-3xl leading-snug text-ink">
+              {t('auth.login.citaMarca')}
+            </blockquote>
+            <p className="max-w-md text-sm leading-relaxed text-muted">
+              {t('auth.login.citaSubtitulo')}
+            </p>
           </div>
-        </TarjetaWashi>
+
+          <TarjetaWashi className="overflow-hidden p-3">
+            <img
+              src="/brand/photo-coaching.jpg"
+              alt="Entrenamiento biomecánico acompañado en sala SEM"
+              className="aspect-[4/3] w-full rounded-xl object-cover"
+            />
+          </TarjetaWashi>
+        </section>
+
+        {/* Columna formulario */}
+        <div className="mx-auto w-full max-w-md">
+          <TarjetaWashi>
+            <SelloHanko tono="acento">{t('auth.login.etiqueta')}</SelloHanko>
+            <h1 className="sem-serif mt-4 text-3xl text-ink">{t('auth.login.titulo')}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-muted">{t('auth.login.subtitulo')}</p>
+
+            <form onSubmit={manejarSubmit} noValidate className="mt-6 space-y-4">
+              {error ? (
+                <p
+                  id="login-error"
+                  role="alert"
+                  className="rounded-xl border border-clinical-red/40 bg-clinical-red/10 px-4 py-3 text-sm text-clinical-red"
+                >
+                  {error}
+                </p>
+              ) : null}
+
+              <div>
+                <label htmlFor="login-identifier" className="block text-xs font-semibold text-ink">
+                  {t('auth.login.identificador')}
+                </label>
+                <input
+                  id="login-identifier"
+                  type="text"
+                  autoComplete="username"
+                  required
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  aria-invalid={Boolean(error && !identifier.trim())}
+                  aria-describedby={error ? 'login-error' : undefined}
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="login-password" className="block text-xs font-semibold text-ink">
+                  {t('auth.login.contrasena')}
+                </label>
+                <input
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={Boolean(error && !password)}
+                  aria-describedby={error ? 'login-error' : undefined}
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink"
+                />
+              </div>
+
+              <Boton type="submit" tamano="lg" cargando={enviando} className="w-full">
+                {enviando ? t('auth.login.ingresando') : t('auth.login.ingresar')}
+              </Boton>
+            </form>
+
+            <div className="mt-6 border-t border-line pt-4 text-center">
+              <Link to="/" className="text-xs font-medium text-muted underline hover:text-ink">
+                {t('auth.login.volverLanding')}
+              </Link>
+            </div>
+          </TarjetaWashi>
+        </div>
       </main>
     </div>
   );

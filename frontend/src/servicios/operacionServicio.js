@@ -4,6 +4,10 @@ export function listarSedes(opciones = {}) {
   return solicitarApi('/api/v1/company/branches', { ...opciones, method: 'GET' });
 }
 
+export function listarSedesEmpresa(opciones = {}) {
+  return listarSedes(opciones);
+}
+
 export function crearSede(payload, opciones = {}) {
   return solicitarApi('/api/v1/company/branches', { ...opciones, method: 'POST', body: payload });
 }
@@ -26,6 +30,10 @@ export function configurarPinRecepcion(branchId, pin, opciones = {}) {
 
 export function listarPersonal(query = {}, opciones = {}) {
   return solicitarApi('/api/v1/company/staff', { ...opciones, method: 'GET', query });
+}
+
+export function listarPersonalEmpresa(opciones = {}) {
+  return solicitarApi('/api/v1/company/staff', { ...opciones, method: 'GET' });
 }
 
 export function crearPersonal(payload, opciones = {}) {
@@ -65,7 +73,15 @@ export function listarMiembros(query = {}, opciones = {}) {
   return solicitarApi('/api/v1/company/members', { ...opciones, method: 'GET', query });
 }
 
+export function listarMiembrosEmpresa(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/company/members', { ...opciones, method: 'GET', query });
+}
+
 export function crearMiembro(payload, opciones = {}) {
+  return solicitarApi('/api/v1/company/members', { ...opciones, method: 'POST', body: payload });
+}
+
+export function registrarMiembroEmpresa(payload, opciones = {}) {
   return solicitarApi('/api/v1/company/members', { ...opciones, method: 'POST', body: payload });
 }
 

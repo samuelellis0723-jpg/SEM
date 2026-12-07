@@ -1,7 +1,8 @@
+import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { EstadoVista } from '../componentes/ui/EstadoVista.jsx';
 import { RutaProtegida } from './RutaProtegida.jsx';
 import { RutaTenant } from './RutaTenant.jsx';
-import { GuardiaPinRecepcion } from './GuardiaPinRecepcion.jsx';
 import { LandingConciergePagina } from '../paginas/publico/LandingConciergePagina.jsx';
 import { LoginPagina } from '../paginas/publico/LoginPagina.jsx';
 import { ActivarCuentaPagina } from '../paginas/publico/ActivarCuentaPagina.jsx';
@@ -9,34 +10,139 @@ import { SelectorEntornoPagina } from '../paginas/publico/SelectorEntornoPagina.
 import { TenantPortadaPagina } from '../paginas/publico/TenantPortadaPagina.jsx';
 import { InicioBasePagina } from '../paginas/publico/InicioBasePagina.jsx';
 import { NoEncontradaPagina } from '../paginas/publico/NoEncontradaPagina.jsx';
-import { SuperAdminLayout } from '../paginas/superAdmin/SuperAdminLayout.jsx';
-import { SuperAdminBandejaPagina } from '../paginas/superAdmin/SuperAdminBandejaPagina.jsx';
-import { SuperAdminTenantsPagina } from '../paginas/superAdmin/SuperAdminTenantsPagina.jsx';
-import { SuperAdminEstudioMarcaPagina } from '../paginas/superAdmin/SuperAdminEstudioMarcaPagina.jsx';
-import { SuperAdminAnimacionesPagina } from '../paginas/superAdmin/SuperAdminAnimacionesPagina.jsx';
-import { EmpresaLayout } from '../paginas/empresa/EmpresaLayout.jsx';
-import { EmpresaResumenPagina } from '../paginas/empresa/EmpresaResumenPagina.jsx';
-import { EmpresaMiembrosPagina } from '../paginas/empresa/EmpresaMiembrosPagina.jsx';
-import { EmpresaPagosPagina } from '../paginas/empresa/EmpresaPagosPagina.jsx';
-import { EmpresaBuzonPagina } from '../paginas/empresa/EmpresaBuzonPagina.jsx';
-import { EmpresaEventosPagina } from '../paginas/empresa/EmpresaEventosPagina.jsx';
-import { EmpresaPersonalPagina } from '../paginas/empresa/EmpresaPersonalPagina.jsx';
-import { RecepcionKioscoPagina } from '../paginas/recepcion/RecepcionKioscoPagina.jsx';
-import { RecepcionPinPagina } from '../paginas/recepcion/RecepcionPinPagina.jsx';
-import { ClienteLayout } from '../paginas/cliente/ClienteLayout.jsx';
-import { ClienteInicioPagina } from '../paginas/cliente/ClienteInicioPagina.jsx';
-import { ClienteEntrenoPagina } from '../paginas/cliente/ClienteEntrenoPagina.jsx';
-import { ClienteEventosPagina } from '../paginas/cliente/ClienteEventosPagina.jsx';
-import { ClientePerfilPagina } from '../paginas/cliente/ClientePerfilPagina.jsx';
-import { EntrenadorLayout } from '../paginas/entrenador/EntrenadorLayout.jsx';
-import { EntrenadorHoyPagina } from '../paginas/entrenador/EntrenadorHoyPagina.jsx';
-import { EntrenadorEstudioRutinaPagina } from '../paginas/entrenador/EntrenadorEstudioRutinaPagina.jsx';
-import { EntrenadorClientesPagina } from '../paginas/entrenador/EntrenadorClientesPagina.jsx';
-import { EntrenadorFichaPagina } from '../paginas/entrenador/EntrenadorFichaPagina.jsx';
-import { EntrenadorBandejaIaPagina } from '../paginas/entrenador/EntrenadorBandejaIaPagina.jsx';
-import { EntrenadorAgendaPagina } from '../paginas/entrenador/EntrenadorAgendaPagina.jsx';
-import { EntrenadorChatPagina } from '../paginas/entrenador/EntrenadorChatPagina.jsx';
-import { EntrenadorPagosPagina } from '../paginas/entrenador/EntrenadorPagosPagina.jsx';
+
+function cargarPagina(importador, nombreExport) {
+  return lazy(() => importador().then((modulo) => ({ default: modulo[nombreExport] })));
+}
+
+const SuperAdminLayout = cargarPagina(
+  () => import('../paginas/superAdmin/SuperAdminLayout.jsx'),
+  'SuperAdminLayout',
+);
+const SuperAdminBandejaPagina = cargarPagina(
+  () => import('../paginas/superAdmin/SuperAdminBandejaPagina.jsx'),
+  'SuperAdminBandejaPagina',
+);
+const SuperAdminTenantsPagina = cargarPagina(
+  () => import('../paginas/superAdmin/SuperAdminTenantsPagina.jsx'),
+  'SuperAdminTenantsPagina',
+);
+const SuperAdminEstudioMarcaPagina = cargarPagina(
+  () => import('../paginas/superAdmin/SuperAdminEstudioMarcaPagina.jsx'),
+  'SuperAdminEstudioMarcaPagina',
+);
+const SuperAdminAnimacionesPagina = cargarPagina(
+  () => import('../paginas/superAdmin/SuperAdminAnimacionesPagina.jsx'),
+  'SuperAdminAnimacionesPagina',
+);
+
+const EmpresaLayout = cargarPagina(
+  () => import('../paginas/empresa/EmpresaLayout.jsx'),
+  'EmpresaLayout',
+);
+const EmpresaResumenPagina = cargarPagina(
+  () => import('../paginas/empresa/EmpresaResumenPagina.jsx'),
+  'EmpresaResumenPagina',
+);
+const EmpresaMiembrosPagina = cargarPagina(
+  () => import('../paginas/empresa/EmpresaMiembrosPagina.jsx'),
+  'EmpresaMiembrosPagina',
+);
+const EmpresaPagosPagina = cargarPagina(
+  () => import('../paginas/empresa/EmpresaPagosPagina.jsx'),
+  'EmpresaPagosPagina',
+);
+const EmpresaBuzonPagina = cargarPagina(
+  () => import('../paginas/empresa/EmpresaBuzonPagina.jsx'),
+  'EmpresaBuzonPagina',
+);
+const EmpresaEventosPagina = cargarPagina(
+  () => import('../paginas/empresa/EmpresaEventosPagina.jsx'),
+  'EmpresaEventosPagina',
+);
+const EmpresaPersonalPagina = cargarPagina(
+  () => import('../paginas/empresa/EmpresaPersonalPagina.jsx'),
+  'EmpresaPersonalPagina',
+);
+
+const GuardiaPinRecepcion = cargarPagina(
+  () => import('./GuardiaPinRecepcion.jsx'),
+  'GuardiaPinRecepcion',
+);
+const RecepcionKioscoPagina = cargarPagina(
+  () => import('../paginas/recepcion/RecepcionKioscoPagina.jsx'),
+  'RecepcionKioscoPagina',
+);
+const RecepcionPinPagina = cargarPagina(
+  () => import('../paginas/recepcion/RecepcionPinPagina.jsx'),
+  'RecepcionPinPagina',
+);
+
+const ClienteLayout = cargarPagina(
+  () => import('../paginas/cliente/ClienteLayout.jsx'),
+  'ClienteLayout',
+);
+const ClienteInicioPagina = cargarPagina(
+  () => import('../paginas/cliente/ClienteInicioPagina.jsx'),
+  'ClienteInicioPagina',
+);
+const ClienteEntrenoPagina = cargarPagina(
+  () => import('../paginas/cliente/ClienteEntrenoPagina.jsx'),
+  'ClienteEntrenoPagina',
+);
+const ClienteEventosPagina = cargarPagina(
+  () => import('../paginas/cliente/ClienteEventosPagina.jsx'),
+  'ClienteEventosPagina',
+);
+const ClientePerfilPagina = cargarPagina(
+  () => import('../paginas/cliente/ClientePerfilPagina.jsx'),
+  'ClientePerfilPagina',
+);
+
+const EntrenadorLayout = cargarPagina(
+  () => import('../paginas/entrenador/EntrenadorLayout.jsx'),
+  'EntrenadorLayout',
+);
+const EntrenadorHoyPagina = cargarPagina(
+  () => import('../paginas/entrenador/EntrenadorHoyPagina.jsx'),
+  'EntrenadorHoyPagina',
+);
+const EntrenadorEstudioRutinaPagina = cargarPagina(
+  () => import('../paginas/entrenador/EntrenadorEstudioRutinaPagina.jsx'),
+  'EntrenadorEstudioRutinaPagina',
+);
+const EntrenadorClientesPagina = cargarPagina(
+  () => import('../paginas/entrenador/EntrenadorClientesPagina.jsx'),
+  'EntrenadorClientesPagina',
+);
+const EntrenadorFichaPagina = cargarPagina(
+  () => import('../paginas/entrenador/EntrenadorFichaPagina.jsx'),
+  'EntrenadorFichaPagina',
+);
+const EntrenadorBandejaIaPagina = cargarPagina(
+  () => import('../paginas/entrenador/EntrenadorBandejaIaPagina.jsx'),
+  'EntrenadorBandejaIaPagina',
+);
+const EntrenadorAgendaPagina = cargarPagina(
+  () => import('../paginas/entrenador/EntrenadorAgendaPagina.jsx'),
+  'EntrenadorAgendaPagina',
+);
+const EntrenadorChatPagina = cargarPagina(
+  () => import('../paginas/entrenador/EntrenadorChatPagina.jsx'),
+  'EntrenadorChatPagina',
+);
+const EntrenadorPagosPagina = cargarPagina(
+  () => import('../paginas/entrenador/EntrenadorPagosPagina.jsx'),
+  'EntrenadorPagosPagina',
+);
+
+function CargandoRutaFallback() {
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-12">
+      <EstadoVista estado="loading" />
+    </main>
+  );
+}
 
 function renderSubrutasCliente() {
   return (
@@ -68,7 +174,8 @@ function renderSubrutasEntrenador() {
 
 export function EnrutadorApp() {
   return (
-    <Routes>
+    <Suspense fallback={<CargandoRutaFallback />}>
+      <Routes>
       {/* Rutas públicas */}
       <Route path="/" element={<LandingConciergePagina />} />
       <Route path="/estado" element={<InicioBasePagina />} />
@@ -147,7 +254,19 @@ export function EnrutadorApp() {
       </Route>
 
       {/* Panel Empresa Multi-Sede */}
-      <Route element={<RutaProtegida rolesPermitidos={['ADMIN_GIMNASIO', 'ENCARGADO_SEDE']} />}>
+      <Route
+        element={
+          <RutaProtegida
+            rolesPermitidos={[
+              'COMPANY_ADMIN',
+              'GYM_OWNER',
+              'ADMIN_GIMNASIO',
+              'BRANCH_MANAGER',
+              'ENCARGADO_SEDE',
+            ]}
+          />
+        }
+      >
         <Route path="/empresa" element={<EmpresaLayout />}>
           <Route index element={<Navigate to="resumen" replace />} />
           <Route path="resumen" element={<EmpresaResumenPagina />} />
@@ -162,6 +281,14 @@ export function EnrutadorApp() {
       {/* Modo Recepción / Kiosco aislado con PIN */}
       <Route path="/recepcion/pin" element={<RecepcionPinPagina />} />
       <Route
+        path="/recepcion/kiosco"
+        element={
+          <GuardiaPinRecepcion>
+            <RecepcionKioscoPagina />
+          </GuardiaPinRecepcion>
+        }
+      />
+      <Route
         path="/recepcion"
         element={
           <GuardiaPinRecepcion>
@@ -172,6 +299,7 @@ export function EnrutadorApp() {
 
       {/* Fallback 404 */}
       <Route path="*" element={<NoEncontradaPagina />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

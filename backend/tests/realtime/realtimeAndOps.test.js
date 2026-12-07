@@ -13,7 +13,12 @@ const {
   runCardioReview15dJob,
   runWeeklyAnonymousDigestJob,
 } = require('../../src/jobs/cronJobs');
-const { signAccessToken } = require('../../src/middlewares/auth');
+const {
+  signAccessToken,
+  signKioskToken,
+  revokeKioskJti,
+  clearRevokedKioskJtis,
+} = require('../../src/middlewares/auth');
 
 const IDS = {
   tenantId: '91111111-1111-4111-8111-111111111111',
@@ -326,5 +331,208 @@ describe('Fase 5 — Suite F (RT-01..04), Web Push anti-SSRF, Citas Ciegas 409, 
     expect(r5.summaries[0].anonymous).toBe(true);
     expect(r5.summaries[0].recurringPatternAlert).toBe(true);
     expect(r5.summaries[0].clientProfileId).toBeUndefined();
+  });
+
+  test('H-02: Socket.io rechaza JTI kiosk revocado, aísla chat:send a sala privada/autorizada y evita spoofing de branchId/clientProfileId', async () => {
+    clearRevokedKioskJtis();
+    const state = createInMemoryRealtimeState();
+    const convId = '9bbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    state.registerConversation({
+      conversationId: convId,
+      tenantId: IDS.tenantId,
+      participantUserIds: [IDS.trainer1, IDS.clientUser],
+    });
+
+    const httpServer = http.createServer();
+    const { io } = attachSocketServer(httpServer, { state });
+    await new Promise((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+    const { port } = httpServer.address();
+
+    function connectWsClient(token) {
+      return new Promise((resolve, reject) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/socket.io/?EIO=4&transport=websocket`);
+        let nextAckId = 1;
+        const pendingAcks = new Map();
+        const receivedEvents = [];
+        let settled = false;
+
+        ws.addEventListener('message', (event) => {
+          const data = String(event.data);
+          if (data === '2') {
+            ws.send('3');
+            return;
+          }
+          if (data.startsWith('0')) {
+            ws.send(`40${JSON.stringify({ token })}`);
+            return;
+          }
+          if (data.startsWith('40')) {
+            settled = true;
+            resolve({
+              ws,
+              receivedEvents,
+              emitWithAck(evName, payload) {
+                const ackId = nextAckId++;
+                return new Promise((resAck) => {
+                  pendingAcks.set(ackId, resAck);
+                  ws.send(`42${ackId}${JSON.stringify([evName, payload])}`);
+                });
+              },
+              close() {
+                return new Promise((resClose) => {
+                  if (ws.readyState === WebSocket.CLOSED) return resClose();
+                  ws.addEventListener('close', () => resClose(), { once: true });
+                  ws.close();
+                });
+              },
+            });
+            return;
+          }
+          if (data.startsWith('44')) {
+            const errPayload = JSON.parse(data.slice(2) || '{}');
+            settled = true;
+            ws.close();
+            reject(new Error(errPayload.message || 'CONNECT_ERROR'));
+            return;
+          }
+          if (data.startsWith('43')) {
+            const match = data.match(/^43(\d+)([\s\S]*)$/);
+            if (match) {
+              const ackId = Number(match[1]);
+              const [ackArg] = JSON.parse(match[2]);
+              const cb = pendingAcks.get(ackId);
+              if (cb) {
+                pendingAcks.delete(ackId);
+                cb(ackArg);
+              }
+            }
+            return;
+          }
+          if (data.startsWith('42')) {
+            const [evName, evPayload] = JSON.parse(data.slice(2));
+            receivedEvents.push({ event: evName, payload: evPayload });
+          }
+        });
+
+        ws.addEventListener('error', (err) => {
+          if (!settled) reject(err);
+        });
+      });
+    }
+
+    const trainer1Token = signAccessToken({
+      sub: IDS.trainer1,
+      activeTenantId: IDS.tenantId,
+      activeBranchId: IDS.branchId,
+      role: 'trainer',
+    }).token;
+    const trainer2Token = signAccessToken({
+      sub: IDS.trainer2,
+      activeTenantId: IDS.tenantId,
+      activeBranchId: IDS.branchId,
+      role: 'trainer',
+    }).token;
+    const otherBranchTrainerToken = signAccessToken({
+      sub: '9ccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      activeTenantId: IDS.tenantId,
+      activeBranchId: '9ddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      role: 'trainer',
+    }).token;
+    const clientSocketToken = signAccessToken({
+      sub: IDS.clientUser,
+      activeTenantId: IDS.tenantId,
+      activeBranchId: IDS.branchId,
+      clientProfileId: IDS.clientProfile,
+      role: 'client',
+    }).token;
+
+    const activeKiosk = signKioskToken({ tenantId: IDS.tenantId, branchId: IDS.branchId });
+    const revokedKiosk = signKioskToken({ tenantId: IDS.tenantId, branchId: IDS.branchId });
+    revokeKioskJti(revokedKiosk.jti);
+
+    const clients = [];
+    try {
+      // Vector 1: Handshake con JTI de kiosco revocado rechazado con SESION_REVOCADA
+      await expect(connectWsClient(revokedKiosk.token)).rejects.toThrow('SESION_REVOCADA');
+
+      const kioskClient = await connectWsClient(activeKiosk.token);
+      const t1Client = await connectWsClient(trainer1Token);
+      const t2Client = await connectWsClient(trainer2Token);
+      const otherBranchClient = await connectWsClient(otherBranchTrainerToken);
+      const memberClient = await connectWsClient(clientSocketToken);
+      clients.push(kioskClient, t1Client, t2Client, otherBranchClient, memberClient);
+
+      // Vector 2a: kiosk:reception no puede usar chat:send
+      const kioskChat = await kioskClient.emitWithAck('chat:send', {
+        conversationId: convId,
+        bodyText: 'Intento desde kiosco',
+      });
+      expect(kioskChat.ok).toBe(false);
+      expect(kioskChat.code).toBe('SIN_PERMISO');
+
+      // Vector 2b: usuario no participante en la conversación (trainer2 en la misma sucursal) es rechazado
+      const nonMemberJoin = await t2Client.emitWithAck('chat:join', { conversationId: convId });
+      expect(nonMemberJoin.ok).toBe(false);
+      expect(nonMemberJoin.code).toBe('SIN_PERMISO');
+
+      const nonMemberSend = await t2Client.emitWithAck('chat:send', {
+        conversationId: convId,
+        bodyText: 'Intento intruso',
+      });
+      expect(nonMemberSend.ok).toBe(false);
+      expect(nonMemberSend.code).toBe('SIN_PERMISO');
+
+      // Vector 2c: audioStoragePath fuera de tenant/usuario autorizado rechazado
+      const badAudio = await t1Client.emitWithAck('chat:send', {
+        conversationId: convId,
+        messageType: 'voice_note',
+        audioStoragePath: `otro-tenant/${IDS.trainer2}/audio.webm`,
+      });
+      expect(badAudio.ok).toBe(false);
+      expect(badAudio.code).toBe('SIN_PERMISO');
+
+      // Vector 2d: participante autorizado se une y envía con audio válido -> solo recibe la sala privada (nunca trainer2 en branchRoom)
+      const joinOk = await memberClient.emitWithAck('chat:join', { conversationId: convId });
+      expect(joinOk.ok).toBe(true);
+
+      const chatOk = await t1Client.emitWithAck('chat:send', {
+        conversationId: convId,
+        messageType: 'voice_note',
+        bodyText: 'Mensaje privado autorizado',
+        audioStoragePath: `${IDS.tenantId}/${IDS.trainer1}/nota.webm`,
+      });
+      expect(chatOk.ok).toBe(true);
+      await new Promise((r) => setTimeout(r, 40));
+
+      expect(
+        memberClient.receivedEvents.some(
+          (e) => e.event === 'chat:message' && e.payload.bodyText === 'Mensaje privado autorizado'
+        )
+      ).toBe(true);
+      expect(t2Client.receivedEvents.some((e) => e.event === 'chat:message')).toBe(false);
+
+      // Vector 3: queue:call_trainer ignora overrides de branchId y clientProfileId; claim/release/complete validan branchId
+      const spoofedBranchId = '9eeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+      const spoofedClientProfileId = '9fffffff-ffff-4fff-8fff-ffffffffffff';
+      const enqueued = await memberClient.emitWithAck('queue:call_trainer', {
+        branchId: spoofedBranchId,
+        clientProfileId: spoofedClientProfileId,
+        clientName: 'Ana',
+      });
+      expect(enqueued.ok).toBe(true);
+      expect(enqueued.call.branchId).toBe(IDS.branchId);
+      expect(enqueued.call.clientProfileId).toBe(IDS.clientProfile);
+
+      const crossBranchClaim = await otherBranchClient.emitWithAck('queue:claim', {
+        callId: enqueued.call.id,
+      });
+      expect(crossBranchClaim.ok).toBe(false);
+      expect(crossBranchClaim.code).toBe('SIN_PERMISO');
+    } finally {
+      clearRevokedKioskJtis();
+      await Promise.all(clients.map((c) => c.close()));
+      await new Promise((resolve) => io.close(resolve));
+      await new Promise((resolve) => httpServer.close(resolve));
+    }
   });
 });

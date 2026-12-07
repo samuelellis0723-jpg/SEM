@@ -263,6 +263,24 @@ function createPgAuthRepository() {
       );
       return rows[0] || null;
     },
+
+    async findPrimaryBranchForKiosk(tenantId, fallbackBranchId = null) {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `SELECT b.id, b.tenant_id, b.name, b.kiosk_pin_hash, b.is_active,
+                t.status AS tenant_status, t.slug AS tenant_slug
+           FROM public.branches b
+           JOIN public.tenants t ON t.id = b.tenant_id
+          WHERE b.tenant_id = $1
+            AND b.deleted_at IS NULL
+            AND t.deleted_at IS NULL
+            AND b.is_active = true
+          ORDER BY b.is_primary DESC, (b.id = $2) DESC, b.created_at ASC
+          LIMIT 1`,
+        [tenantId, fallbackBranchId || null]
+      );
+      return rows[0] || null;
+    },
   };
 }
 
@@ -705,17 +723,62 @@ function createAuthService({
     };
   }
 
-  async function unlockKiosk({ branchId, pin, ipAddress }) {
-    const limiterKey = `kiosk:${branchId}:${ipAddress || 'unknown'}`;
+  async function unlockKiosk({ branchId, pin, auth = null, ipAddress }) {
+    let resolvedBranchId = branchId || null;
+    let branch = null;
+
+    if (!resolvedBranchId) {
+      const canResolveFromSession =
+        auth &&
+        auth.tenantId &&
+        auth.scope !== KIOSK_SCOPE &&
+        ['company_admin', 'branch_manager', 'trainer', 'receptionist'].includes(auth.role);
+
+      if (!canResolveFromSession) {
+        throw new ErrorAplicacion({
+          statusCode: 400,
+          codigo: 'VALIDACION_ERROR',
+          mensaje: 'branchId es obligatorio cuando no hay una sesión activa.',
+        });
+      }
+
+      if (typeof repo.findPrimaryBranchForKiosk === 'function') {
+        branch = await repo.findPrimaryBranchForKiosk(auth.tenantId, auth.branchId || null);
+      } else if (auth.branchId) {
+        branch = await repo.findBranchForKiosk(auth.branchId);
+      }
+
+      if (!branch) {
+        throw new ErrorAplicacion({
+          statusCode: 404,
+          codigo: ERROR_CODES.NO_ENCONTRADO,
+          mensaje: 'No se encontró una sede activa para desbloquear el kiosco.',
+        });
+      }
+      resolvedBranchId = branch.id;
+    }
+
+    const limiterKey = `kiosk:${resolvedBranchId}:${ipAddress || 'unknown'}`;
     kioskPinLimiter.assertNotBlocked(limiterKey);
 
-    const branch = await repo.findBranchForKiosk(branchId);
+    if (!branch) {
+      branch = await repo.findBranchForKiosk(resolvedBranchId);
+    }
+
     if (!branch || !branch.is_active || !branch.kiosk_pin_hash) {
       kioskPinLimiter.recordFailure(limiterKey);
       throw new ErrorAplicacion({
         statusCode: 401,
         codigo: ERROR_CODES.PIN_INVALIDO,
         mensaje: 'PIN de recepción inválido.',
+      });
+    }
+
+    if (auth?.tenantId && !auth.isSuperAdmin && branch.tenant_id !== auth.tenantId) {
+      throw new ErrorAplicacion({
+        statusCode: 403,
+        codigo: ERROR_CODES.SIN_PERMISO,
+        mensaje: 'La sede indicada no pertenece a tu espacio de trabajo activo.',
       });
     }
 
@@ -755,6 +818,13 @@ function createAuthService({
       branchId: branch.id,
       branchName: branch.name,
       expiresIn: kiosk.expiresIn,
+      kiosk: {
+        branchId: branch.id,
+        tenantId: branch.tenant_id,
+        branchName: branch.name,
+        role: KIOSK_ROLE,
+        scope: KIOSK_SCOPE,
+      },
     };
   }
 

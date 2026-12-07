@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { useEntrenamientoI18n } from '../../i18n/entrenamientoTextos.js';
 import {
   enviarFeedbackEmpresaCliente,
@@ -7,6 +8,7 @@ import {
 import { Boton } from '../ui/Boton.jsx';
 
 export function BuzonEmpresaForm() {
+  const { idioma } = useI18n();
   const { tf } = useEntrenamientoI18n();
   const [tipo, setTipo] = useState('machine');
   const [mensaje, setMensaje] = useState('');
@@ -43,25 +45,42 @@ export function BuzonEmpresaForm() {
     }
   }
 
+  const placeholder =
+    tipo === 'machine'
+      ? idioma === 'en'
+        ? 'E.g., Low pulley #2 has a loose cable...'
+        : 'Ej. La polea baja #2 tiene el cable flojo...'
+      : idioma === 'en'
+        ? 'Your 100% anonymous comment straight to management...'
+        : 'Tu comentario o reporte 100 % anónimo directo a administración...';
+
   return (
     <form onSubmit={manejarEnvio} className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <Boton
-          variante={tipo === 'machine' ? 'primario' : 'secundario'}
-          tamano="sm"
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
           aria-pressed={tipo === 'machine'}
           onClick={() => setTipo('machine')}
+          className={`min-h-[44px] cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+            tipo === 'machine'
+              ? 'bg-ink text-paper'
+              : 'border border-line bg-paper text-ink hover:border-ink/40'
+          }`}
         >
           {tf('cliente.perfil.tipoMaquina')}
-        </Boton>
-        <Boton
-          variante={tipo === 'anonymous_conduct' ? 'primario' : 'secundario'}
-          tamano="sm"
+        </button>
+        <button
+          type="button"
           aria-pressed={tipo === 'anonymous_conduct'}
           onClick={() => setTipo('anonymous_conduct')}
+          className={`min-h-[44px] cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+            tipo === 'anonymous_conduct'
+              ? 'bg-ink text-paper'
+              : 'border border-line bg-paper text-ink hover:border-ink/40'
+          }`}
         >
           {tf('cliente.perfil.tipoDenuncia')}
-        </Boton>
+        </button>
       </div>
 
       <div>
@@ -73,8 +92,9 @@ export function BuzonEmpresaForm() {
           rows={3}
           required
           value={mensaje}
+          placeholder={placeholder}
           onChange={(e) => setMensaje(e.target.value)}
-          className="mt-1.5 w-full rounded-xl border border-line bg-paper p-3 text-sm text-ink"
+          className="mt-1.5 w-full rounded-xl border border-line bg-paper p-3 text-xs text-ink placeholder:text-muted"
         />
       </div>
 
@@ -84,12 +104,12 @@ export function BuzonEmpresaForm() {
         </p>
       ) : null}
       {confirmado ? (
-        <p role="status" className="text-xs text-olive">
+        <p role="status" className="text-xs font-semibold text-olive">
           {tf('cliente.perfil.buzonOk')}
         </p>
       ) : null}
 
-      <Boton type="submit" tamano="sm" cargando={enviando}>
+      <Boton type="submit" variante="acento" tamano="sm" cargando={enviando} className="w-full">
         {tf('cliente.perfil.enviarBuzon')}
       </Boton>
     </form>
