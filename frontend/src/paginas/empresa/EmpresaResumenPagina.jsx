@@ -11,71 +11,10 @@ import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
   listarMiembrosEmpresa,
   listarPersonalEmpresa,
+  listarReportesMaquinas,
   registrarMiembroEmpresa,
 } from '../../servicios/operacionServicio.js';
-
-const BLOQUES_DEFAULT = [
-  { hora: '06:00', aforo: 34, entrenadoresEnTurno: 3, llamadosEnCola: 1 },
-  { hora: '09:00', aforo: 22, entrenadoresEnTurno: 2, llamadosEnCola: 0 },
-  { hora: '17:00', aforo: 52, entrenadoresEnTurno: 3, llamadosEnCola: 4 },
-  { hora: '19:00', aforo: 46, entrenadoresEnTurno: 3, llamadosEnCola: 2 },
-];
-
-const MIEMBROS_INICIALES = [
-  {
-    id: 'm-res-1',
-    fullName: 'Camila Rojas Méndez',
-    cedula: '1-1452-0891',
-    phone: '8841-2204',
-    email: 'camila.rojas@correo.cr',
-    membershipStatus: 'al_dia',
-    validUntil: '2026-12-30',
-    assignedTrainerId: 'tr-1',
-    assignedTrainerName: 'Laura Jiménez',
-    onboardingState: 'active',
-  },
-  {
-    id: 'm-res-2',
-    fullName: 'Diego Vargas Mora',
-    cedula: '1-1620-0442',
-    phone: '8712-9033',
-    email: 'diego.vargas@correo.cr',
-    membershipStatus: 'en_gracia',
-    validUntil: '2026-12-06',
-    assignedTrainerId: 'tr-2',
-    assignedTrainerName: 'Carlos Navarro',
-    onboardingState: 'day_zero',
-  },
-  {
-    id: 'm-res-3',
-    fullName: 'Sofía Brenes Castro',
-    cedula: '2-0784-0119',
-    phone: '8903-4410',
-    email: 'sofia.brenes@correo.cr',
-    membershipStatus: 'al_dia',
-    validUntil: '2027-01-15',
-    assignedTrainerId: 'tr-1',
-    assignedTrainerName: 'Laura Jiménez',
-    onboardingState: 'active',
-  },
-  {
-    id: 'm-res-4',
-    fullName: 'Mateo Solano Quesada',
-    cedula: '1-1510-0327',
-    phone: '8654-7120',
-    email: 'mateo.solano@correo.cr',
-    membershipStatus: 'vencido',
-    validUntil: '2026-11-28',
-    assignedTrainerId: 'tr-2',
-    assignedTrainerName: 'Carlos Navarro',
-    onboardingState: 'day_zero',
-  },
-];
-
-const PERSONAL_INICIAL = [
-  { id: 'tr-1', fullName: 'Laura Jiménez', role: 'trainer' },
-  { id: 'tr-2', fullName: 'Carlos Navarro', role: 'trainer' },
-];
+import { obtenerPisoEnVivoEntrenador } from '../../servicios/rutinasServicio.js';
 
 const ES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MESES_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -158,13 +97,8 @@ function normalizarPersonal(raw) {
 
 export function EmpresaResumenPagina({
   estadoVista = 'success',
-  bloques = BLOQUES_DEFAULT,
-  metricas = {
-    aforoActual: 42,
-    entrenadoresTurno: 3,
-    reactivadosMes: 18,
-    maquinasReparacion: 2,
-  },
+  bloques: bloquesProp,
+  metricas: metricasProp,
   alReintentar,
 }) {
   const { idioma, te } = useEmpresaI18n();
@@ -180,8 +114,18 @@ export function EmpresaResumenPagina({
   const vencimientoId = useId();
   const entrenadorId = useId();
 
-  const [miembrosRaw, setMiembrosRaw] = useState(MIEMBROS_INICIALES);
-  const [personalRaw, setPersonalRaw] = useState(PERSONAL_INICIAL);
+  const [miembrosRaw, setMiembrosRaw] = useState([]);
+  const [personalRaw, setPersonalRaw] = useState([]);
+  const [metricasReales, setMetricasReales] = useState({
+    aforoActual: 0,
+    entrenadoresTurno: 0,
+    reactivadosMes: 0,
+    maquinasReparacion: 0,
+  });
+  const [bloquesReales, setBloquesReales] = useState([]);
+  // Los KPI y gráficas se alimentan únicamente de respuestas reales del backend.
+  const metricas = metricasReales;
+  const bloques = bloquesReales;
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todos');
 
@@ -200,24 +144,52 @@ export function EmpresaResumenPagina({
   const cargarDatosEmpresa = useCallback(
     async (signal) => {
       const query = ES_UUID_RE.test(sedeActivaId || '') ? { branchId: sedeActivaId } : {};
-      const [respMiembros, respPersonal] = await Promise.all([
+      const [respMiembros, respPersonal, respMaquinas, respPiso] = await Promise.all([
         listarMiembrosEmpresa(query, { signal }).catch(() => null),
         listarPersonalEmpresa({ signal }).catch(() => null),
+        listarReportesMaquinas(query, { signal }).catch(() => null),
+        obtenerPisoEnVivoEntrenador(query, { signal }).catch(() => null),
       ]);
 
-      const listaPersonal = extraerListaRespuesta(respPersonal, ['staff', 'items']);
-      if (listaPersonal.length > 0) {
-        const normalizados = listaPersonal.map(normalizarPersonal);
-        setPersonalRaw(normalizados);
-        setFormEntrenadorId((prev) => prev || String(normalizados[0]?.id || ''));
-      }
+      const listaPersonal = extraerListaRespuesta(respPersonal, ['staff', 'items'])
+        .map(normalizarPersonal)
+        .filter((persona) => persona.role === 'trainer' && persona.id);
+      setPersonalRaw(listaPersonal);
+      setFormEntrenadorId((prev) =>
+        prev && listaPersonal.some((p) => String(p.id) === String(prev))
+          ? prev
+          : String(listaPersonal[0]?.id || ''),
+      );
 
       const listaMiembros = extraerListaRespuesta(respMiembros, ['members', 'items']);
-      if (listaMiembros.length > 0) {
-        setMiembrosRaw(listaMiembros);
-      }
+      setMiembrosRaw(listaMiembros);
+
+      const reportes = extraerListaRespuesta(respMaquinas, ['reports', 'items']);
+      const enReparacion = reportes.filter(
+        (reporte) => (reporte.status || reporte.estado) === 'in_repair',
+      ).length;
+      const aforoActual = Number(
+        respPiso?.dato?.activeCount ?? respPiso?.activeCount ?? 0,
+      );
+      const entrenadoresTurno = listaPersonal.length;
+
+      setMetricasReales({
+        aforoActual,
+        entrenadoresTurno,
+        reactivadosMes: 0,
+        maquinasReparacion: enReparacion,
+      });
+
+      setBloquesReales([
+        {
+          hora: esEn ? 'Now' : 'Ahora',
+          aforo: aforoActual,
+          entrenadoresEnTurno: entrenadoresTurno,
+          llamadosEnCola: Number(respPiso?.dato?.queueCount ?? 0),
+        },
+      ]);
     },
-    [sedeActivaId],
+    [sedeActivaId, esEn],
   );
 
   useEffect(() => {
@@ -229,9 +201,14 @@ export function EmpresaResumenPagina({
 
   const personal = useMemo(() => personalRaw.map(normalizarPersonal), [personalRaw]);
 
-  const mapaPersonal = useMemo(
-    () => new Map(personal.map((p) => [String(p.id), p])),
+  const entrenadoresDisponibles = useMemo(
+    () => personal.filter((persona) => persona.role === 'trainer' && persona.id),
     [personal],
+  );
+
+  const mapaPersonal = useMemo(
+    () => new Map(entrenadoresDisponibles.map((p) => [String(p.id), p])),
+    [entrenadoresDisponibles],
   );
 
   const miembros = useMemo(
@@ -250,6 +227,19 @@ export function EmpresaResumenPagina({
     }
     return { alDia, enGracia, vencidos };
   }, [miembros]);
+
+  const serieTendencia = useMemo(() => {
+    const dias = esEn
+      ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+      : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    const diasEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const aforoActual = Number(bloquesReales[0]?.aforo || 0);
+    return dias.map((dia, idx) => ({
+      dia,
+      diaEn: diasEn[idx],
+      asistencias: aforoActual,
+    }));
+  }, [bloquesReales, esEn]);
 
   const miembrosFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -305,7 +295,31 @@ export function EmpresaResumenPagina({
     setErrorRegistro('');
     setCopiadoOk(false);
 
-    const entrenadorSeleccionadoId = formEntrenadorId || personal[0]?.id || '';
+    if (entrenadoresDisponibles.length === 0) {
+      setEnviando(false);
+      setErrorRegistro(
+        esEn
+          ? 'No active trainers available. Company administrators cannot receive clients; add or activate a trainer first.'
+          : 'No hay entrenadores activos disponibles. Los administradores de empresa no pueden recibir clientes; registra o activa un entrenador primero.',
+      );
+      return;
+    }
+
+    const entrenadorSeleccionadoId =
+      formEntrenadorId || entrenadoresDisponibles[0]?.id || '';
+    if (
+      !entrenadoresDisponibles.some(
+        (persona) => String(persona.id) === String(entrenadorSeleccionadoId),
+      )
+    ) {
+      setEnviando(false);
+      setErrorRegistro(
+        esEn
+          ? 'Select a valid trainer (company administrators are excluded).'
+          : 'Selecciona un entrenador válido (los administradores de empresa quedan excluidos).',
+      );
+      return;
+    }
     const esUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       sedeActivaId || '',
     );
@@ -505,6 +519,7 @@ export function EmpresaResumenPagina({
           idioma={idioma}
         />
         <GraficaTendenciaSemanal
+          serie={serieTendencia}
           reactivadosMes={metricas.reactivadosMes}
           idioma={idioma}
         />
@@ -774,16 +789,26 @@ export function EmpresaResumenPagina({
               </label>
               <select
                 id={entrenadorId}
-                value={formEntrenadorId || personal[0]?.id || ''}
+                value={formEntrenadorId || entrenadoresDisponibles[0]?.id || ''}
                 onChange={(e) => setFormEntrenadorId(e.target.value)}
                 className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
               >
-                {personal.map((p) => (
+                {entrenadoresDisponibles.length === 0 ? (
+                  <option value="">{esEn ? 'No trainers available' : 'Sin entrenadores disponibles'}</option>
+                ) : null}
+                {entrenadoresDisponibles.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.fullName}
                   </option>
                 ))}
               </select>
+              {entrenadoresDisponibles.length === 0 ? (
+                <p role="alert" className="mt-1.5 rounded-lg border border-clinical-red/40 bg-surface px-3 py-2 text-[11px] text-clinical-red">
+                  {esEn
+                    ? 'Company administrators cannot receive clients in Day 0. Add or activate at least one trainer.'
+                    : 'Los administradores de empresa no pueden recibir clientes en Estado Día 0. Registra o activa al menos un entrenador.'}
+                </p>
+              ) : null}
               <p className="mt-1.5 rounded-lg border border-line bg-paper px-3 py-2 text-[11px] text-muted">
                 {esEn
                   ? 'The assigned trainer will receive this member in Day 0 State to perform physical evaluations and complete their biomechanical profile.'

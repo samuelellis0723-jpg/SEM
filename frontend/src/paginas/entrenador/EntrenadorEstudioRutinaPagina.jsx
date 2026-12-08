@@ -699,10 +699,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
             });
           }
         }
-      } else if (
-        (paramClienteId && paramClienteId !== 'cli-1' && paramClienteId !== 'activo') ||
-        ES_UUID_RE.test(String(clienteEfectivoId || ''))
-      ) {
+      } else if (ES_UUID_RE.test(String(clienteEfectivoId || ''))) {
         await cargarPerfilCliente(clienteEfectivoId, controlador.signal);
       }
     }
@@ -730,7 +727,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
     const nombreBase =
       fichaCliente?.id === clienteActivoId
         ? fichaCliente.name
-        : nombreLista || ctxWeb?.clienteActivo?.name || 'Alejandro Gómez';
+        : nombreLista || ctxWeb?.clienteActivo?.name || 'Cliente SEM';
     return {
       id: clienteActivoId,
       name: nombreBase,
@@ -1272,8 +1269,10 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
             whyNote: notaPorQue || undefined,
           };
         }),
-      }).catch(() => {});
+      });
       notificarEstado(`Cambios de "${diaActivo.label}" guardados.`);
+    } catch (error) {
+      notificarEstado(error?.mensaje || error?.message || 'No se pudieron guardar los cambios del día.');
     } finally {
       setGuardandoDia(false);
     }

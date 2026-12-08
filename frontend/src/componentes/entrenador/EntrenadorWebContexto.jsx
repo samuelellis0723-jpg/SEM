@@ -202,6 +202,7 @@ export function EntrenadorWebProveedor({
   const [ncMonto, setNcMonto] = useState('₡35,000');
   const [ncEstadoPago, setNcEstadoPago] = useState('Al día');
   const [enviandoAlta, setEnviandoAlta] = useState(false);
+  const [errorAlta, setErrorAlta] = useState('');
 
   // QR PWA modal data
   const [qrPwaCliente, setQrPwaCliente] = useState(null);
@@ -403,28 +404,31 @@ export function EntrenadorWebProveedor({
       paymentStatus: ncEstadoPago,
     };
 
+    setErrorAlta('');
     try {
-      const resp = await crearClienteEntrenador(payload).catch(() => null);
-      const creado = resp?.dato || {
-        id: `cli-${Date.now()}`,
-        fullName: nombreLimpio,
-        username: payload.username,
-        password: payload.temporaryPassword,
-      };
+      const resp = await crearClienteEntrenador(payload);
+      const creado = resp?.dato;
+      if (!creado?.id) {
+        throw new Error('No se recibió confirmación del servidor al crear el usuario.');
+      }
       onClienteCreado?.({ ...payload, ...creado });
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('sem:cliente-creado', { detail: creado }));
       }
       setModalAbierto(null);
       abrirModalQrPwa({
-        id: creado.id || `cli-${Date.now()}`,
-        name: nombreLimpio,
-        username: payload.username,
-        password: payload.temporaryPassword,
+        id: creado.id,
+        name: creado.fullName || nombreLimpio,
+        username: creado.username || creado.email || payload.username,
+        password: creado.temporaryPassword || creado.password || payload.temporaryPassword,
         activationToken: creado.activationToken,
       });
       mostrarToast(
-        `✓ Usuario "${nombreLimpio}" creado (${chosenTests.length} tests seleccionados).`,
+        `✓ Usuario "${creado.fullName || nombreLimpio}" creado (${chosenTests.length} tests seleccionados).`,
+      );
+    } catch (err) {
+      setErrorAlta(
+        err?.mensaje || err?.message || 'No se pudo crear el usuario en el servidor. Intenta de nuevo.',
       );
     } finally {
       setEnviandoAlta(false);
@@ -1098,6 +1102,15 @@ export function EntrenadorWebProveedor({
               </label>
             </div>
           </div>
+
+          {errorAlta ? (
+            <p
+              role="alert"
+              className="rounded-xl border border-clinical-red/40 bg-clinical-red/10 px-3.5 py-2.5 text-xs font-medium text-clinical-red"
+            >
+              {errorAlta}
+            </p>
+          ) : null}
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-line">
             <button

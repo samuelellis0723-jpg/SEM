@@ -71,12 +71,15 @@ export function ImportadorCsvPreview({
   const inputId = useId();
   const [filasPreview, setFilasPreview] = useState([]);
   const [mensajeFeedback, setMensajeFeedback] = useState('');
+  const [mensajeError, setMensajeError] = useState('');
+  const [guardando, setGuardando] = useState(false);
 
   const conjuntoExistentes = new Set(cedulasExistentes);
 
   function cargarLoteEjemplo() {
     setFilasPreview(LOTE_EJEMPLO_DEFAULT);
     setMensajeFeedback('');
+    setMensajeError('');
   }
 
   async function manejarArchivo(evento) {
@@ -87,20 +90,32 @@ export function ImportadorCsvPreview({
     const filas = parsearLineasCsv(contenido, conjuntoExistentes);
     setFilasPreview(filas.length > 0 ? filas : LOTE_EJEMPLO_DEFAULT);
     setMensajeFeedback('');
+    setMensajeError('');
   }
 
-  function confirmar() {
+  async function confirmar() {
     const nuevos = filasPreview.filter((fila) => fila.estadoUpsert === 'nuevo');
     const actualizados = filasPreview.filter((fila) => fila.estadoUpsert === 'actualizacion');
+    const seleccion = [...nuevos, ...actualizados];
 
-    alConfirmarImportacion?.([...nuevos, ...actualizados]);
-    setMensajeFeedback(
-      te('miembros.importacionAplicada', {
-        nuevos: nuevos.length,
-        actualizados: actualizados.length,
-      }),
-    );
-    setFilasPreview([]);
+    setGuardando(true);
+    setMensajeError('');
+    try {
+      const resultado = await alConfirmarImportacion?.(seleccion);
+      setMensajeFeedback(
+        te('miembros.importacionAplicada', {
+          nuevos: Number(resultado?.createdCount ?? nuevos.length),
+          actualizados: Number(resultado?.updatedCount ?? actualizados.length),
+        }),
+      );
+      setFilasPreview([]);
+    } catch (err) {
+      setMensajeError(
+        err?.mensaje || 'No se pudo aplicar la importación. Revisa las filas e intenta de nuevo.',
+      );
+    } finally {
+      setGuardando(false);
+    }
   }
 
   const conteoNuevos = filasPreview.filter((f) => f.estadoUpsert === 'nuevo').length;
@@ -176,6 +191,15 @@ export function ImportadorCsvPreview({
         </p>
       ) : null}
 
+      {mensajeError ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-md border border-clinical-red/40 bg-surface px-4 py-3 text-sm text-clinical-red"
+        >
+          {mensajeError}
+        </p>
+      ) : null}
+
       {filasPreview.length > 0 ? (
         <div className="mt-5 space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -238,7 +262,8 @@ export function ImportadorCsvPreview({
             <button
               type="button"
               onClick={confirmar}
-              className="min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
+              disabled={guardando}
+              className="min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface disabled:opacity-60"
             >
               {te('miembros.confirmarImportacion')}
             </button>

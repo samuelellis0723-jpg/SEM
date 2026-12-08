@@ -41,23 +41,20 @@ export function crearPersonal(payload, opciones = {}) {
 }
 
 export function reasignarCartera(payload, opciones = {}) {
-  return solicitarApi('/api/v1/company/portfolios/reassign', {
+  return solicitarApi('/api/v1/company/staff/reassign-portfolio', {
     ...opciones,
     method: 'POST',
     body: payload,
   });
 }
 
-export function previsualizarImportacionMiembros(archivo, branchId, opciones = {}) {
-  const formData = new FormData();
-  formData.append('file', archivo);
-  if (branchId) {
-    formData.append('branchId', branchId);
-  }
+export function previsualizarImportacionMiembros(datos, branchId, opciones = {}) {
+  const body = { ...datos };
+  if (branchId) body.branchId = branchId;
   return solicitarApi('/api/v1/company/members/import/preview', {
     ...opciones,
     method: 'POST',
-    body: formData,
+    body,
   });
 }
 
@@ -100,8 +97,24 @@ export function listarPagos(query = {}, opciones = {}) {
   return solicitarApi('/api/v1/company/payments', { ...opciones, method: 'GET', query });
 }
 
-export function registrarPagoManual(memberId, payload, opciones = {}) {
-  return solicitarApi(`/api/v1/company/members/${encodeURIComponent(memberId)}/payments`, {
+export function registrarPagoManual(payload, opciones = {}) {
+  return solicitarApi('/api/v1/company/payments', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function anularPagoManual(paymentId, payload = {}, opciones = {}) {
+  return solicitarApi(`/api/v1/company/payments/${encodeURIComponent(paymentId)}/void`, {
+    ...opciones,
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+export function registrarCheckInRecepcion(payload, opciones = {}) {
+  return solicitarApi('/api/v1/reception/check-in', {
     ...opciones,
     method: 'POST',
     body: payload,
@@ -109,23 +122,26 @@ export function registrarPagoManual(memberId, payload, opciones = {}) {
 }
 
 export function escanearQrEntrada({ qrToken, branchId }, opciones = {}) {
-  return solicitarApi('/api/v1/reception/access/scan-qr', {
-    ...opciones,
-    method: 'POST',
-    body: { qrToken, branchId },
-  });
+  return registrarCheckInRecepcion({ method: 'qr_hmac', qrToken, branchId }, opciones);
 }
 
 export function registrarEntradaCedula({ cedula, branchId }, opciones = {}) {
-  return solicitarApi('/api/v1/reception/access/check-in-cedula', {
+  return registrarCheckInRecepcion(
+    { method: 'national_id', nationalId: cedula, branchId },
+    opciones,
+  );
+}
+
+export function autorizarPasePorHoy(clientProfileId, payload = {}, opciones = {}) {
+  return solicitarApi('/api/v1/reception/day-pass', {
     ...opciones,
     method: 'POST',
-    body: { cedula, branchId },
+    body: { clientProfileId, ...payload },
   });
 }
 
-export function autorizarPasePorHoy(memberId, payload, opciones = {}) {
-  return solicitarApi(`/api/v1/reception/members/${encodeURIComponent(memberId)}/day-pass`, {
+export function registrarPagoManualRecepcion(payload, opciones = {}) {
+  return solicitarApi('/api/v1/reception/manual-payment', {
     ...opciones,
     method: 'POST',
     body: payload,
@@ -161,11 +177,11 @@ export function listarMaquinas(query = {}, opciones = {}) {
 }
 
 export function listarReportesMaquinas(query = {}, opciones = {}) {
-  return solicitarApi('/api/v1/company/machine-reports', { ...opciones, method: 'GET', query });
+  return solicitarApi('/api/v1/company/machines/reports', { ...opciones, method: 'GET', query });
 }
 
 export function actualizarEstadoReporteMaquina(reportId, payload, opciones = {}) {
-  return solicitarApi(`/api/v1/company/machine-reports/${encodeURIComponent(reportId)}/status`, {
+  return solicitarApi(`/api/v1/company/machines/reports/${encodeURIComponent(reportId)}/status`, {
     ...opciones,
     method: 'PATCH',
     body: payload,
@@ -173,7 +189,11 @@ export function actualizarEstadoReporteMaquina(reportId, payload, opciones = {})
 }
 
 export function listarFeedbackEmpresa(query = {}, opciones = {}) {
-  return solicitarApi('/api/v1/company/feedback', { ...opciones, method: 'GET', query });
+  return solicitarApi('/api/v1/company/inbox/anonymous', {
+    ...opciones,
+    method: 'GET',
+    query,
+  });
 }
 
 export function actualizarEstadoFeedback(feedbackId, payload, opciones = {}) {

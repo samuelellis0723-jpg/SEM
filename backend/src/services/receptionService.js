@@ -3,6 +3,7 @@ const { withTenantTransaction } = require('../db/pool');
 const { ErrorAplicacion, ERROR_CODES } = require('../utils/errors');
 const qrTokens = require('../utils/qrTokens');
 const { getTenantDbContext } = require('../middlewares/auth');
+const { publishFloorUpdate } = require('../realtime/broadcaster');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -251,6 +252,7 @@ function createReceptionService({
 
     const nowMs = nowFn();
     let member = null;
+    let qrDedupKey = null;
 
     if (method === 'qr_hmac') {
       const verification = qrTokens.verifyAttendanceQrToken(qrToken, {
@@ -286,8 +288,7 @@ function createReceptionService({
           mensaje: 'Cliente no encontrado en este gimnasio.',
         });
       }
-
-      usedQrSteps.set(verification.dedupKey, nowMs);
+      qrDedupKey = verification.dedupKey;
     } else if (method === 'national_id') {
       member = await repo.findClientByNationalId(ctx, nationalId);
       if (!member) {
@@ -325,6 +326,34 @@ function createReceptionService({
     const ttlMinutes = Number(config.PRESENCE_TTL_MINUTES || 180);
     const checkedInAt = new Date(nowMs).toISOString();
     const expiresAt = new Date(nowMs + ttlMinutes * 60 * 1000).toISOString();
+    const memberSummary = {
+      clientProfileId: member.client_profile_id,
+      userId: member.user_id,
+      fullName: member.full_name,
+      nationalId: member.national_id,
+      avatarStoragePath: member.avatar_storage_path || null,
+      assignedTrainerId: member.assigned_trainer_id || null,
+    };
+
+    // Membresía vencida (terracota): no se registra asistencia ni se publica
+    // presencia en sala. Recepción debe cobrar o autorizar un pase diario.
+    if (!semaphore.accessAllowed) {
+      return {
+        attendanceId: null,
+        entryGranted: false,
+        branchId: resolvedBranchId,
+        checkInMethod: method,
+        memberSummary,
+        paymentSemaphore: semaphore.paymentSemaphore,
+        graceDaysRemaining: semaphore.graceDaysRemaining,
+        accessAllowed: false,
+        checkedInAt: null,
+        expiresAt: null,
+        ttlMinutes,
+        reason: 'MEMBRESIA_VENCIDA',
+        message: 'La membresía está vencida. Registra el pago o autoriza un pase por hoy.',
+      };
+    }
 
     const attendance = await repo.insertAttendanceLog(ctx, {
       branchId: resolvedBranchId,
@@ -337,24 +366,77 @@ function createReceptionService({
       expiresAt,
     });
 
-    return {
-      attendanceId: attendance.id,
+    // El token QR se marca como usado solo cuando la asistencia queda registrada.
+    // Así, si la membresía estaba vencida y recepción cobra al instante, el mismo
+    // token puede reintentarse para conceder el acceso.
+    if (qrDedupKey) {
+      usedQrSteps.set(qrDedupKey, nowMs);
+    }
+
+    publishFloorUpdate({
+      tenantId: ctx.tenantId,
       branchId: resolvedBranchId,
-      checkInMethod: method,
-      memberSummary: {
+      action: 'checked_in',
+      presence: {
+        id: attendance.id,
+        attendanceId: attendance.id,
         clientProfileId: member.client_profile_id,
         userId: member.user_id,
-        fullName: member.full_name,
-        nationalId: member.national_id,
-        avatarStoragePath: member.avatar_storage_path || null,
-        assignedTrainerId: member.assigned_trainer_id || null,
+        clientName: member.full_name,
+        paymentSemaphore: semaphore.paymentSemaphore,
+        checkInMethod: method,
+        checkedInAt,
+        expiresAt,
       },
+    });
+
+    return {
+      attendanceId: attendance.id,
+      entryGranted: true,
+      branchId: resolvedBranchId,
+      checkInMethod: method,
+      memberSummary,
       paymentSemaphore: semaphore.paymentSemaphore,
       graceDaysRemaining: semaphore.graceDaysRemaining,
-      accessAllowed: semaphore.accessAllowed,
+      accessAllowed: true,
       checkedInAt,
       expiresAt,
       ttlMinutes,
+    };
+  }
+
+  async function generateEntryQr({ auth }) {
+    const ctx = getTenantDbContext(auth);
+    const member = await repo.findClientByUserId(ctx, auth.userId);
+    if (!member) {
+      throw new ErrorAplicacion({
+        statusCode: 404,
+        codigo: ERROR_CODES.NO_ENCONTRADO,
+        mensaje: 'Perfil de cliente no encontrado en este gimnasio.',
+      });
+    }
+
+    const branchId = ctx.branchId || member.home_branch_id || null;
+    if (!branchId) {
+      throw new ErrorAplicacion({
+        statusCode: 422,
+        codigo: ERROR_CODES.VALIDACION_FALLIDA,
+        mensaje: 'No hay una sede activa para generar el QR de entrada.',
+      });
+    }
+
+    const generated = qrTokens.generateAttendanceQrToken({
+      tenantId: ctx.tenantId,
+      userId: member.user_id,
+      branchId,
+      secret: getQrMasterSecret(config),
+      nowMs: nowFn(),
+    });
+
+    return {
+      ...generated,
+      clientName: member.full_name,
+      branchId,
     };
   }
 
@@ -432,6 +514,7 @@ function createReceptionService({
 
   return {
     checkIn,
+    generateEntryQr,
     createDayPass,
     createManualPayment,
     clearDedupCache: () => usedQrSteps.clear(),

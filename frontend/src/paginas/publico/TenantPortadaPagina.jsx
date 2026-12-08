@@ -62,6 +62,12 @@ export function TenantPortadaPagina() {
               {t('tenantPortada.ctaIngresar')}
             </Link>
             <Link
+              to="/recepcion/pin"
+              className="inline-flex min-h-[48px] items-center rounded-xl border border-line bg-paper px-5 text-sm font-semibold text-ink transition hover:border-ink/40"
+            >
+              {idioma === 'en' ? 'Reception / Kiosk' : 'Recepción / Kiosco'}
+            </Link>
+            <Link
               to="/"
               className="inline-flex min-h-[48px] items-center rounded-xl border border-line bg-paper px-5 text-sm font-semibold text-ink transition hover:border-ink/40"
             >

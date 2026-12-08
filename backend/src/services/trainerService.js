@@ -1,6 +1,11 @@
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const { env } = require('../config/env');
 const { withTenantTransaction } = require('../db/pool');
 const { getTenantDbContext } = require('../middlewares/auth');
 const { ErrorAplicacion, ERROR_CODES } = require('../utils/errors');
+const qrTokens = require('../utils/qrTokens');
+const { publishQueueUpdate } = require('../realtime/broadcaster');
 
 const MICRO_STAMP_MAP = Object.freeze({
   mastered: 'technique_mastered',
@@ -39,7 +44,9 @@ function formatQueueCall(row) {
     id: row.id,
     status: row.status === 'waiting' ? 'queued' : row.status,
     rawStatus: row.status,
+    branchId: row.branch_id || null,
     clientProfileId: row.client_profile_id || null,
+    clientUserId: row.client_user_id || null,
     clientName: row.client_name || 'Cliente',
     exerciseName: row.exercise_name_es || row.exercise_name_en || row.exerciseName || null,
     machineLabel: row.machine_or_zone_label || row.machineLabel || null,
@@ -80,6 +87,7 @@ function createPgTrainerRepository() {
                   q.status,
                   q.claimed_at,
                   q.created_at,
+                  u.id AS client_user_id,
                   u.full_name AS client_name,
                   ex.name_es AS exercise_name_es,
                   ex.name_en AS exercise_name_en
@@ -95,6 +103,151 @@ function createPgTrainerRepository() {
           params
         );
         return rows;
+      });
+    },
+
+    async findClientCallContext(ctx, { userId, sessionId = null }) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows: profileRows } = await client.query(
+          `SELECT cp.id AS client_profile_id,
+                  cp.user_id,
+                  cp.home_branch_id,
+                  cp.assigned_trainer_id,
+                  cp.medical_flags_json,
+                  cp.onboarding_state,
+                  u.full_name AS client_name
+             FROM public.client_profiles cp
+             JOIN public.users u ON u.id = cp.user_id
+            WHERE cp.tenant_id = $1
+              AND cp.user_id = $2
+              AND cp.deleted_at IS NULL
+            LIMIT 1`,
+          [ctx.tenantId, userId]
+        );
+        const profile = profileRows[0] || null;
+        if (!profile) return null;
+
+        const { rows: sessionRows } = await client.query(
+          `SELECT ws.id,
+                  ws.routine_day_id,
+                  ws.active_routine_exercise_id,
+                  re.exercise_id,
+                  ex.name_es AS exercise_name_es,
+                  ex.name_en AS exercise_name_en
+             FROM public.workout_sessions ws
+             LEFT JOIN public.routine_exercises re
+               ON re.id = ws.active_routine_exercise_id
+             LEFT JOIN public.exercises_catalog ex
+               ON ex.id = re.exercise_id
+            WHERE ws.tenant_id = $1
+              AND ws.client_profile_id = $2
+              AND ws.status = 'in_progress'
+              AND ($3::uuid IS NULL OR ws.id = $3::uuid)
+            ORDER BY ws.started_at DESC
+            LIMIT 1`,
+          [ctx.tenantId, profile.client_profile_id, sessionId || null]
+        );
+
+        return { profile, session: sessionRows[0] || null };
+      });
+    },
+
+    async findActiveClientCall(ctx, { clientProfileId }) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows } = await client.query(
+          `SELECT q.id, q.branch_id, q.client_profile_id, q.workout_session_id,
+                  q.active_exercise_id, q.claimed_by_trainer_id, q.resolved_by_trainer_id,
+                  q.machine_or_zone_label, q.precaution_snapshot, q.status,
+                  q.micro_stamp, q.claimed_at, q.resolved_at, q.created_at,
+                  u.id AS client_user_id,
+                  u.id AS client_user_id,
+                  u.full_name AS client_name,
+                  ex.name_es AS exercise_name_es,
+                  ex.name_en AS exercise_name_en
+             FROM public.floor_call_queue q
+             LEFT JOIN public.client_profiles cp
+               ON cp.id = q.client_profile_id AND cp.tenant_id = q.tenant_id
+             LEFT JOIN public.users u ON u.id = cp.user_id
+             LEFT JOIN public.exercises_catalog ex ON ex.id = q.active_exercise_id
+            WHERE q.tenant_id = $1
+              AND q.client_profile_id = $2
+              AND q.status IN ('waiting', 'claimed')
+            ORDER BY q.created_at DESC
+            LIMIT 1`,
+          [ctx.tenantId, clientProfileId]
+        );
+        return rows[0] || null;
+      });
+    },
+
+    async createClientQueueCall(ctx, data) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows } = await client.query(
+          `INSERT INTO public.floor_call_queue
+             (tenant_id, branch_id, client_profile_id, workout_session_id,
+              active_exercise_id, machine_or_zone_label, precaution_snapshot, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'waiting')
+           RETURNING id`,
+          [
+            ctx.tenantId,
+            data.branchId,
+            data.clientProfileId,
+            data.workoutSessionId || null,
+            data.activeExerciseId || null,
+            data.machineOrZoneLabel || null,
+            data.precautionSnapshot || null,
+          ]
+        );
+
+        const callId = rows[0].id;
+        const { rows: positionRows } = await client.query(
+          `SELECT COUNT(*)::int AS ahead
+             FROM public.floor_call_queue
+            WHERE tenant_id = $1
+              AND branch_id = $2
+              AND status = 'waiting'
+              AND created_at < (SELECT created_at FROM public.floor_call_queue WHERE id = $3)`,
+          [ctx.tenantId, data.branchId, callId]
+        );
+
+        const { rows: callRows } = await client.query(
+          `SELECT q.id, q.branch_id, q.client_profile_id, q.workout_session_id,
+                  q.active_exercise_id, q.claimed_by_trainer_id, q.resolved_by_trainer_id,
+                  q.machine_or_zone_label, q.precaution_snapshot, q.status,
+                  q.micro_stamp, q.claimed_at, q.resolved_at, q.created_at,
+                  u.id AS client_user_id,
+                  u.id AS client_user_id,
+                  u.full_name AS client_name,
+                  ex.name_es AS exercise_name_es,
+                  ex.name_en AS exercise_name_en
+             FROM public.floor_call_queue q
+             LEFT JOIN public.client_profiles cp
+               ON cp.id = q.client_profile_id AND cp.tenant_id = q.tenant_id
+             LEFT JOIN public.users u ON u.id = cp.user_id
+             LEFT JOIN public.exercises_catalog ex ON ex.id = q.active_exercise_id
+            WHERE q.id = $1 AND q.tenant_id = $2
+            LIMIT 1`,
+          [callId, ctx.tenantId]
+        );
+
+        return { row: callRows[0], position: (positionRows[0]?.ahead ?? 0) + 1 };
+      });
+    },
+
+    async cancelClientQueueCall(ctx, { callId, clientProfileId }) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows } = await client.query(
+          `UPDATE public.floor_call_queue
+              SET status = 'cancelled',
+                  resolved_at = now()
+            WHERE id = $1
+              AND tenant_id = $2
+              AND client_profile_id = $3
+              AND status IN ('waiting', 'claimed')
+            RETURNING id, branch_id, client_profile_id, status`,
+          [callId, ctx.tenantId, clientProfileId]
+        );
+        return rows[0] || null;
       });
     },
 
@@ -130,7 +283,12 @@ function createPgTrainerRepository() {
             ORDER BY al.checked_in_at DESC`,
           params
         );
-        return rows;
+        const unique = new Map();
+        for (const row of rows) {
+          const key = row.client_profile_id || row.user_id || row.id;
+          if (!unique.has(key)) unique.set(key, row);
+        }
+        return [...unique.values()];
       });
     },
 
@@ -280,6 +438,20 @@ function createPgTrainerRepository() {
       });
     },
 
+    async createTrainerAppointment(ctx, payload) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows } = await client.query(
+          `INSERT INTO public.appointments
+             (tenant_id, branch_id, trainer_user_id, client_profile_id, appointment_type, starts_at, ends_at, notes)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           RETURNING id, client_profile_id, appointment_type, starts_at, ends_at, status, notes`,
+          [ctx.tenantId, ctx.branchId || null, ctx.userId, payload.clientProfileId,
+           payload.appointmentType || 'virtual_checkin', payload.startsAt, payload.endsAt, payload.notes || null]
+        );
+        return rows[0];
+      });
+    },
+
     async findClientFullProfile(ctx, { clientId, role }) {
       return withTenantTransaction(ctx, async (client) => {
         const { rows: profileRows } = await client.query(
@@ -420,6 +592,7 @@ function createPgTrainerRepository() {
                   q.active_exercise_id, q.claimed_by_trainer_id, q.resolved_by_trainer_id,
                   q.machine_or_zone_label, q.precaution_snapshot, q.status,
                   q.micro_stamp, q.claimed_at, q.resolved_at, q.created_at,
+                  u.id AS client_user_id,
                   u.full_name AS client_name,
                   ex.name_es AS exercise_name_es,
                   ex.name_en AS exercise_name_en
@@ -478,6 +651,7 @@ function createPgTrainerRepository() {
                   q.active_exercise_id, q.claimed_by_trainer_id, q.resolved_by_trainer_id,
                   q.machine_or_zone_label, q.precaution_snapshot, q.status,
                   q.micro_stamp, q.claimed_at, q.resolved_at, q.created_at,
+                  u.id AS client_user_id,
                   u.full_name AS client_name,
                   ex.name_es AS exercise_name_es,
                   ex.name_en AS exercise_name_en
@@ -524,6 +698,7 @@ function createPgTrainerRepository() {
                   q.active_exercise_id, q.claimed_by_trainer_id, q.resolved_by_trainer_id,
                   q.machine_or_zone_label, q.precaution_snapshot, q.status,
                   q.micro_stamp, q.claimed_at, q.resolved_at, q.created_at,
+                  u.id AS client_user_id,
                   u.full_name AS client_name,
                   ex.name_es AS exercise_name_es,
                   ex.name_en AS exercise_name_en
@@ -557,6 +732,7 @@ function createPgTrainerRepository() {
                   q.active_exercise_id, q.claimed_by_trainer_id, q.resolved_by_trainer_id,
                   q.machine_or_zone_label, q.precaution_snapshot, q.status,
                   q.micro_stamp, q.claimed_at, q.resolved_at, q.created_at,
+                  u.id AS client_user_id,
                   u.full_name AS client_name,
                   ex.name_es AS exercise_name_es,
                   ex.name_en AS exercise_name_en
@@ -571,7 +747,150 @@ function createPgTrainerRepository() {
         return { ok: true, row: rows[0] };
       });
     },
+
+    async createTrainerClient(ctx, data) {
+      return withTenantTransaction(ctx, async (client) => {
+        let resolvedBranchId = ctx.branchId || null;
+        if (!resolvedBranchId) {
+          const { rows: bRows } = await client.query(
+            `SELECT id
+               FROM public.branches
+              WHERE tenant_id = $1 AND deleted_at IS NULL AND is_active = true
+              ORDER BY is_primary DESC, created_at ASC
+              LIMIT 1`,
+            [ctx.tenantId]
+          );
+          resolvedBranchId = bRows[0]?.id || null;
+        }
+
+        const { rows: existingUsers } = await client.query(
+          `SELECT id, email, full_name, national_id, phone
+             FROM public.users
+            WHERE email_normalized = lower(trim($1)) AND deleted_at IS NULL
+            LIMIT 1`,
+          [data.email]
+        );
+
+        let userRecord = existingUsers[0] || null;
+        if (userRecord) {
+          const { rows: existingCp } = await client.query(
+            `SELECT id
+               FROM public.client_profiles
+              WHERE tenant_id = $1 AND user_id = $2 AND deleted_at IS NULL
+              LIMIT 1`,
+            [ctx.tenantId, userRecord.id]
+          );
+          if (existingCp.length > 0) {
+            throw new ErrorAplicacion({
+              statusCode: 409,
+              codigo: ERROR_CODES.DUPLICADO,
+              mensaje: 'Ya existe un cliente registrado con ese correo en este espacio.',
+            });
+          }
+        } else {
+          const newUserId = crypto.randomUUID();
+          try {
+            await client.query(
+              `INSERT INTO public.users (id, email, password_hash, full_name, national_id, phone, is_active)
+               VALUES ($1, $2, $3, $4, $5, $6, true)`,
+              [
+                newUserId,
+                data.email,
+                data.tempPasswordHash,
+                data.fullName,
+                data.nationalId || null,
+                data.phone || null,
+              ]
+            );
+            userRecord = {
+              id: newUserId,
+              email: data.email,
+              full_name: data.fullName,
+              national_id: data.nationalId || null,
+              phone: data.phone || null,
+            };
+          } catch (err) {
+            if (err && err.code === '23505') {
+              throw new ErrorAplicacion({
+                statusCode: 409,
+                codigo: ERROR_CODES.DUPLICADO,
+                mensaje: 'Ya existe un usuario con ese correo o número de identificación.',
+              });
+            }
+            throw err;
+          }
+        }
+
+        await client.query(
+          `INSERT INTO public.tenant_memberships
+             (tenant_id, user_id, default_branch_id, active_branch_id, role, status)
+           VALUES ($1, $2, $3, $3, 'client', 'active')
+           ON CONFLICT (tenant_id, user_id)
+           DO UPDATE SET
+             default_branch_id = COALESCE(public.tenant_memberships.default_branch_id, EXCLUDED.default_branch_id),
+             active_branch_id = COALESCE(public.tenant_memberships.active_branch_id, EXCLUDED.active_branch_id),
+             status = 'active'`,
+          [ctx.tenantId, userRecord.id, resolvedBranchId]
+        );
+
+        let profile;
+        try {
+          const { rows: cpRows } = await client.query(
+            `INSERT INTO public.client_profiles
+               (tenant_id, user_id, home_branch_id, assigned_trainer_id, national_id, primary_goal, onboarding_state)
+             VALUES ($1, $2, $3, $4, $5, $6, 'day_zero')
+             RETURNING id, tenant_id, user_id, home_branch_id, assigned_trainer_id, national_id,
+                       primary_goal, onboarding_state, created_at`,
+            [
+              ctx.tenantId,
+              userRecord.id,
+              resolvedBranchId,
+              ctx.userId,
+              data.nationalId || null,
+              data.primaryGoal || 'Acondicionamiento general',
+            ]
+          );
+          profile = cpRows[0];
+        } catch (err) {
+          if (err && err.code === '23505') {
+            throw new ErrorAplicacion({
+              statusCode: 409,
+              codigo: ERROR_CODES.DUPLICADO,
+              mensaje: 'Ya existe un cliente con esa cédula en este espacio.',
+            });
+          }
+          throw err;
+        }
+
+        if (data.inviteTokenHash && data.inviteExpiresAt) {
+          await client.query(
+            `INSERT INTO public.pwa_invite_tokens
+               (tenant_id, branch_id, target_user_id, created_by_user_id, target_email, target_role, token_hash, expires_at)
+             VALUES ($1, $2, $3, $4, $5, 'client', $6, $7)`,
+            [
+              ctx.tenantId,
+              resolvedBranchId,
+              userRecord.id,
+              ctx.userId,
+              userRecord.email,
+              data.inviteTokenHash,
+              data.inviteExpiresAt,
+            ]
+          );
+        }
+
+        return { user: userRecord, profile };
+      });
+    },
   };
+}
+
+function derivePrecautionSnapshot(medicalFlags) {
+  if (!medicalFlags || typeof medicalFlags !== 'object') return null;
+  const flagged = Object.entries(medicalFlags)
+    .filter(([, value]) => value === true || (typeof value === 'string' && value.trim() !== ''))
+    .map(([key]) => key.replace(/_/g, ' '));
+  return flagged.length > 0 ? flagged.slice(0, 2).join(' · ') : null;
 }
 
 function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
@@ -580,9 +899,126 @@ function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
     return rows.map(formatQueueCall);
   }
 
+  async function createClientTrainerCall({ auth, sessionId = null }) {
+    const ctx = getTenantDbContext(auth);
+    const context = await repo.findClientCallContext(ctx, {
+      userId: auth.userId,
+      sessionId,
+    });
+    if (!context?.profile) {
+      throw new ErrorAplicacion({
+        statusCode: 404,
+        codigo: ERROR_CODES.NO_ENCONTRADO,
+        mensaje: 'Perfil de cliente no encontrado en este gimnasio.',
+      });
+    }
+
+    const { profile, session } = context;
+    const existing = await repo.findActiveClientCall(ctx, {
+      clientProfileId: profile.client_profile_id,
+    });
+    if (existing) {
+      return formatQueueCall(existing);
+    }
+
+    const branchId = ctx.branchId || profile.home_branch_id;
+    if (!branchId) {
+      throw new ErrorAplicacion({
+        statusCode: 422,
+        codigo: ERROR_CODES.VALIDACION_FALLIDA,
+        mensaje: 'No hay una sede activa para publicar el llamado.',
+      });
+    }
+
+    const created = await repo.createClientQueueCall(ctx, {
+      branchId,
+      clientProfileId: profile.client_profile_id,
+      workoutSessionId: session?.id || null,
+      activeExerciseId: session?.exercise_id || null,
+      machineOrZoneLabel: session?.exercise_name_es || session?.exercise_name_en || null,
+      precautionSnapshot: derivePrecautionSnapshot(profile.medical_flags_json),
+    });
+
+    const call = {
+      ...formatQueueCall(created.row),
+      position: created.position,
+    };
+    publishQueueUpdate({
+      tenantId: ctx.tenantId,
+      branchId,
+      action: 'enqueued',
+      call,
+      clientUserId: profile.user_id,
+    });
+    return call;
+  }
+
+  async function getActiveClientTrainerCall({ auth }) {
+    const ctx = getTenantDbContext(auth);
+    const context = await repo.findClientCallContext(ctx, {
+      userId: auth.userId,
+      sessionId: null,
+    });
+    if (!context?.profile) return null;
+    const row = await repo.findActiveClientCall(ctx, {
+      clientProfileId: context.profile.client_profile_id,
+    });
+    return row ? formatQueueCall(row) : null;
+  }
+
+  async function cancelClientTrainerCall({ auth, callId }) {
+    const ctx = getTenantDbContext(auth);
+    const context = await repo.findClientCallContext(ctx, {
+      userId: auth.userId,
+      sessionId: null,
+    });
+    if (!context?.profile) {
+      throw new ErrorAplicacion({
+        statusCode: 404,
+        codigo: ERROR_CODES.NO_ENCONTRADO,
+        mensaje: 'Perfil de cliente no encontrado en este gimnasio.',
+      });
+    }
+
+    const cancelled = await repo.cancelClientQueueCall(ctx, {
+      callId,
+      clientProfileId: context.profile.client_profile_id,
+    });
+    if (!cancelled) {
+      throw new ErrorAplicacion({
+        statusCode: 404,
+        codigo: ERROR_CODES.NO_ENCONTRADO,
+        mensaje: 'El llamado ya no está activo o no te pertenece.',
+      });
+    }
+
+    const call = {
+      callId: cancelled.id,
+      id: cancelled.id,
+      branchId: cancelled.branch_id,
+      clientProfileId: cancelled.client_profile_id,
+      clientUserId: context.profile.user_id,
+      status: 'cancelled',
+      rawStatus: 'cancelled',
+    };
+    publishQueueUpdate({
+      tenantId: ctx.tenantId,
+      branchId: cancelled.branch_id,
+      action: 'cancelled',
+      call,
+      clientUserId: context.profile.user_id,
+    });
+    return call;
+  }
+
   async function getLiveFloor({ auth }) {
     const rows = await repo.listLiveFloorPresence(getTenantDbContext(auth), { role: auth.role });
-    const items = rows.map((row) => ({
+    const latestByClient = new Map();
+    for (const row of rows) {
+      const key = row.client_profile_id || row.user_id || row.id;
+      if (!latestByClient.has(key)) latestByClient.set(key, row);
+    }
+    const items = [...latestByClient.values()].map((row) => ({
       id: row.id,
       clientProfileId: row.client_profile_id || null,
       userId: row.user_id || null,
@@ -595,6 +1031,71 @@ function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
       activeInFloor: items,
       items,
       activeCount: items.length,
+    };
+  }
+
+  async function createClient({ auth, payload }) {
+    const ctx = getTenantDbContext(auth);
+    const fullName = String(payload.fullName || '').trim();
+    const rawContact = String(payload.contact || '').trim();
+    const emailCandidate =
+      String(payload.email || '').trim() ||
+      (rawContact.includes('@') ? rawContact : '') ||
+      String(payload.username || '').trim();
+    const slugBase = fullName
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '.')
+      .replace(/^\.+|\.+$/g, '') || 'cliente';
+    const email = (
+      emailCandidate.includes('@')
+        ? emailCandidate
+        : `${slugBase}.${crypto.randomBytes(2).toString('hex')}@sem.fit`
+    ).toLowerCase();
+    const phone =
+      String(payload.phone || '').trim() ||
+      (!rawContact.includes('@') && rawContact ? rawContact : null);
+    const nationalId =
+      String(payload.nationalId || payload.cedula || '').trim() ||
+      `SEM-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const temporaryPassword =
+      String(payload.temporaryPassword || '').trim() ||
+      `SEM-${Math.floor(1000 + Math.random() * 9000)}-S`;
+
+    const tempPasswordHash = await bcrypt.hash(temporaryPassword, 10);
+    const invite = qrTokens.generatePwaInviteToken();
+
+    const { user, profile } = await repo.createTrainerClient(ctx, {
+      fullName,
+      email,
+      phone,
+      nationalId,
+      primaryGoal: String(payload.primaryGoal || payload.goalText || 'Acondicionamiento general').trim(),
+      tempPasswordHash,
+      inviteTokenHash: invite.tokenHash,
+      inviteExpiresAt: invite.expiresAt,
+    });
+
+    const origin = (env.FRONTEND_ORIGIN || 'http://localhost:5173').replace(/\/$/, '');
+    const activationUrl = `${origin}/activar/${encodeURIComponent(invite.token)}`;
+
+    return {
+      id: profile.id,
+      clientProfileId: profile.id,
+      userId: user.id,
+      fullName: user.full_name,
+      email: user.email,
+      username: user.email,
+      nationalId: profile.national_id,
+      primaryGoal: profile.primary_goal,
+      onboardingState: profile.onboarding_state,
+      appState: profile.onboarding_state,
+      temporaryPassword,
+      password: temporaryPassword,
+      activationToken: invite.token,
+      activationUrl,
+      expiresAt: invite.expiresAt,
     };
   }
 
@@ -680,6 +1181,12 @@ function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
       status: row.status,
       notes: row.notes || null,
     }));
+  }
+
+  async function createAppointment({ auth, payload }) {
+    const row = await repo.createTrainerAppointment(getTenantDbContext(auth), payload);
+    return { id: row.id, clientProfileId: row.client_profile_id, appointmentType: row.appointment_type,
+      startsAt: row.starts_at, endsAt: row.ends_at, status: row.status, notes: row.notes || null };
   }
 
   async function getClientProfile({ auth, clientId }) {
@@ -812,41 +1319,81 @@ function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
   }
 
   async function claimQueueCall({ auth, callId }) {
-    const res = await repo.claimQueueCall(getTenantDbContext(auth), { callId });
-    return handleQueueResult(res);
+    const ctx = getTenantDbContext(auth);
+    const res = await repo.claimQueueCall(ctx, { callId });
+    const call = handleQueueResult(res);
+    publishQueueUpdate({
+      tenantId: ctx.tenantId,
+      branchId: call.branchId || ctx.branchId,
+      action: 'claimed',
+      call,
+      clientUserId: call.clientUserId,
+    });
+    return call;
   }
 
   async function releaseQueueCall({ auth, callId, targetTrainerId }) {
-    const res = await repo.releaseQueueCall(getTenantDbContext(auth), {
+    const ctx = getTenantDbContext(auth);
+    const res = await repo.releaseQueueCall(ctx, {
       callId,
       role: auth.role,
       targetTrainerId: targetTrainerId || null,
     });
-    return handleQueueResult(res);
+    const call = handleQueueResult(res);
+    publishQueueUpdate({
+      tenantId: ctx.tenantId,
+      branchId: call.branchId || ctx.branchId,
+      action: 'released',
+      call,
+      clientUserId: call.clientUserId,
+    });
+    return call;
   }
 
   async function completeQueueCall({ auth, callId, microStamp }) {
     const normalized = normalizeMicroStamp(microStamp, { required: false });
-    const res = await repo.completeQueueCall(getTenantDbContext(auth), {
+    const ctx = getTenantDbContext(auth);
+    const res = await repo.completeQueueCall(ctx, {
       callId,
       microStamp: normalized,
     });
-    return handleQueueResult(res);
+    const call = handleQueueResult(res);
+    publishQueueUpdate({
+      tenantId: ctx.tenantId,
+      branchId: call.branchId || ctx.branchId,
+      action: 'completed',
+      call,
+      clientUserId: call.clientUserId,
+    });
+    return call;
   }
 
   async function stampQueueCall({ auth, callId, microStamp }) {
     const normalized = normalizeMicroStamp(microStamp, { required: true });
-    const res = await repo.stampQueueCall(getTenantDbContext(auth), {
+    const ctx = getTenantDbContext(auth);
+    const res = await repo.stampQueueCall(ctx, {
       callId,
       microStamp: normalized,
     });
-    return handleQueueResult(res);
+    const call = handleQueueResult(res);
+    publishQueueUpdate({
+      tenantId: ctx.tenantId,
+      branchId: call.branchId || ctx.branchId,
+      action: 'stamped',
+      call,
+      clientUserId: call.clientUserId,
+    });
+    return call;
   }
 
   return {
     getQueue,
+    createClientTrainerCall,
+    getActiveClientTrainerCall,
+    cancelClientTrainerCall,
     getLiveFloor,
     listClients,
+    createClient,
     getClientProfile,
     claimQueueCall,
     releaseQueueCall,
@@ -854,6 +1401,7 @@ function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
     stampQueueCall,
     getInbox,
     listAppointments,
+    createAppointment,
   };
 }
 

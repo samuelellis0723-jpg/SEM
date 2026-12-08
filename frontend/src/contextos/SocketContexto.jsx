@@ -6,6 +6,7 @@ const SocketContexto = createContext(null);
 
 export function SocketProveedor({ children, habilitado = false }) {
   const socketRef = useRef(null);
+  const suscripcionesRef = useRef(new Map());
   const [conectado, setConectado] = useState(false);
 
   useEffect(() => {
@@ -20,10 +21,23 @@ export function SocketProveedor({ children, habilitado = false }) {
     });
     socketRef.current = cliente;
 
+    // Las páginas pueden suscribirse antes de que el handshake termine
+    // (los efectos de los hijos corren antes que el de este proveedor).
+    for (const [evento, manejadores] of suscripcionesRef.current) {
+      for (const manejador of manejadores) {
+        cliente.on(evento, manejador);
+      }
+    }
+
     cliente.on('connect', () => setConectado(true));
     cliente.on('disconnect', () => setConectado(false));
 
     return () => {
+      for (const [evento, manejadores] of suscripcionesRef.current) {
+        for (const manejador of manejadores) {
+          cliente.off(evento, manejador);
+        }
+      }
       cliente.disconnect();
       socketRef.current = null;
       setConectado(false);
@@ -31,12 +45,23 @@ export function SocketProveedor({ children, habilitado = false }) {
   }, [habilitado]);
 
   const suscribirEvento = useCallback((evento, manejador) => {
-    const cliente = socketRef.current;
-    if (!cliente) {
-      return () => {};
+    if (typeof manejador !== 'function') return () => {};
+
+    let manejadores = suscripcionesRef.current.get(evento);
+    if (!manejadores) {
+      manejadores = new Set();
+      suscripcionesRef.current.set(evento, manejadores);
     }
-    cliente.on(evento, manejador);
-    return () => cliente.off(evento, manejador);
+    manejadores.add(manejador);
+    socketRef.current?.on(evento, manejador);
+
+    return () => {
+      manejadores.delete(manejador);
+      socketRef.current?.off(evento, manejador);
+      if (manejadores.size === 0) {
+        suscripcionesRef.current.delete(evento);
+      }
+    };
   }, []);
 
   const emitirEvento = useCallback((evento, payload) => {

@@ -264,6 +264,28 @@ function createPgAuthRepository() {
       return rows[0] || null;
     },
 
+    async findBranchForKioskByRef(branchRef) {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `SELECT b.id, b.tenant_id, b.name, b.kiosk_pin_hash, b.is_active,
+                t.status AS tenant_status, t.slug AS tenant_slug
+           FROM public.branches b
+           JOIN public.tenants t ON t.id = b.tenant_id
+          WHERE b.deleted_at IS NULL
+            AND t.deleted_at IS NULL
+            AND (
+              b.id::text = $1
+              OR upper(b.code) = upper($1)
+              OR t.slug = lower($1)
+              OR t.slug = $1
+            )
+          ORDER BY b.is_primary DESC, b.created_at ASC
+          LIMIT 1`,
+        [branchRef]
+      );
+      return rows[0] || null;
+    },
+
     async findPrimaryBranchForKiosk(tenantId, fallbackBranchId = null) {
       const pool = getPool();
       const { rows } = await pool.query(
@@ -753,6 +775,25 @@ function createAuthService({
           statusCode: 404,
           codigo: ERROR_CODES.NO_ENCONTRADO,
           mensaje: 'No se encontró una sede activa para desbloquear el kiosco.',
+        });
+      }
+      resolvedBranchId = branch.id;
+    }
+
+    const looksLikeUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        String(resolvedBranchId || '')
+      );
+
+    if (resolvedBranchId && !looksLikeUuid) {
+      if (typeof repo.findBranchForKioskByRef === 'function') {
+        branch = await repo.findBranchForKioskByRef(resolvedBranchId);
+      }
+      if (!branch) {
+        throw new ErrorAplicacion({
+          statusCode: 404,
+          codigo: ERROR_CODES.NO_ENCONTRADO,
+          mensaje: `No se encontró ninguna sede con el código o slug "${resolvedBranchId}".`,
         });
       }
       resolvedBranchId = branch.id;

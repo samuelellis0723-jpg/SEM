@@ -4,6 +4,15 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const proxyConfig = {
+  '^/g/[^/]+/manifest\\.webmanifest$': {
+    target: 'http://localhost:4000',
+    changeOrigin: true,
+    configure: (proxy) => {
+      proxy.on('proxyReq', (proxyReq) => {
+        proxyReq.setHeader('origin', 'http://localhost:5173');
+      });
+    },
+  },
   '/api': {
     target: 'http://localhost:4000',
     changeOrigin: true,

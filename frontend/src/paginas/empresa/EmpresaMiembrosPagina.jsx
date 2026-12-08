@@ -1,35 +1,72 @@
-import { useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { ImportadorCsvPreview } from '../../componentes/empresa/ImportadorCsvPreview.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
+import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
+import {
+  confirmarImportacionMiembros,
+  listarMiembros,
+  previsualizarImportacionMiembros,
+} from '../../servicios/operacionServicio.js';
 
-const MIEMBROS_DEFAULT = [
-  {
-    id: 'm-1',
-    cedula: '1-1452-0891',
-    nombre: 'Camila Rojas Méndez',
-    plan: 'Mensual Integral · 2026-12-30',
-    estado: 'al_dia',
-  },
-  {
-    id: 'm-2',
-    cedula: '1-1620-0442',
-    nombre: 'Diego Vargas Mora',
-    plan: 'Trimestral · 2026-12-06',
-    estado: 'gracia',
-  },
-];
+const ESTADO_PLAN = {
+  up_to_date: 'Al día',
+  in_grace: 'En gracia',
+  overdue: 'Vencido',
+  paid: 'Al día',
+};
+
+function mapearMiembro(raw) {
+  const vencimiento = raw.membershipEndsAt || raw.validUntil || raw.membershipExpiresAt || null;
+  const estadoPlan = ESTADO_PLAN[raw.paymentStatus] || raw.paymentStatus || 'Al día';
+  return {
+    id: raw.id,
+    cedula: raw.nationalId || raw.national_id || raw.cedula || '—',
+    nombre: raw.fullName || raw.nombre || 'Cliente SEM',
+    estado: raw.paymentStatus || 'up_to_date',
+    plan: vencimiento ? `${estadoPlan} · Vence ${String(vencimiento).slice(0, 10)}` : estadoPlan,
+    email: raw.email || '—',
+    telefono: raw.phone || '—',
+  };
+}
 
 export function EmpresaMiembrosPagina({
   estadoVista = 'success',
-  miembrosIniciales = MIEMBROS_DEFAULT,
+  miembrosIniciales,
   alReintentar,
 }) {
   const { te } = useEmpresaI18n();
   const busquedaId = useId();
-  const [miembros, setMiembros] = useState(miembrosIniciales);
+  const [miembros, setMiembros] = useState(miembrosIniciales || []);
   const [consulta, setConsulta] = useState('');
+  const [estadoCarga, setEstadoCarga] = useState(
+    estadoVista === 'loading' ? 'loading' : 'success',
+  );
+  const [errorCarga, setErrorCarga] = useState(estadoVista === 'error');
 
-  if (estadoVista === 'loading') {
+  const cargarMiembros = useCallback(async (signal) => {
+    setEstadoCarga('loading');
+    setErrorCarga(false);
+    try {
+      const respuesta = await listarMiembros({}, { signal });
+      setMiembros(
+        extraerListaRespuesta(respuesta, ['members', 'items']).map(mapearMiembro),
+      );
+      setEstadoCarga('success');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      setErrorCarga(true);
+      setEstadoCarga('error');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (miembrosIniciales) return undefined;
+    const controlador = new AbortController();
+    cargarMiembros(controlador.signal);
+    return () => controlador.abort();
+  }, [cargarMiembros, miembrosIniciales]);
+
+  if (estadoVista === 'loading' || estadoCarga === 'loading') {
     return (
       <section role="status" className="rounded-lg border border-line bg-surface p-8 text-center">
         <p className="text-sm text-muted">{te('comun.cargando')}</p>
@@ -37,14 +74,20 @@ export function EmpresaMiembrosPagina({
     );
   }
 
-  if (estadoVista === 'error') {
+  if (errorCarga) {
     return (
       <section role="alert" className="rounded-lg border border-clinical-red/40 bg-surface p-8 text-center">
         <h1 className="text-2xl text-ink">{te('comun.errorTitulo')}</h1>
         <p className="mt-2 text-sm text-muted">{te('comun.errorDescripcion')}</p>
         <button
           type="button"
-          onClick={() => alReintentar?.()}
+          onClick={() => {
+            if (alReintentar) {
+              alReintentar();
+              return;
+            }
+            cargarMiembros();
+          }}
           className="mt-4 min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
         >
           {te('comun.reintentar')}
@@ -53,30 +96,30 @@ export function EmpresaMiembrosPagina({
     );
   }
 
-  function manejarImportacion(registrosValidos) {
-    setMiembros((actuales) => {
-      const porCedula = new Map(actuales.map((m) => [m.cedula, m]));
-      registrosValidos.forEach((registro, idx) => {
-        const previo = porCedula.get(registro.cedula);
-        if (previo) {
-          porCedula.set(registro.cedula, {
-            ...previo,
-            nombre: registro.nombre,
-            plan: registro.plan,
-            estado: 'al_dia',
-          });
-        } else {
-          porCedula.set(registro.cedula, {
-            id: `imp-${Date.now()}-${idx}`,
-            cedula: registro.cedula,
-            nombre: registro.nombre,
-            plan: registro.plan,
-            estado: 'al_dia',
-          });
-        }
-      });
-      return Array.from(porCedula.values());
-    });
+  async function manejarImportacion(registrosValidos) {
+    const filas = registrosValidos
+      .map((registro) => ({
+        fullName: String(registro.nombre || '').trim(),
+        nationalId: String(registro.cedula || '').trim(),
+      }))
+      .filter((fila) => fila.fullName && fila.nationalId && fila.nationalId !== '—');
+
+    if (filas.length === 0) {
+      return { createdCount: 0, updatedCount: 0 };
+    }
+
+    const preview = await previsualizarImportacionMiembros({ rows: filas });
+    const previewId = preview?.dato?.previewId;
+    const commit = await confirmarImportacionMiembros(
+      previewId ? { previewId } : { rows: filas },
+    );
+
+    await cargarMiembros();
+
+    return {
+      createdCount: commit?.dato?.createdCount ?? preview?.dato?.toCreateCount ?? 0,
+      updatedCount: commit?.dato?.updatedCount ?? preview?.dato?.toUpdateCount ?? 0,
+    };
   }
 
   const filtrados =
@@ -87,7 +130,8 @@ export function EmpresaMiembrosPagina({
           if (!termino) return true;
           return (
             m.nombre.toLowerCase().includes(termino) ||
-            m.cedula.toLowerCase().includes(termino)
+            m.cedula.toLowerCase().includes(termino) ||
+            m.email.toLowerCase().includes(termino)
           );
         });
 

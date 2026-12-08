@@ -14,6 +14,30 @@ import { EmpresaPersonalPagina } from '../../src/paginas/empresa/EmpresaPersonal
 
 expect.extend(toHaveNoViolations);
 
+function respuestaJson(cuerpo, status = 200) {
+  return Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status,
+    headers: {
+      get: (clave) =>
+        String(clave).toLowerCase() === 'content-type' ? 'application/json' : null,
+    },
+    json: () => Promise.resolve(cuerpo),
+  });
+}
+
+function instalarFetch(mock) {
+  const fetchOriginal = global.fetch;
+  global.fetch = jest.fn(mock);
+  return () => {
+    global.fetch = fetchOriginal;
+  };
+}
+
+function metodo(opciones) {
+  return String(opciones?.method || 'GET').toUpperCase();
+}
+
 function renderConContexto(ui, { idiomaInicial = 'es', rutaInicial = '/empresa/resumen' } = {}) {
   return render(
     <I18nProveedor idiomaInicial={idiomaInicial}>
@@ -106,102 +130,310 @@ describe('Panel Empresa Multi-Sede Adaptativo — SEM', () => {
 
   test('permite previsualizar y aplicar importador CSV Upsert por cédula (Nuevo / Actualización / Observación)', async () => {
     const user = userEvent.setup();
-    const { container } = renderConContexto(<EmpresaMiembrosPagina />);
+    const restaurarFetch = instalarFetch((url, opciones = {}) => {
+      const u = String(url);
+      if (u.includes('/members/import/preview')) {
+        return respuestaJson({ dato: { previewId: 'prev-1', toCreateCount: 1, toUpdateCount: 1 } });
+      }
+      if (u.includes('/members/import/commit')) {
+        return respuestaJson({ dato: { createdCount: 1, updatedCount: 1 } });
+      }
+      if (u.includes('/api/v1/company/members')) {
+        return respuestaJson({
+          datos: [
+            {
+              id: 'm-camila',
+              fullName: 'Camila Rojas Méndez',
+              nationalId: '1-1452-0891',
+              paymentStatus: 'up_to_date',
+            },
+          ],
+        });
+      }
+      return respuestaJson({ dato: {} });
+    });
 
-    await user.click(screen.getByRole('button', { name: /Cargar lote de ejemplo/i }));
+    try {
+      const { container } = renderConContexto(<EmpresaMiembrosPagina />);
+      expect(await screen.findByText('Camila Rojas Méndez')).toBeInTheDocument();
 
-    expect(screen.getByText('Andrés Valverde Solís')).toBeInTheDocument();
-    expect(screen.getByText('Nuevo')).toBeInTheDocument();
-    expect(screen.getAllByText('Actualización').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Observación').length).toBeGreaterThan(0);
+      await user.click(screen.getByRole('button', { name: /Cargar lote de ejemplo/i }));
 
-    await user.click(screen.getByRole('button', { name: /Confirmar importación/i }));
-    expect(screen.getByRole('status')).toHaveTextContent(/Importación aplicada: 1 nuevos y 1 actualizados/i);
+      expect(screen.getByText('Andrés Valverde Solís')).toBeInTheDocument();
+      expect(screen.getByText('Nuevo')).toBeInTheDocument();
+      expect(screen.getAllByText('Actualización').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Observación').length).toBeGreaterThan(0);
 
-    const resultadosAxe = await axe(container);
-    expect(resultadosAxe).toHaveNoViolations();
+      await user.click(screen.getByRole('button', { name: /Confirmar importación/i }));
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        /Importación aplicada: 1 nuevos y 1 actualizados/i,
+      );
+
+      const resultadosAxe = await axe(container);
+      expect(resultadosAxe).toHaveNoViolations();
+    } finally {
+      restaurarFetch();
+    }
   });
 
   test('opera Pagos 100 % manuales SIN IA (CRC/USD, SINPE, días de gracia 1–3) y 0 violaciones axe', async () => {
     const user = userEvent.setup();
-    const { container } = renderConContexto(<EmpresaPagosPagina />);
+    let pagos = [
+      {
+        id: 'pay-1',
+        client_profile_id: 'm-1',
+        amount: 68,
+        currency: 'USD',
+        payment_method: 'sinpe',
+        reference_code: 'SNP-INICIAL',
+        status: 'paid',
+        paid_at: '2026-12-01',
+      },
+    ];
+    const miembros = [
+      {
+        id: 'm-1',
+        fullName: 'Lucía Fernández',
+        nationalId: '1-1111-1111',
+        paymentStatus: 'up_to_date',
+      },
+    ];
 
-    // Cero botones de OCR o IA
-    expect(screen.queryByRole('button', { name: /\b(OCR|IA|AI)\b|Escanear comprobante/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/Control 100 % manual/i)).toBeInTheDocument();
+    const restaurarFetch = instalarFetch((url, opciones = {}) => {
+      const u = String(url);
+      if (u.includes('/api/v1/company/payments') && metodo(opciones) === 'POST') {
+        const body = JSON.parse(opciones.body || '{}');
+        pagos = [
+          {
+            id: 'pay-new',
+            client_profile_id: body.clientProfileId,
+            amount: body.amount,
+            currency: body.currency,
+            payment_method: body.paymentMethod,
+            reference_code: body.referenceCode,
+            status: 'paid',
+            paid_at: '2026-12-08',
+            grace_days_override: body.graceDaysOverride,
+          },
+          ...pagos,
+        ];
+        return respuestaJson({ dato: pagos[0] }, 201);
+      }
+      if (u.includes('/api/v1/company/payments')) {
+        return respuestaJson({ datos: pagos });
+      }
+      if (u.includes('/api/v1/company/members')) {
+        return respuestaJson({ datos: miembros });
+      }
+      return respuestaJson({ dato: {} });
+    });
 
-    await user.click(screen.getByRole('button', { name: /USD \$/i }));
-    expect(screen.getAllByText(/USD \$68/).length).toBeGreaterThan(0);
+    try {
+      const { container } = renderConContexto(<EmpresaPagosPagina />);
+      expect(await screen.findByText('SNP-INICIAL')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /\+ Registrar pago manual/i }));
-    const dialogo = screen.getByRole('dialog');
+      // Cero botones de OCR o IA
+      expect(
+        screen.queryByRole('button', { name: /\b(OCR|IA|AI)\b|Escanear comprobante/i }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText(/Control 100 % manual/i)).toBeInTheDocument();
 
-    await user.type(within(dialogo).getByLabelText(/Número de referencia manual/i), 'SNP-999001');
-    await user.selectOptions(within(dialogo).getByLabelText(/Días de gracia permitidos/i), '2');
-    await user.click(within(dialogo).getByRole('button', { name: /^Registrar pago$/i }));
+      await user.click(screen.getByRole('button', { name: /USD \$/i }));
+      expect(screen.getAllByText(/USD \$68/).length).toBeGreaterThan(0);
 
-    expect(screen.getByRole('status')).toHaveTextContent(/Pago manual registrado correctamente/i);
-    expect(screen.getByText('SNP-999001')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /\+ Registrar pago manual/i }));
+      const dialogo = screen.getByRole('dialog');
 
-    const resultadosAxe = await axe(container);
-    expect(resultadosAxe).toHaveNoViolations();
+      await user.type(within(dialogo).getByLabelText(/Número de referencia manual/i), 'SNP-999001');
+      await user.selectOptions(within(dialogo).getByLabelText(/Días de gracia permitidos/i), '2');
+      await user.click(within(dialogo).getByRole('button', { name: /^Registrar pago$/i }));
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        /Pago manual registrado correctamente/i,
+      );
+      expect(await screen.findByText('SNP-999001')).toBeInTheDocument();
+
+      const resultadosAxe = await axe(container);
+      expect(resultadosAxe).toHaveNoViolations();
+    } finally {
+      restaurarFetch();
+    }
   });
 
   test('gestiona Buzón con 3 pestañas, +1 anti-spam y 3 estados en máquinas, y Solo Gerencia en denuncias', async () => {
     const user = userEvent.setup();
-    const { container } = renderConContexto(<EmpresaBuzonPagina />);
+    const reportes = [
+      {
+        id: 'rep-1',
+        machine_key: 'prensa',
+        machine_name: 'Prensa de piernas',
+        description: 'Sala principal',
+        confirmations_count: 3,
+        status: 'reported',
+      },
+      {
+        id: 'rep-2',
+        machine_key: 'caminadora',
+        machine_name: 'Caminadora 2',
+        description: 'Zona cardio',
+        confirmations_count: 1,
+        status: 'in_repair',
+      },
+    ];
 
-    // +1 anti-spam en la primera máquina
-    const botonesConfirmar = screen.getAllByRole('button', { name: /\+1 Confirmar avería/i });
-    await user.click(botonesConfirmar[0]);
-    expect(screen.getByText(/4 confirmaciones/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Confirmada \(\+1\)/i })).toBeDisabled();
+    const restaurarFetch = instalarFetch((url, opciones = {}) => {
+      const u = String(url);
+      if (u.includes('/machines/reports/') && metodo(opciones) === 'PATCH') {
+        const id = u.split('/machines/reports/')[1].split('/')[0];
+        const body = JSON.parse(opciones.body || '{}');
+        const reporte = reportes.find((item) => item.id === id);
+        if (reporte) reporte.status = body.status || 'reported';
+        return respuestaJson({ dato: reporte });
+      }
+      if (u.includes('/machines/reports') && metodo(opciones) === 'POST') {
+        return respuestaJson({ dato: { id: 'rep-nuevo' } }, 201);
+      }
+      if (u.includes('/machines/reports')) {
+        return respuestaJson({ datos: reportes });
+      }
+      if (u.includes('/inbox/anonymous')) {
+        return respuestaJson({
+          datos: [
+            {
+              id: 'den-1',
+              message: 'Ruido excesivo en la zona de peso libre.',
+              subject: 'Convivencia',
+              status: 'unread',
+            },
+          ],
+        });
+      }
+      return respuestaJson({ dato: {} });
+    });
 
-    // Transición a los 3 estados: Reportada -> Confirmada en Reparación -> Reparada
-    const selectoresEstado = screen.getAllByLabelText(/Estado del equipo/i);
-    await user.selectOptions(selectoresEstado[0], 'en_reparacion');
-    expect(screen.getAllByText(/Aviso activo en sala/i).length).toBeGreaterThan(0);
+    try {
+      const { container } = renderConContexto(<EmpresaBuzonPagina />);
 
-    await user.selectOptions(selectoresEstado[0], 'reparada');
-    expect(selectoresEstado[0]).toHaveValue('reparada');
+      // +1 anti-spam en la primera máquina
+      const botonesConfirmar = await screen.findAllByRole('button', {
+        name: /\+1 Confirmar avería/i,
+      });
+      await user.click(botonesConfirmar[0]);
+      expect(await screen.findByText(/4 confirmaciones/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Confirmada \(\+1\)/i })).toBeDisabled();
 
-    // Pestaña Comentarios directos
-    await user.click(screen.getByRole('tab', { name: /Comentarios directos/i }));
-    expect(screen.getByText(/no pasan por el entrenador/i)).toBeInTheDocument();
+      // Transición a los 3 estados: Reportada -> Confirmada en Reparación -> Reparada
+      const selectoresEstado = screen.getAllByLabelText(/Estado del equipo/i);
+      await user.selectOptions(selectoresEstado[0], 'en_reparacion');
+      expect(screen.getAllByText(/Aviso activo en sala/i).length).toBeGreaterThan(0);
 
-    // Pestaña Denuncias Anónimas (Solo Gerencia)
-    await user.click(screen.getByRole('tab', { name: /Denuncias anónimas/i }));
-    expect(screen.getByText(/Solo Gerencia/i)).toBeInTheDocument();
-    expect(screen.getByText(/Anónimo verificado/i)).toBeInTheDocument();
+      await user.selectOptions(selectoresEstado[0], 'reparada');
+      expect(selectoresEstado[0]).toHaveValue('reparada');
 
-    const resultadosAxe = await axe(container);
-    expect(resultadosAxe).toHaveNoViolations();
+      // Pestaña Comentarios directos
+      await user.click(screen.getByRole('tab', { name: /Comentarios directos/i }));
+      expect(screen.getByText(/no pasan por el entrenador/i)).toBeInTheDocument();
+
+      // Pestaña Denuncias Anónimas (Solo Gerencia)
+      await user.click(screen.getByRole('tab', { name: /Denuncias anónimas/i }));
+      expect(screen.getByText(/Solo Gerencia/i)).toBeInTheDocument();
+      expect(screen.getByText(/Anónimo verificado/i)).toBeInTheDocument();
+
+      const resultadosAxe = await axe(container);
+      expect(resultadosAxe).toHaveNoViolations();
+    } finally {
+      restaurarFetch();
+    }
   });
 
   test('publica eventos y reasigna cartera de personal en 2 clics (Permanente/Temporal) sin violaciones axe', async () => {
     const user = userEvent.setup();
-    const { container: contEventos, unmount: unmountEventos } = renderConContexto(<EmpresaEventosPagina />);
+    let eventos = [];
+    const personal = [
+      {
+        id: 'tr-1',
+        fullName: 'Laura Jiménez',
+        role: 'trainer',
+        shiftStatus: 'Mañana',
+        activeClientsCount: 5,
+      },
+      {
+        id: 'tr-2',
+        fullName: 'Carlos Navarro',
+        role: 'trainer',
+        shiftStatus: 'Tarde',
+        activeClientsCount: 3,
+      },
+    ];
 
-    await user.type(screen.getByLabelText(/Título del evento o promoción/i), 'Reto de Movilidad Enero');
-    await user.click(screen.getByRole('button', { name: /Publicar aviso/i }));
-    expect(screen.getAllByText('Reto de Movilidad Enero').length).toBeGreaterThan(0);
+    const restaurarFetch = instalarFetch((url, opciones = {}) => {
+      const u = String(url);
+      if (u.includes('/api/v1/company/events') && metodo(opciones) === 'POST') {
+        const body = JSON.parse(opciones.body || '{}');
+        const nuevo = {
+          id: 'ev-1',
+          title: body.title,
+          description: body.description,
+          event_type: body.eventType,
+          starts_at: body.startsAt,
+          branch_id: body.branchId,
+        };
+        eventos = [nuevo, ...eventos];
+        return respuestaJson({ dato: nuevo }, 201);
+      }
+      if (u.includes('/api/v1/company/events')) {
+        return respuestaJson({ datos: eventos });
+      }
+      if (u.includes('/api/v1/company/staff/reassign-portfolio')) {
+        return respuestaJson({ dato: { reassignedCount: 0 } });
+      }
+      if (u.includes('/api/v1/company/staff')) {
+        return respuestaJson({
+          datos: personal.filter((persona) => persona.role === 'trainer'),
+        });
+      }
+      if (u.includes('/api/v1/company/members')) {
+        return respuestaJson({ datos: [] });
+      }
+      return respuestaJson({ dato: {} });
+    });
 
-    expect(await axe(contEventos)).toHaveNoViolations();
-    unmountEventos();
+    try {
+      const { container: contEventos, unmount: unmountEventos } = renderConContexto(
+        <EmpresaEventosPagina />,
+      );
 
-    const { container: contPersonal } = renderConContexto(<EmpresaPersonalPagina />);
-    const botonesReasignar = screen.getAllByRole('button', { name: /Reasignar cartera/i });
+      await user.type(
+        await screen.findByLabelText(/Título del evento o promoción/i),
+        'Reto de Movilidad Enero',
+      );
+      await user.type(screen.getByLabelText(/Descripción breve/i), 'Circuito de movilidad guiado.');
+      await user.click(screen.getByRole('button', { name: /Publicar aviso/i }));
+      expect(await screen.findByText('Reto de Movilidad Enero')).toBeInTheDocument();
 
-    // Clic 1: abrir modal
-    await user.click(botonesReasignar[0]);
-    const dialogo = screen.getByRole('dialog');
+      expect(await axe(contEventos)).toHaveNoViolations();
+      unmountEventos();
 
-    // Clic 2: seleccionar Temporal y confirmar
-    await user.click(within(dialogo).getByLabelText(/Temporal/i));
-    await user.click(within(dialogo).getByRole('button', { name: /Confirmar reasignación/i }));
+      const { container: contPersonal } = renderConContexto(<EmpresaPersonalPagina />);
+      const botonesReasignar = await screen.findAllByRole('button', {
+        name: /Reasignar cartera/i,
+      });
 
-    expect(screen.getByRole('status')).toHaveTextContent(/sin pérdida de historial biomecánico/i);
-    expect(await axe(contPersonal)).toHaveNoViolations();
+      // Clic 1: abrir modal
+      await user.click(botonesReasignar[0]);
+      const dialogo = screen.getByRole('dialog');
+
+      // Clic 2: seleccionar Temporal y confirmar
+      await user.click(within(dialogo).getByLabelText(/Temporal/i));
+      await user.click(within(dialogo).getByRole('button', { name: /Confirmar reasignación/i }));
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        /sin pérdida de historial biomecánico/i,
+      );
+      expect(await axe(contPersonal)).toHaveNoViolations();
+    } finally {
+      restaurarFetch();
+    }
   });
 
   test('Resumen calcula Donut SVG en vivo desde /company/members, filtra clientes y registra nuevo cliente con enlace PWA', async () => {

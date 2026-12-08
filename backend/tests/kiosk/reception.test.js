@@ -21,6 +21,7 @@ describe('Fase 3 — Modo Recepción (PIN Lockout, Scope 403, Check-in QR/Cédul
   let authService;
   let receptionService;
   let latestPaymentState;
+  let attendanceInsertCount;
 
   beforeAll(async () => {
     const pinHash = await bcrypt.hash('4821', 4);
@@ -40,6 +41,18 @@ describe('Fase 3 — Modo Recepción (PIN Lockout, Scope 403, Check-in QR/Cédul
       },
       async findPrimaryBranchForKiosk(tenantId) {
         if (tenantId !== IDS.tenantId) return null;
+        return {
+          id: IDS.branchId,
+          tenant_id: IDS.tenantId,
+          name: 'Sede Central SEM',
+          kiosk_pin_hash: pinHash,
+          is_active: true,
+          tenant_status: 'active',
+          tenant_slug: 'sem-flagship',
+        };
+      },
+      async findBranchForKioskByRef(branchRef) {
+        if (branchRef !== 'sem-flagship' && branchRef !== 'DEMO-CENTRAL') return null;
         return {
           id: IDS.branchId,
           tenant_id: IDS.tenantId,
@@ -80,6 +93,7 @@ describe('Fase 3 — Modo Recepción (PIN Lockout, Scope 403, Check-in QR/Cédul
         return latestPaymentState;
       },
       async insertAttendanceLog(_ctx, data) {
+        attendanceInsertCount += 1;
         return { id: crypto.randomUUID(), ...data };
       },
       async insertManualPayment(_ctx, data) {
@@ -96,6 +110,7 @@ describe('Fase 3 — Modo Recepción (PIN Lockout, Scope 403, Check-in QR/Cédul
     clearRevokedKioskJtis();
     authService.kioskPinLimiter.resetAll();
     receptionService.clearDedupCache();
+    attendanceInsertCount = 0;
     const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     latestPaymentState = {
       id: crypto.randomUUID(),
@@ -174,6 +189,27 @@ describe('Fase 3 — Modo Recepción (PIN Lockout, Scope 403, Check-in QR/Cédul
     expect(afterLock.status).toBe(401);
   });
 
+  test('Kiosco desbloquea con slug del gimnasio o código de sede y explica claramente una sede inexistente', async () => {
+    const slugRes = await request(app)
+      .post('/api/v1/auth/kiosk/unlock')
+      .send({ branchId: 'sem-flagship', pin: '4821' });
+    expect(slugRes.status).toBe(200);
+    expect(slugRes.body.dato.branchId).toBe(IDS.branchId);
+    expect(slugRes.body.dato.scope).toBe('kiosk:reception');
+
+    const codeRes = await request(app)
+      .post('/api/v1/auth/kiosk/unlock')
+      .send({ branchId: 'DEMO-CENTRAL', pin: '4821' });
+    expect(codeRes.status).toBe(200);
+    expect(codeRes.body.dato.branchId).toBe(IDS.branchId);
+
+    const missingRes = await request(app)
+      .post('/api/v1/auth/kiosk/unlock')
+      .send({ branchId: 'sede-fantasma', pin: '4821' });
+    expect(missingRes.status).toBe(404);
+    expect(missingRes.body.error.mensaje).toMatch(/No se encontró ninguna sede/i);
+  });
+
   test('Check-in rechaza QR_TYPE_MISMATCH si recibe QR PWA (sem_pwa_v1.*) y calcula semáforos + TTL 180 min', async () => {
     const unlockRes = await request(app)
       .post('/api/v1/auth/kiosk/unlock')
@@ -245,6 +281,71 @@ describe('Fase 3 — Modo Recepción (PIN Lockout, Scope 403, Check-in QR/Cédul
     expect(overdueRes.status).toBe(200);
     expect(overdueRes.body.dato.paymentSemaphore).toBe('terracotta_overdue');
     expect(overdueRes.body.dato.accessAllowed).toBe(false);
+    expect(overdueRes.body.dato.entryGranted).toBe(false);
+    expect(overdueRes.body.dato.attendanceId).toBeNull();
+    expect(overdueRes.body.dato.reason).toBe('MEMBRESIA_VENCIDA');
+  });
+
+  test('Membresía vencida no registra asistencia y el mismo QR funciona al registrar el pago', async () => {
+    const unlockRes = await request(app)
+      .post('/api/v1/auth/kiosk/unlock')
+      .send({ branchId: IDS.branchId, pin: '4821' });
+    const kioskToken = unlockRes.body.dato.kioskToken;
+
+    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    latestPaymentState = {
+      id: crypto.randomUUID(),
+      record_type: 'membership',
+      status: 'paid',
+      period_start: '2026-09-01',
+      period_end: tenDaysAgo,
+      grace_days_override: 3,
+    };
+
+    const attendanceQr = qrTokens.generateAttendanceQrToken({
+      tenantId: IDS.tenantId,
+      userId: IDS.clientUserId,
+      branchId: IDS.branchId,
+      secret: getQrMasterSecret(),
+    });
+
+    const expiredRes = await request(app)
+      .post('/api/v1/reception/check-in')
+      .set('Authorization', `Bearer ${kioskToken}`)
+      .send({ method: 'qr_hmac', qrToken: attendanceQr.token });
+    expect(expiredRes.status).toBe(200);
+    expect(expiredRes.body.dato.entryGranted).toBe(false);
+    expect(expiredRes.body.dato.attendanceId).toBeNull();
+    expect(attendanceInsertCount).toBe(0);
+
+    // Recepción cobra al instante y el cliente reintenta con el mismo QR:
+    // el token no se quemó durante el rechazo, así que el ingreso se concede.
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    latestPaymentState = {
+      id: crypto.randomUUID(),
+      record_type: 'membership',
+      status: 'paid',
+      period_start: '2026-12-01',
+      period_end: tomorrow,
+      grace_days_override: null,
+    };
+
+    const retryRes = await request(app)
+      .post('/api/v1/reception/check-in')
+      .set('Authorization', `Bearer ${kioskToken}`)
+      .send({ method: 'qr_hmac', qrToken: attendanceQr.token });
+    expect(retryRes.status).toBe(200);
+    expect(retryRes.body.dato.entryGranted).toBe(true);
+    expect(retryRes.body.dato.attendanceId).toBeTruthy();
+    expect(attendanceInsertCount).toBe(1);
+
+    // Un segundo intento con el mismo token ya sí se rechaza por duplicado.
+    const duplicateRes = await request(app)
+      .post('/api/v1/reception/check-in')
+      .set('Authorization', `Bearer ${kioskToken}`)
+      .send({ method: 'qr_hmac', qrToken: attendanceQr.token });
+    expect(duplicateRes.status).toBe(409);
+    expect(attendanceInsertCount).toBe(1);
   });
 
   test('Day pass y pago manual en recepción operan 100 % manual sin IA', async () => {

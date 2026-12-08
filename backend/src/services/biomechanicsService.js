@@ -4,6 +4,7 @@ const { withTenantTransaction } = require('../db/pool');
 const storage = require('../db/storage');
 const { ErrorAplicacion, ERROR_CODES } = require('../utils/errors');
 const { getTenantDbContext } = require('../middlewares/auth');
+const { publishAbsenceNotice } = require('../realtime/broadcaster');
 
 const ALLOWED_PHOTO_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_INBODY_MIMES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
@@ -885,6 +886,29 @@ function createBiomechanicsService({
     };
   }
 
+  async function reportClientAbsence({ auth, reasonType, expectedDaysOff }) {
+    const ctx = getTenantDbContext(auth);
+    const result = await withTenantTransaction(ctx, async (client) => {
+      const { rows: profiles } = await client.query(
+        `SELECT id, home_branch_id FROM public.client_profiles
+          WHERE tenant_id = $1 AND user_id = $2 AND deleted_at IS NULL LIMIT 1`,
+        [ctx.tenantId, auth.userId]
+      );
+      if (!profiles[0]) throw new ErrorAplicacion({ statusCode: 404, codigo: ERROR_CODES.NO_ENCONTRADO, mensaje: 'Perfil de cliente no encontrado.' });
+      const days = Math.max(1, Math.min(90, Number(expectedDaysOff) || 7));
+      const { rows } = await client.query(
+        `INSERT INTO public.post_session_feedback
+          (tenant_id, client_profile_id, feedback_type, absence_from, absence_to, rating_reasons_json)
+         VALUES ($1, $2, 'absence_notice', CURRENT_DATE, CURRENT_DATE + ($3::int - 1), $4::jsonb)
+         RETURNING id, created_at, absence_from, absence_to`,
+        [ctx.tenantId, profiles[0].id, days, JSON.stringify({ reasonType: reasonType || 'other', expectedDaysOff: days })]
+      );
+      return { ...rows[0], clientProfileId: profiles[0].id, branchId: profiles[0].home_branch_id };
+    });
+    publishAbsenceNotice({ tenantId: ctx.tenantId, branchId: result.branchId, absence: result });
+    return result;
+  }
+
   return {
     listPrivateNotes,
     createPrivateNote,
@@ -899,6 +923,7 @@ function createBiomechanicsService({
     listPhysicalTests,
     createPhysicalTest,
     getClientProgressView,
+    reportClientAbsence,
   };
 }
 

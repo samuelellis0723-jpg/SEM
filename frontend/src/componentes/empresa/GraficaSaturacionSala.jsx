@@ -15,6 +15,9 @@ export function GraficaSaturacionSala({ bloques = [], aforoMaximo = 60 }) {
         className="rounded-lg border border-line bg-surface p-6 text-center"
       >
         <p className="text-sm text-muted">{te('resumen.sinBloques')}</p>
+        <p className="mt-3 rounded-md border border-line bg-paper px-4 py-3 text-xs text-muted">
+          {te('resumen.guardrailEtico')}
+        </p>
       </section>
     );
   }

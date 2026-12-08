@@ -14,8 +14,10 @@ import {
 } from '../../servicios/tenantServicio.js';
 
 export function SuperAdminTenantsPagina() {
-  const { t } = useI18n();
+  const { t, idioma } = useI18n();
   const [procesandoId, setProcesandoId] = useState(null);
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState('all');
 
   const { estado, datos, error, recargar, setDatos } = useConsultaApi(
     async (signal) => {
@@ -26,6 +28,15 @@ export function SuperAdminTenantsPagina() {
   );
 
   const tenants = Array.isArray(datos) ? datos : [];
+  const tenantsFiltrados = tenants.filter((tenant) => {
+    if (filtroEstado !== 'all' && tenant.status !== filtroEstado) return false;
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(tenant.name || '').toLowerCase().includes(q) ||
+      String(tenant.slug || '').toLowerCase().includes(q)
+    );
+  });
 
   async function alternarSuspension(tenant) {
     setProcesandoId(tenant.id);
@@ -58,6 +69,38 @@ export function SuperAdminTenantsPagina() {
         <SelloHanko tono="oliva">{t('superAdmin.tenants.pagosSinIa')}</SelloHanko>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder={idioma === 'en' ? 'Search by name or slug...' : 'Buscar por nombre o slug...'}
+          aria-label={idioma === 'en' ? 'Search tenants' : 'Buscar tenants'}
+          className="min-h-[44px] w-full max-w-xs rounded-xl border border-line bg-surface px-3.5 text-sm text-ink"
+        />
+        <div className="flex flex-wrap gap-2" role="group" aria-label={idioma === 'en' ? 'Filter by status' : 'Filtrar por estado'}>
+          {[
+            { id: 'all', label: idioma === 'en' ? 'All' : 'Todos' },
+            { id: 'active', label: idioma === 'en' ? 'Active' : 'Activos' },
+            { id: 'suspended', label: idioma === 'en' ? 'Suspended' : 'Suspendidos' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setFiltroEstado(opt.id)}
+              aria-pressed={filtroEstado === opt.id}
+              className={`min-h-[40px] cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                filtroEstado === opt.id
+                  ? 'border-ink bg-ink text-surface'
+                  : 'border-line bg-surface text-ink hover:bg-paper'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <EstadoVista
         estado={estado}
         tituloVacio={t('superAdmin.tenants.vacio')}
@@ -65,7 +108,7 @@ export function SuperAdminTenantsPagina() {
         onReintentar={recargar}
       >
         <div className="grid gap-4">
-          {tenants.map((tenant) => {
+          {tenantsFiltrados.map((tenant) => {
             const esFlagship = Boolean(tenant.isFlagship || tenant.slug === 'sem-flagship');
             const usados = tenant.aiQuota?.usedRequests ?? 0;
             const limite = tenant.aiQuota?.monthlyRequestLimit ?? 100;

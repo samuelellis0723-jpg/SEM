@@ -1,9 +1,13 @@
 const { defaultBiomechanicsService } = require('../services/biomechanicsService');
 const { defaultRoutineService } = require('../services/routineService');
+const { defaultTrainerService } = require('../services/trainerService');
+const { defaultReceptionService } = require('../services/receptionService');
 
 function createClientController(
   biomechanicsService = defaultBiomechanicsService,
-  routineService = defaultRoutineService
+  routineService = defaultRoutineService,
+  trainerService = defaultTrainerService,
+  receptionService = defaultReceptionService
 ) {
   return {
     async getHome(req, res, next) {
@@ -113,6 +117,49 @@ function createClientController(
       }
     },
 
+    async createTrainerCall(req, res, next) {
+      try {
+        const result = await trainerService.createClientTrainerCall({
+          auth: req.auth,
+          sessionId: req.body?.sessionId || null,
+        });
+        res.status(201).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async getActiveTrainerCall(req, res, next) {
+      try {
+        const result = await trainerService.getActiveClientTrainerCall({ auth: req.auth });
+        res.status(200).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async cancelTrainerCall(req, res, next) {
+      try {
+        const result = await trainerService.cancelClientTrainerCall({
+          auth: req.auth,
+          callId: req.params.id,
+        });
+        res.status(200).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async getEntryQr(req, res, next) {
+      try {
+        const result = await receptionService.generateEntryQr({ auth: req.auth });
+        res.setHeader('Cache-Control', 'no-store, private');
+        res.status(200).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     async getMesocycleById(req, res, next) {
       try {
         const result = await routineService.getClientMesocycleById({
@@ -153,6 +200,13 @@ function createClientController(
       } catch (err) {
         next(err);
       }
+    },
+
+    async reportAbsence(req, res, next) {
+      try {
+        const result = await biomechanicsService.reportClientAbsence({ auth: req.auth, ...req.body });
+        res.status(201).json({ dato: result });
+      } catch (err) { next(err); }
     },
 
     async updatePortabilityConsent(req, res, next) {

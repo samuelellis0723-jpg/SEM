@@ -13,6 +13,11 @@ import {
 } from '../../contextos/SesionContexto.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
 import { bloquearPinRecepcion } from '../../servicios/authServicio.js';
+import {
+  autorizarPasePorHoy as autorizarPasePorHoyApi,
+  registrarCheckInRecepcion,
+  registrarPagoManualRecepcion,
+} from '../../servicios/operacionServicio.js';
 import { RecepcionPinPagina } from './RecepcionPinPagina.jsx';
 
 const FOTO_SVG_BASE =
@@ -21,58 +26,22 @@ const FOTO_SVG_BASE =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#EAE6DC"/><circle cx="60" cy="44" r="22" fill="#69685E"/><path d="M24 108c6-22 22-32 36-32s30 10 36 32" fill="#69685E"/></svg>',
   );
 
-const CATALOGO_VERIFICACION = {
-  'SEM-IN-VERDE-001': {
-    id: 'm-1',
-    cedula: '1-1452-0891',
-    nombre: 'Camila Rojas Méndez',
-    sede: 'Sede Central',
-    entrenadorHoy: 'Mateo Solano',
-    semaforo: 'verde',
-    diaGracia: 0,
-    fotoUrl: FOTO_SVG_BASE,
-  },
-  'SEM-IN-AMBAR-002': {
-    id: 'm-2',
-    cedula: '1-1620-0442',
-    nombre: 'Diego Vargas Mora',
-    sede: 'Sede Central',
-    entrenadorHoy: 'Laura Jiménez',
-    semaforo: 'ambar',
-    diaGracia: 2,
-    fotoUrl: FOTO_SVG_BASE,
-  },
-  'SEM-IN-TERRACOTA-003': {
-    id: 'm-3',
-    cedula: '2-0745-0118',
-    nombre: 'Sofía Chacón Quesada',
-    sede: 'Sede Central',
-    entrenadorHoy: 'Mateo Solano',
-    semaforo: 'terracota',
-    diaGracia: 0,
-    fotoUrl: FOTO_SVG_BASE,
-  },
-  'SEM-IN-ENTRENADOR-004': {
-    id: 'e-1',
-    cedula: '1-1098-0330',
-    nombre: 'Mateo Solano (Entrenador)',
-    sede: 'Sede Central',
-    entrenadorHoy: 'Turno Mañana',
-    semaforo: 'verde',
-    diaGracia: 0,
-    fotoUrl: FOTO_SVG_BASE,
-  },
-  'BIO-HUELLA-001': {
-    id: 'm-1',
-    cedula: '1-1452-0891',
-    nombre: 'Camila Rojas Méndez',
-    sede: 'Sede Central',
-    entrenadorHoy: 'Mateo Solano',
-    semaforo: 'verde',
-    diaGracia: 0,
-    fotoUrl: FOTO_SVG_BASE,
-  },
+const MAPA_SEMAFORO = {
+  green: 'verde',
+  day_pass: 'verde',
+  amber_grace: 'ambar',
+  terracotta_overdue: 'terracota',
 };
+
+function fechaIsoLocal(fecha = new Date()) {
+  return fecha.toISOString().slice(0, 10);
+}
+
+function sumarDias(fecha, dias) {
+  const copia = new Date(fecha);
+  copia.setUTCDate(copia.getUTCDate() + dias);
+  return fechaIsoLocal(copia);
+}
 
 export function RecepcionKioscoPagina({
   estadoVista = 'success',
@@ -91,6 +60,8 @@ export function RecepcionKioscoPagina({
   const [pausado, setPausado] = useState(false);
   const [bitacora, setBitacora] = useState([]);
   const [mensajeAccion, setMensajeAccion] = useState('');
+  const [errorAccion, setErrorAccion] = useState('');
+  const [validando, setValidando] = useState(false);
   const [mostrarPagoRapido, setMostrarPagoRapido] = useState(false);
   const [montoManual, setMontoManual] = useState('35000');
   const [metodoManual, setMetodoManual] = useState('SINPE');
@@ -129,20 +100,70 @@ export function RecepcionKioscoPagina({
     ]);
   }
 
-  function procesarCodigo(codigo) {
-    const encontrado =
-      CATALOGO_VERIFICACION[codigo] ||
-      Object.values(CATALOGO_VERIFICACION).find((item) => item.cedula === codigo) ||
-      CATALOGO_VERIFICACION['SEM-IN-VERDE-001'];
+  function mapearVerificacion(dato) {
+    const miembro = dato?.memberSummary || {};
+    const semaforo = MAPA_SEMAFORO[dato?.paymentSemaphore] || 'terracota';
+    return {
+      id: miembro.clientProfileId || miembro.userId || `m-${Date.now()}`,
+      clientProfileId: miembro.clientProfileId || null,
+      userId: miembro.userId || null,
+      cedula: miembro.nationalId || '',
+      nombre: miembro.fullName || 'Cliente SEM',
+      sede: sesion?.entornoActivo?.branchName || 'Sede activa',
+      entrenadorHoy: miembro.assignedTrainerId ? 'Entrenador asignado' : 'Sin asignar',
+      semaforo,
+      diaGracia: Number(dato?.graceDaysRemaining ?? 0),
+      fotoUrl: miembro.avatarStoragePath || FOTO_SVG_BASE,
+      attendanceId: dato?.attendanceId || null,
+      entryGranted: Boolean(dato?.entryGranted),
+    };
+  }
 
-    setVerificacionActiva(encontrado);
-    setSegundosRestantes(4);
-    setPausado(false);
-    setMostrarPagoRapido(false);
+  async function procesarCodigo(codigo) {
+    const valor = String(codigo || '').trim();
+    if (!valor || validando) return;
+
+    let payload;
+    if (valor.startsWith('sem_entry_v1.')) {
+      payload = { method: 'qr_hmac', qrToken: valor };
+    } else if (/^[0-9]{1,2}-?[0-9]{3,5}-?[0-9]{3,5}$/.test(valor)) {
+      payload = { method: 'national_id', nationalId: valor };
+    } else {
+      setVerificacionActiva(null);
+      setErrorAccion(
+        'Código QR inválido. Pide al cliente abrir "QR Sala" en su app SEM o verifica la cédula.',
+      );
+      return;
+    }
+
+    setValidando(true);
+    setErrorAccion('');
     setMensajeAccion('');
+    try {
+      const respuesta = await registrarCheckInRecepcion(payload);
+      const dato = respuesta?.dato;
+      if (!dato?.memberSummary) {
+        throw new Error('La recepción no devolvió los datos del miembro.');
+      }
+      const persona = mapearVerificacion(dato);
+      setVerificacionActiva(persona);
+      setSegundosRestantes(4);
+      setPausado(false);
+      setMostrarPagoRapido(false);
 
-    if (encontrado.semaforo !== 'terracota') {
-      registrarEnBitacora(encontrado, encontrado.semaforo === 'verde' ? 'Al día' : 'Gracia');
+      if (persona.entryGranted) {
+        registrarEnBitacora(
+          persona,
+          persona.semaforo === 'verde' ? 'Al día · Ingreso registrado' : 'Gracia · Ingreso registrado',
+        );
+      } else {
+        setMensajeAccion(dato.message || te('recepcion.semaforoTerracotaDetalle'));
+      }
+    } catch (err) {
+      setVerificacionActiva(null);
+      setErrorAccion(err?.mensaje || te('comun.errorDescripcion'));
+    } finally {
+      setValidando(false);
     }
   }
 
@@ -159,27 +180,70 @@ export function RecepcionKioscoPagina({
     setMostrarPagoRapido(true);
   }
 
-  function confirmarPagoManualKiosco(evento) {
-    evento.preventDefault();
-    if (!verificacionActiva) return;
-
-    const actualizado = {
-      ...verificacionActiva,
-      semaforo: 'verde',
-      diaGracia: 0,
-    };
-    setVerificacionActiva(actualizado);
-    setMostrarPagoRapido(false);
-    setMensajeAccion(te('recepcion.pagoKioscoMsg'));
-    registrarEnBitacora(actualizado, `Pago manual (${metodoManual})`);
-    setReferenciaManual('');
+  function metodoPagoApi(metodo) {
+    if (metodo === 'SINPE') return 'sinpe';
+    if (metodo === 'Transferencia') return 'transfer';
+    if (metodo === 'Tarjeta') return 'card';
+    return 'cash';
   }
 
-  function autorizarPasePorHoy() {
-    if (!verificacionActiva) return;
-    setPausado(true);
-    setMensajeAccion(te('recepcion.paseAutorizadoMsg'));
-    registrarEnBitacora(verificacionActiva, 'Pase autorizado por hoy');
+  async function confirmarPagoManualKiosco(evento) {
+    evento.preventDefault();
+    if (!verificacionActiva?.clientProfileId) return;
+
+    const monto = Number(montoManual);
+    if (!Number.isFinite(monto) || monto <= 0) {
+      setErrorAccion(te('pagos.campoMonto') + ': ' + montoManual);
+      return;
+    }
+
+    setValidando(true);
+    setErrorAccion('');
+    try {
+      const hoy = new Date();
+      await registrarPagoManualRecepcion({
+        clientProfileId: verificacionActiva.clientProfileId,
+        amount: monto,
+        currency: 'CRC',
+        paymentMethod: metodoPagoApi(metodoManual),
+        periodStart: fechaIsoLocal(hoy),
+        periodEnd: sumarDias(hoy, 30),
+        referenceCode: referenciaManual.trim() || undefined,
+      });
+
+      const actualizado = { ...verificacionActiva, semaforo: 'verde', diaGracia: 0 };
+      setVerificacionActiva(actualizado);
+      setMostrarPagoRapido(false);
+      setMensajeAccion(te('recepcion.pagoKioscoMsg'));
+      registrarEnBitacora(actualizado, `Pago manual (${metodoManual})`);
+      setReferenciaManual('');
+    } catch (err) {
+      setErrorAccion(err?.mensaje || te('comun.errorDescripcion'));
+    } finally {
+      setValidando(false);
+    }
+  }
+
+  async function autorizarPasePorHoy() {
+    if (!verificacionActiva?.clientProfileId) return;
+    setValidando(true);
+    setErrorAccion('');
+    try {
+      await autorizarPasePorHoyApi(verificacionActiva.clientProfileId, {
+        amount: 0,
+        currency: 'CRC',
+        paymentMethod: 'cash',
+      });
+      const actualizado = { ...verificacionActiva, semaforo: 'verde', diaGracia: 0 };
+      setVerificacionActiva(actualizado);
+      setPausado(true);
+      setMensajeAccion(te('recepcion.paseAutorizadoMsg'));
+      registrarEnBitacora(actualizado, 'Pase autorizado por hoy');
+    } catch (err) {
+      setErrorAccion(err?.mensaje || te('comun.errorDescripcion'));
+    } finally {
+      setValidando(false);
+    }
   }
 
   async function manejarValidacionPinSalida(pinIngresado) {
@@ -277,7 +341,7 @@ export function RecepcionKioscoPagina({
 
       <main className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-5">
-          <EscanerQrCamara alEscanearCodigo={procesarCodigo} />
+          <EscanerQrCamara alEscanearCodigo={procesarCodigo} mostrarSimulacion={false} />
 
           <TarjetaWashi aria-labelledby="busqueda-cedula-titulo">
             <p className="sem-meta text-[11px] font-semibold text-accent">VERIFICACIÓN DIRECTA</p>
@@ -300,10 +364,23 @@ export function RecepcionKioscoPagina({
             </form>
           </TarjetaWashi>
 
-          <SlotBiometricoAdaptador alSimularLectura={procesarCodigo} />
+          <SlotBiometricoAdaptador
+            alSimularLectura={() => {
+              setErrorAccion(te('recepcion.biometriaNoConfigurada'));
+            }}
+          />
         </div>
 
         <div className="space-y-6 lg:col-span-7">
+          {errorAccion ? (
+            <div
+              role="alert"
+              className="rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm font-medium text-accent"
+            >
+              {errorAccion}
+            </div>
+          ) : null}
+
           {verificacionActiva ? (
             <TarjetaWashi
               aria-live="polite"

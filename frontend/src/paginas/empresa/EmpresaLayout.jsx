@@ -31,7 +31,7 @@ export function EmpresaLayout({
   alAbrirRecepcion,
   children,
 }) {
-  const { t } = useI18n();
+  const { t, idioma } = useI18n();
   const { te } = useEmpresaI18n();
   const navigate = useNavigate();
   const sesion = useSesionOpcional();
@@ -97,7 +97,7 @@ export function EmpresaLayout({
     <ShellEditorial
       contenidoId="contenido-empresa"
       saltarTexto={te('comun.saltarContenido')}
-      eyebrow="PANEL EMPRESA"
+      eyebrow={idioma === 'en' ? 'COMPANY PANEL' : 'PANEL EMPRESA'}
       tituloPortal={nombreGimnasio}
       insigniaPortal={<InsigniaPoweredBySem />}
       navLabel={te('comun.navEmpresaLabel')}

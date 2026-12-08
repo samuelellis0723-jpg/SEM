@@ -9,6 +9,7 @@ import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { useSesionOpcional } from '../../contextos/SesionContexto.jsx';
+import { useSocket } from '../../contextos/SocketContexto.jsx';
 import { useConsultaApi } from '../../hooks/useConsultaApi.js';
 import { useEntrenamientoI18n } from '../../i18n/entrenamientoTextos.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
@@ -193,6 +194,19 @@ export function EntrenadorHoyPagina() {
     window.addEventListener('sem:piso-actualizado', alActualizar);
     return () => window.removeEventListener('sem:piso-actualizado', alActualizar);
   }, [recargar]);
+
+  const { suscribirEvento } = useSocket();
+
+  // Los controladores REST publican queue:updated / floor:updated. Al recibirlos
+  // se refresca la cola FIFO y la presencia en sala sin recargar la página.
+  useEffect(() => {
+    const cancelarCola = suscribirEvento('queue:updated', () => recargar());
+    const cancelarPiso = suscribirEvento('floor:updated', () => recargar());
+    return () => {
+      cancelarCola();
+      cancelarPiso();
+    };
+  }, [recargar, suscribirEvento]);
 
   const [cola, setCola] = useState([]);
   const presentes = Array.isArray(datos?.presentes) ? datos.presentes : [];

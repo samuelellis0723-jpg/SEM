@@ -119,7 +119,7 @@ export function EntrenadorBandejaIaPagina() {
     setMensaje(null);
     try {
       const resp = await generarReadaptacionIa({
-        clientId: obtenerClienteIdAlerta(alerta),
+        clientProfileId: obtenerClienteIdAlerta(alerta),
         durationWeeks: 4,
         trainerDirective: 'Readaptación progresiva tras 21+ días de ausencia',
       });
@@ -143,6 +143,9 @@ export function EntrenadorBandejaIaPagina() {
           ],
         },
       }));
+    } catch (error) {
+      setMensaje(error?.mensaje || error?.message || (esEn ? 'Could not generate the adaptation.' : 'No se pudo generar la readaptación.'));
+      mostrarToast(error?.mensaje || error?.message || (esEn ? 'Could not generate the adaptation.' : 'No se pudo generar la readaptación.'));
     } finally {
       setGenerandoId(null);
     }
@@ -354,7 +357,7 @@ export function EntrenadorBandejaIaPagina() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
                       <span className="stamp-terracotta">
-                        {alerta.type || tf('entrenador.bandejaIa.alerta21Badge')}
+                        {obtenerEtiquetaBadgePiso(alerta, esEn)}
                       </span>
                       <h2 className="h2-editorial text-ink pt-1">{alerta.clientName}</h2>
                       <p className="text-sm text-muted">{alerta.summary || alerta.title}</p>

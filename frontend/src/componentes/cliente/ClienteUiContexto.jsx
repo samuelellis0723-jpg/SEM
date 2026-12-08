@@ -1,9 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { cancelarLlamadoCliente } from '../../servicios/rutinasServicio.js';
+import { useSesionOpcional } from '../../contextos/SesionContexto.jsx';
+import { useSocket } from '../../contextos/SocketContexto.jsx';
+import {
+  cancelarLlamadoCliente,
+  obtenerLlamadoActivoCliente,
+} from '../../servicios/rutinasServicio.js';
 
 const ClienteUiContexto = createContext(null);
 
 export function ClienteUiProveedor({ children }) {
+  const sesion = useSesionOpcional();
+  const { suscribirEvento } = useSocket();
   const [llamadoActivo, setLlamadoActivo] = useState(null);
   const [qrAbierto, setQrAbierto] = useState(false);
   const [toastMensaje, setToastMensaje] = useState(null);
@@ -34,13 +41,69 @@ export function ClienteUiProveedor({ children }) {
       return;
     }
     setLlamadoActivo({
-      callId: llamado.callId || 'call-1',
+      callId: llamado.callId || llamado.id || 'call-1',
       position: llamado.position ?? 1,
       status: llamado.status || 'queued',
       contextLabel: llamado.contextLabel || '',
       trainerName: llamado.trainerName || '',
     });
   }, []);
+
+  // Al recargar o abrir la app, recupera el llamado que ya estaba en curso.
+  useEffect(() => {
+    if (!sesion?.estaAutenticado) return undefined;
+    let activo = true;
+    obtenerLlamadoActivoCliente()
+      .then((respuesta) => {
+        if (!activo) return;
+        const dato = respuesta?.dato;
+        if (dato?.callId || dato?.id) {
+          setLlamadoActivo((previo) => ({
+            callId: dato.callId || dato.id,
+            position: dato.position ?? previo?.position ?? 1,
+            status: dato.status || 'queued',
+            contextLabel: previo?.contextLabel || dato.machineLabel || '',
+            trainerName: previo?.trainerName || '',
+          }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, [sesion?.estaAutenticado]);
+
+  // Eventos privados del propio cliente (el backend publica a user:<id>).
+  useEffect(() => {
+    if (!sesion?.estaAutenticado) return undefined;
+
+    return suscribirEvento('queue:updated', ({ action, call } = {}) => {
+      if (!call) return;
+      setLlamadoActivo((previo) => {
+        if (action === 'completed' || action === 'cancelled') {
+          return null;
+        }
+        if (action === 'claimed') {
+          return previo
+            ? { ...previo, status: 'claimed', trainerName: call.trainerName || previo.trainerName }
+            : previo;
+        }
+        if (action === 'released') {
+          return previo ? { ...previo, status: 'queued' } : previo;
+        }
+        if (action === 'enqueued') {
+          return {
+            callId: call.callId || call.id,
+            position: call.position ?? previo?.position ?? 1,
+            status: call.status || 'queued',
+            contextLabel: previo?.contextLabel || '',
+            trainerName: '',
+          };
+        }
+        return previo;
+      });
+    });
+  }, [sesion?.estaAutenticado, suscribirEvento]);
 
   const completarLlamado = useCallback(
     async (mensajeExito) => {

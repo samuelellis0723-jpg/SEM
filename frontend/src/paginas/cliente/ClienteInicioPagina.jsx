@@ -130,12 +130,7 @@ export function ClienteInicioPagina() {
   const barrasSesiones =
     Array.isArray(datos?.weeklyHistory) && datos.weeklyHistory.length >= 4
       ? datos.weeklyHistory.slice(0, 4)
-      : [
-          Math.max(1, metaSemanal - 1),
-          metaSemanal,
-          metaSemanal,
-          rachaDias,
-        ];
+      : [0, 0, 0, 0];
 
   const diasSemana = DIAS_HABITO[idioma === 'en' ? 'en' : 'es'];
 
@@ -146,13 +141,15 @@ export function ClienteInicioPagina() {
       await reportarAusenciaCliente({
         reasonType: motivoAusencia,
         expectedDaysOff: Number(diasAusencia) || 3,
-      }).catch(() => {});
+      });
       setModalAusencia(false);
       clienteUi?.mostrarToast(
         idioma === 'en'
           ? `Notice sent to ${entrenadorNombre}`
           : `Aviso enviado a ${entrenadorNombre}`,
       );
+    } catch (error) {
+      clienteUi?.mostrarToast(error?.mensaje || (idioma === 'en' ? 'Could not send the absence notice.' : 'No se pudo enviar el aviso.'));
     } finally {
       setEnviandoAusencia(false);
     }

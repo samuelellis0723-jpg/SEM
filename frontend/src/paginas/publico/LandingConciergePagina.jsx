@@ -22,7 +22,7 @@ const FORMULARIO_INICIAL = {
 };
 
 export function LandingConciergePagina() {
-  const { t } = useI18n();
+  const { t, idioma } = useI18n();
   const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
   const [enviando, setEnviando] = useState(false);
   const [errorForm, setErrorForm] = useState(null);
@@ -151,21 +151,27 @@ export function LandingConciergePagina() {
 
         <section aria-label="Pilares de SEM" className="mt-14 grid gap-5 md:grid-cols-3">
           <TarjetaWashi as="article">
-            <p className="sem-meta text-[11px] font-semibold text-accent">01 · BIOMECÁNICA</p>
+            <p className="sem-meta text-[11px] font-semibold text-accent">
+              {idioma === 'en' ? '01 · BIOMECHANICS' : '01 · BIOMECÁNICA'}
+            </p>
             <h2 className="sem-serif mt-2 text-2xl text-ink">{t('landing.pilares.biomecanicaTitulo')}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {t('landing.pilares.biomecanicaDesc')}
             </p>
           </TarjetaWashi>
           <TarjetaWashi as="article">
-            <p className="sem-meta text-[11px] font-semibold text-accent">02 · SALA SERENA</p>
+            <p className="sem-meta text-[11px] font-semibold text-accent">
+              {idioma === 'en' ? '02 · CALM FLOOR' : '02 · SALA SERENA'}
+            </p>
             <h2 className="sem-serif mt-2 text-2xl text-ink">{t('landing.pilares.salaTitulo')}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {t('landing.pilares.salaDesc')}
             </p>
           </TarjetaWashi>
           <TarjetaWashi as="article">
-            <p className="sem-meta text-[11px] font-semibold text-accent">03 · MARCA PROPIA</p>
+            <p className="sem-meta text-[11px] font-semibold text-accent">
+              {idioma === 'en' ? '03 · CUSTOM BRAND' : '03 · MARCA PROPIA'}
+            </p>
             <h2 className="sem-serif mt-2 text-2xl text-ink">{t('landing.pilares.marcaTitulo')}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {t('landing.pilares.marcaDesc')}

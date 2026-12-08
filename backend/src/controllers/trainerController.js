@@ -36,6 +36,18 @@ function createTrainerController(
       }
     },
 
+    async createClient(req, res, next) {
+      try {
+        const created = await trainerService.createClient({
+          auth: req.auth,
+          payload: req.body,
+        });
+        res.status(201).json({ dato: created });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     async getClientProfile(req, res, next) {
       try {
         const profile = await trainerService.getClientProfile({
@@ -115,6 +127,13 @@ function createTrainerController(
       } catch (err) {
         next(err);
       }
+    },
+
+    async createAppointment(req, res, next) {
+      try {
+        const item = await trainerService.createAppointment({ auth: req.auth, payload: req.body });
+        res.status(201).json({ dato: item });
+      } catch (err) { next(err); }
     },
 
     // --- Notas privadas ---

@@ -233,7 +233,9 @@ export function ModalCatalogoEjercicios({
     }
     ejerciciosPrivados.forEach(agregar);
     catalogoApi.forEach(agregar);
-    catalogoBase.forEach(agregar);
+    catalogoBase
+      .filter((item) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(item.id || item.exerciseId || '')))
+      .forEach(agregar);
     return Array.from(mapa.values());
   }, [esWarmup, ejerciciosPrivados, catalogoApi, catalogoBase]);
 
@@ -243,10 +245,10 @@ export function ModalCatalogoEjercicios({
       if (chipActivo === 'Mis ejercicios' && !ex.isPrivate) return false;
       if (!coincideGrupoMuscular(ex.primaryMuscle, chipActivo)) return false;
       if (!q) return true;
-      return (
-        String(ex.nameEs || '').toLowerCase().includes(q) ||
-        String(ex.primaryMuscle || '').toLowerCase().includes(q)
-      );
+      const normalizar = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const texto = normalizar(`${ex.nameEs || ''} ${ex.primaryMuscle || ''}`);
+      const terminos = normalizar(q).split(/\s+/).filter((palabra) => palabra && palabra !== 'de');
+      return terminos.every((palabra) => texto.includes(palabra));
     });
   }, [catalogoCombinado, chipActivo, busqueda]);
 

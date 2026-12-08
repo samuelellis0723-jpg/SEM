@@ -12,6 +12,8 @@ function createRateLimiter({
   codigo = ERROR_CODES.LIMITE_EXCEDIDO,
 } = {}) {
   const buckets = new Map();
+  const isDev = process.env.NODE_ENV === 'development';
+  const effectiveMaxAttempts = isDev ? Math.max(maxAttempts * 10, 120) : maxAttempts;
 
   function middleware(req, res, next) {
     const now = Date.now();
@@ -25,7 +27,7 @@ function createRateLimiter({
 
     entry.count += 1;
 
-    if (entry.count > maxAttempts) {
+    if (entry.count > effectiveMaxAttempts) {
       const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
       res.setHeader('Retry-After', String(retryAfterSec));
       return next(

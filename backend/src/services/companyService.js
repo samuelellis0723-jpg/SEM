@@ -6,6 +6,10 @@ const { getPool, withTenantTransaction } = require('../db/pool');
 const { ErrorAplicacion, ERROR_CODES } = require('../utils/errors');
 const qrTokens = require('../utils/qrTokens');
 const { getTenantDbContext } = require('../middlewares/auth');
+const {
+  publishEventUpdate,
+  publishMachineReportUpdate,
+} = require('../realtime/broadcaster');
 const { computePaymentSemaphore } = require('./receptionService');
 
 const FORMULA_INJECTION_REGEX = /^[=+\-@\t\r]/;
@@ -822,12 +826,16 @@ function createPgCompanyRepository() {
 
     async insertInboxMessage(ctx, sanitizedPayload) {
       return withTenantTransaction(ctx, async (client) => {
-        const { rows } = await client.query(
+        const id = crypto.randomUUID();
+        // Sin RETURNING: el rol `client` no tiene política SELECT sobre
+        // company_inbox, así que devolver la fila recién insertada haría fallar
+        // el WITH CHECK de RLS. Construimos la respuesta con datos ya sanitizados.
+        await client.query(
           `INSERT INTO public.company_inbox
-             (tenant_id, branch_id, sender_user_id, category, is_anonymous, subject, message, status, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, 'unread', $8)
-           RETURNING id, tenant_id, branch_id, sender_user_id, category, is_anonymous, subject, message, status, created_at`,
+             (id, tenant_id, branch_id, sender_user_id, category, is_anonymous, subject, message, status, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'unread', $9)`,
           [
+            id,
             ctx.tenantId,
             sanitizedPayload.branchId || null,
             sanitizedPayload.senderUserId, // estrictamente null si isAnonymous === true
@@ -838,7 +846,18 @@ function createPgCompanyRepository() {
             sanitizedPayload.createdAt,
           ]
         );
-        return rows[0];
+        return {
+          id,
+          tenant_id: ctx.tenantId,
+          branch_id: sanitizedPayload.branchId || null,
+          sender_user_id: sanitizedPayload.senderUserId,
+          category: sanitizedPayload.category,
+          is_anonymous: sanitizedPayload.isAnonymous,
+          subject: sanitizedPayload.subject || null,
+          message: sanitizedPayload.message,
+          status: 'unread',
+          created_at: sanitizedPayload.createdAt,
+        };
       });
     },
 
@@ -1287,6 +1306,14 @@ function createCompanyService({
       machineName: machineName.trim(),
       description,
       relatedExerciseIds,
+    }).then((result) => {
+      publishMachineReportUpdate({
+        tenantId: auth.tenantId,
+        branchId: result?.report?.branch_id || resolvedBranchId,
+        action: result?.action || 'updated',
+        report: result?.report || null,
+      });
+      return result;
     });
   }
 
@@ -1310,7 +1337,15 @@ function createCompanyService({
       });
     }
 
-    return repo.updateMachineReportStatus(ctx, { reportId, status });
+    return repo.updateMachineReportStatus(ctx, { reportId, status }).then((updated) => {
+      publishMachineReportUpdate({
+        tenantId: auth.tenantId,
+        branchId: updated?.branch_id || existing.branch_id || null,
+        action: 'status_updated',
+        report: updated || null,
+      });
+      return updated;
+    });
   }
 
   /**
@@ -1381,7 +1416,7 @@ function createCompanyService({
       });
     }
 
-    return repo.createEvent(getTenantDbContext(auth), {
+    const event = await repo.createEvent(getTenantDbContext(auth), {
       branchId: branchId || null,
       title,
       description,
@@ -1390,6 +1425,15 @@ function createCompanyService({
       endsAt,
       bannerStoragePath,
     });
+
+    publishEventUpdate({
+      tenantId: auth.tenantId,
+      branchId: event?.branch_id || branchId || null,
+      action: 'created',
+      event,
+    });
+
+    return event;
   }
 
   async function reassignStaffPortfolio({

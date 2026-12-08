@@ -115,6 +115,37 @@ function publishFloorUpdate({ tenantId, branchId, action, presence }) {
   return emitToRooms(rooms, 'floor:updated', { action, presence });
 }
 
+function publishAbsenceNotice({ tenantId, branchId, absence }) {
+  if (!tenantId) return false;
+  const rooms = [tenantAdminRoom(tenantId)];
+  if (branchId) rooms.push(branchStaffRoom(tenantId, branchId));
+  return emitToRooms(rooms, 'client:absence_notice', { absence });
+}
+
+/**
+ * Publica cambios del Buzón de máquinas (nuevo reporte, +1 o cambio de estado).
+ * @param {{ tenantId: string, branchId: string|null, action: string, report: object }} params
+ */
+function publishMachineReportUpdate({ tenantId, branchId, action, report }) {
+  if (!tenantId) return false;
+  const rooms = [tenantAdminRoom(tenantId)];
+  if (branchId) rooms.push(branchStaffRoom(tenantId, branchId));
+  return emitToRooms(rooms, 'machines:updated', { action, report });
+}
+
+/**
+ * Publica eventos/promociones publicados por la empresa.
+ * Los clientes están suscritos a la sala de su sede, por lo que reciben el aviso
+ * sin recargar (los eventos de "todas las sedes" llegan a la sala de administración).
+ * @param {{ tenantId: string, branchId: string|null, action: string, event: object }} params
+ */
+function publishEventUpdate({ tenantId, branchId, action, event }) {
+  if (!tenantId) return false;
+  const rooms = [tenantAdminRoom(tenantId)];
+  if (branchId) rooms.push(branchRoom(tenantId, branchId));
+  return emitToRooms(rooms, 'events:updated', { action, event });
+}
+
 module.exports = {
   STAFF_ROLES,
   setRealtimeServer,
@@ -128,4 +159,7 @@ module.exports = {
   emitToRooms,
   publishQueueUpdate,
   publishFloorUpdate,
+  publishAbsenceNotice,
+  publishMachineReportUpdate,
+  publishEventUpdate,
 };

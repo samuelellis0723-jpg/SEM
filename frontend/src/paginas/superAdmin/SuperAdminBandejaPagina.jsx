@@ -31,7 +31,7 @@ const TONO_ESTADO = Object.freeze({
 });
 
 export function SuperAdminBandejaPagina() {
-  const { t } = useI18n();
+  const { t, idioma } = useI18n();
   const [filtroEstado, setFiltroEstado] = useState('all');
   const [procesandoId, setProcesandoId] = useState(null);
   const [avisoAccion, setAvisoAccion] = useState(null);
@@ -88,7 +88,9 @@ export function SuperAdminBandejaPagina() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="sem-meta text-xs font-semibold text-accent">CONCIERGE · ADMISIÓN</p>
+        <p className="sem-meta text-xs font-semibold text-accent">
+          {idioma === 'en' ? 'CONCIERGE · ADMISSIONS' : 'CONCIERGE · ADMISIÓN'}
+        </p>
         <h1 className="sem-serif mt-0.5 text-3xl text-ink">{t('superAdmin.bandeja.titulo')}</h1>
         <p className="mt-1 text-sm text-muted">{t('superAdmin.bandeja.subtitulo')}</p>
       </div>
@@ -132,25 +134,42 @@ export function SuperAdminBandejaPagina() {
         onReintentar={recargar}
       >
         <div className="grid gap-4">
-          {solicitudes.map((solicitud) => (
+          {solicitudes.map((solicitud) => {
+            const nombreNegocio =
+              solicitud.businessName || solicitud.organization_name || solicitud.contactName || solicitud.contact_name || 'Solicitud SEM';
+            const nombreContacto = solicitud.contactName || solicitud.contact_name || '';
+            const correoContacto = solicitud.email || solicitud.contact_email || '';
+            const telefonoContacto = solicitud.phoneWhatsapp || solicitud.contact_phone || '';
+            const sedesEstimadas = solicitud.branchesCount ?? solicitud.estimated_branches ?? 1;
+            const destinoEstudio =
+              solicitud.tenantId || solicitud.created_tenant_id || 'sem-flagship';
+            const metaContacto = [
+              nombreContacto,
+              correoContacto,
+              telefonoContacto,
+              sedesEstimadas ? `${sedesEstimadas} ${idioma === 'en' ? 'branch(es)' : 'sede(s)'}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ');
+
+            return (
             <TarjetaWashi key={solicitud.id} as="article" className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="sem-serif text-2xl text-ink">{solicitud.businessName}</h2>
+                    <h2 className="sem-serif text-2xl text-ink">{nombreNegocio}</h2>
                     <SelloHanko tono={TONO_ESTADO[solicitud.status] || 'neutro'}>
                       {etiquetaEstado(solicitud.status)}
                     </SelloHanko>
                   </div>
-                  <p className="mt-1 text-xs text-muted">
-                    {solicitud.contactName} · {solicitud.email} · {solicitud.phoneWhatsapp}
-                  </p>
+                  <p className="mt-1 text-xs text-muted">{metaContacto}</p>
+                  {solicitud.notes ? (
+                    <p className="mt-1.5 text-xs text-ink/80">{solicitud.notes}</p>
+                  ) : null}
                 </div>
 
                 <Link
-                  to={`/super-admin/estudio-marca/${encodeURIComponent(
-                    solicitud.tenantId || solicitud.id,
-                  )}`}
+                  to={`/super-admin/estudio-marca/${encodeURIComponent(destinoEstudio)}`}
                   className="inline-flex min-h-[44px] items-center rounded-full border border-line bg-paper px-4 text-xs font-semibold text-ink hover:bg-surface"
                 >
                   {t('superAdmin.bandeja.abrirEstudio')}
@@ -201,7 +220,8 @@ export function SuperAdminBandejaPagina() {
                 </Boton>
               </div>
             </TarjetaWashi>
-          ))}
+            );
+          })}
         </div>
       </EstadoVista>
 

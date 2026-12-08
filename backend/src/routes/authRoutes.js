@@ -54,7 +54,8 @@ const activateInviteBodySchema = z.object({
 });
 
 const kioskUnlockBodySchema = z.object({
-  branchId: uuidLike.optional(),
+  // Acepta UUID de sede, código de sede (DEMO-NORTE) o slug del gimnasio (sem-flagship).
+  branchId: z.string().trim().min(2, 'Indica la sede o el slug del gimnasio.').max(100).optional(),
   pin: z.string().regex(/^\d{4}$/, 'El PIN de recepción debe ser exactamente de 4 dígitos.'),
 });
 

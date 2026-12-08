@@ -335,6 +335,94 @@ describe('SEM Frontend — PWA Cliente (Día 0, Entreno y Accesibilidad)', () =>
     );
   });
 
+  test('ClientePerfilPagina refleja Estado Día 0 real, membresía vencida e historial físico acumulado', async () => {
+    const user = userEvent.setup();
+    global.fetch.mockImplementation((url) => {
+      const ruta = String(url);
+      if (ruta.includes('/api/v1/client/progress')) {
+        return crearRespuestaJson({
+          dato: {
+            clientProfileId: 'cli-dia-0',
+            onboardingState: 'day_zero',
+            primaryGoal: 'Adaptación inicial',
+            physicalTests: [
+              {
+                id: 'pt-2',
+                test_category: 'mobility',
+                status: 'completed',
+                results_json: { summary: 'Movilidad de tobillo normal' },
+                created_at: '2026-12-08T10:00:00.000Z',
+              },
+              {
+                id: 'pt-1',
+                test_category: 'mobility',
+                status: 'completed',
+                results_json: { summary: 'Movilidad de tobillo limitada' },
+                created_at: '2026-12-01T10:00:00.000Z',
+              },
+            ],
+            inbodyHistory: [
+              {
+                id: 'ib-2',
+                weight_lb: 160,
+                body_fat_pct: 18,
+                measured_at: '2026-12-08T10:00:00.000Z',
+              },
+              {
+                id: 'ib-1',
+                weight_lb: 164,
+                body_fat_pct: 19.5,
+                measured_at: '2026-12-01T10:00:00.000Z',
+              },
+            ],
+            anthropometryHistory: [
+              {
+                id: 'ant-1',
+                height_cm: 170,
+                measurements_cm: { hombro: 42, cintura: 78 },
+                recorded_at: '2026-12-08T10:00:00.000Z',
+              },
+            ],
+          },
+        });
+      }
+      if (ruta.includes('/api/v1/client/home')) {
+        return crearRespuestaJson({
+          dato: {
+            appState: 'day_zero',
+            client: { id: 'cli-dia-0', fullName: 'Cliente Día Cero', paymentStatus: 'overdue' },
+          },
+        });
+      }
+      return crearRespuestaJson({ dato: {} });
+    });
+
+    const { container } = render(
+      <I18nProveedor idiomaInicial="es">
+        <MemoryRouter initialEntries={['/cliente/perfil']}>
+          <Routes>
+            <Route path="/cliente/perfil" element={<ClientePerfilPagina />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nProveedor>,
+    );
+
+    expect(await screen.findByText(/Estado Día 0 · SEM/i)).toBeInTheDocument();
+    expect(screen.getByText(/Membresía vencida · QR bloqueado/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Ciclo activo · SEM/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Mi progreso \/ InBody/i }));
+
+    expect(await screen.findByText('Evaluaciones físicas')).toBeInTheDocument();
+    expect(screen.getByText('Movilidad de tobillo normal')).toBeInTheDocument();
+    expect(screen.getByText('Movilidad de tobillo limitada')).toBeInTheDocument();
+    expect(screen.getByText('Historial InBody')).toBeInTheDocument();
+    expect(screen.getByText('Antropometría')).toBeInTheDocument();
+    expect(screen.getByText(/2 medidas/i)).toBeInTheDocument();
+
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   test('VisorAnatomico renderiza SVG anatómico Wabi-Sabi ante clave relativa de storage y ante fireEvent.error en URL HTTP', async () => {
     const { container, rerender } = render(
       <I18nProveedor idiomaInicial="es">
@@ -444,6 +532,15 @@ describe('SEM Frontend — PWA Cliente (Día 0, Entreno y Accesibilidad)', () =>
       if (String(url).includes('/api/v1/client/absences') && opciones?.method === 'POST') {
         return crearRespuestaJson({ dato: { ok: true } }, 201);
       }
+      if (String(url).includes('/api/v1/client/qr/entry')) {
+        return crearRespuestaJson({
+          dato: {
+            qrToken: 'sem_entry_v1.eyJ0IjoiZGVtbyJ9.firma-hmac',
+            expiresAt: new Date(Date.now() + 60 * 1000).toISOString(),
+            ttlSeconds: 60,
+          },
+        });
+      }
       return crearRespuestaJson({ dato: {} }, 200);
     });
 
@@ -474,7 +571,11 @@ describe('SEM Frontend — PWA Cliente (Día 0, Entreno y Accesibilidad)', () =>
     await user.click(screen.getByRole('button', { name: /Mostrar mi QR de Entrada/i }));
     const dialogoQr = screen.getByRole('dialog');
     expect(dialogoQr).toHaveClass('sem-dialog');
-    expect(screen.getByText(/SEM-IN-0001/i)).toBeInTheDocument();
+    expect(await screen.findByText(/sem_entry_v1\./i)).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/client/qr/entry'),
+      expect.objectContaining({ credentials: 'include' }),
+    );
     await user.click(screen.getByRole('button', { name: /Cerrar ventana/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 

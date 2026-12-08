@@ -14,7 +14,7 @@ const ENLACES_NAV = [
 ];
 
 export function SuperAdminLayout({ children }) {
-  const { t } = useI18n();
+  const { t, idioma } = useI18n();
   const sesion = useSesionOpcional();
 
   const enlaces = ENLACES_NAV.map(({ ruta, clave }) => ({
@@ -26,7 +26,7 @@ export function SuperAdminLayout({ children }) {
     <ShellEditorial
       contenidoId="super-admin-contenido"
       saltarTexto={t('accesibilidad.saltarContenido')}
-      eyebrow="CONSOLA MAESTRA"
+      eyebrow={idioma === 'en' ? 'MASTER CONSOLE' : 'CONSOLA MAESTRA'}
       tituloPortal={t('superAdmin.sello')}
       insigniaPortal={<SelloHanko tono="neutro">{t('superAdmin.badgeAislado')}</SelloHanko>}
       navLabel="Navegación Super-Admin"

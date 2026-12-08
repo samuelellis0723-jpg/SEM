@@ -13,7 +13,10 @@ import { useOffline } from '../../contextos/OfflineContexto.jsx';
 import { useConsultaApi } from '../../hooks/useConsultaApi.js';
 import { useWakeLock } from '../../hooks/useWakeLock.js';
 import { useEntrenamientoI18n } from '../../i18n/entrenamientoTextos.js';
-import { guardarSesionActivaOffline } from '../../servicios/offlineDb.js';
+import {
+  guardarSesionActivaOffline,
+  obtenerSesionActivaOffline,
+} from '../../servicios/offlineDb.js';
 import {
   finalizarSesionCliente,
   obtenerEntrenoHoyCliente,
@@ -78,7 +81,7 @@ const WARMUP_POR_DEFECTO = Object.freeze([
     nameEs: 'Puente de glúteo unilateral',
     nameEn: 'Single-leg glute bridge',
     primaryMuscle: 'Glúteos',
-    animationUrl: `${SUPABASE_GLOBAL_GIF_BASE}/goblet-squat-heel-elevated.gif`,
+    animationUrl: `${SUPABASE_GLOBAL_GIF_BASE}/hip-90-90-switches.gif`,
     sets: 2,
     targetReps: '10',
     targetWeightKg: 0,
@@ -346,6 +349,69 @@ export function ClienteEntrenoPagina() {
   const rutaInicio = slug ? `/g/${slug}/cliente/inicio` : '/cliente/inicio';
   const sessionId = datos?.activeSession?.id || datos?.routine?.id || 'ses-local';
 
+  // Hidrata series completadas y pesos confirmados al recargar (backend + IndexedDB + localStorage)
+  useEffect(() => {
+    if (!datos || !sessionId) return undefined;
+    let cancelado = false;
+
+    const claveLocal = `sem_entreno_parcial_${sessionId}`;
+    const seriesDesdeApi = {};
+    const pesosDesdeApi = {};
+    const logsApi = Array.isArray(datos?.loggedSets)
+      ? datos.loggedSets
+      : Array.isArray(datos?.activeSession?.setLogs)
+        ? datos.activeSession.setLogs
+        : [];
+    for (const log of logsApi) {
+      const idEj = log.routineExerciseId || log.routine_exercise_id || log.exerciseId || log.exercise_id;
+      if (!idEj) continue;
+      const numSerie = Number(log.setNumber ?? log.set_number ?? 0);
+      if (numSerie > (seriesDesdeApi[idEj] || 0)) seriesDesdeApi[idEj] = numSerie;
+      const pesoLog = log.weightKg ?? log.weight_kg;
+      if (pesoLog !== undefined && pesoLog !== null) pesosDesdeApi[idEj] = Number(pesoLog);
+    }
+
+    (async () => {
+      let guardado = null;
+      try {
+        guardado = await obtenerSesionActivaOffline(sessionId);
+      } catch {
+        guardado = null;
+      }
+      if (!guardado && typeof window !== 'undefined' && window.localStorage) {
+        try {
+          const raw = window.localStorage.getItem(claveLocal);
+          if (raw) guardado = JSON.parse(raw);
+        } catch {
+          guardado = null;
+        }
+      }
+      if (cancelado) return;
+
+      const seriesCombinadas = {
+        ...(guardado?.seriesRegistradas || {}),
+        ...seriesDesdeApi,
+      };
+      const pesosCombinados = {
+        ...(guardado?.pesosConfirmados || {}),
+        ...pesosDesdeApi,
+      };
+      if (Object.keys(seriesCombinadas).length > 0) {
+        setSeriesRegistradas((prev) => ({ ...seriesCombinadas, ...prev }));
+      }
+      if (Object.keys(pesosCombinados).length > 0) {
+        setPesosConfirmados((prev) => ({ ...pesosCombinados, ...prev }));
+      }
+      if (guardado?.usandoAlternativa && Object.keys(guardado.usandoAlternativa).length > 0) {
+        setUsandoAlternativa((prev) => ({ ...guardado.usandoAlternativa, ...prev }));
+      }
+    })();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [datos, sessionId]);
+
   const bloqueadoDiaCero =
     error?.codigo === 'MODO_DIA_CERO_BLOQUEADO' ||
     error?.status === 403 ||
@@ -503,12 +569,22 @@ export function ClienteEntrenoPagina() {
     setTimerAbierto(true);
     setTimerTick((n) => n + 1);
 
-    await guardarSesionActivaOffline({
+    const estadoParcial = {
       id: sessionId,
       dayId: datos?.day?.id || datos?.routine?.id || 'dia-hoy',
       seriesRegistradas: nuevoMapa,
+      pesosConfirmados,
+      usandoAlternativa,
       ultimoLog: log,
-    });
+    };
+    await guardarSesionActivaOffline(estadoParcial);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.setItem(`sem_entreno_parcial_${sessionId}`, JSON.stringify(estadoParcial));
+      } catch {
+        // Sin espacio en localStorage
+      }
+    }
 
     if (!enLinea) {
       await encolarAccionOffline({
@@ -1203,11 +1279,19 @@ export function ClienteEntrenoPagina() {
           abierto={Boolean(itemEditandoPeso)}
           onCerrar={() => setItemEditandoPeso(null)}
           eyebrow={idioma === 'en' ? 'Log weight used' : 'Registrar peso usado'}
-          titulo={
-            itemEditandoPeso?.exercise?.nameEs ||
-            itemEditandoPeso?.nameEs ||
-            tf('cliente.entreno.pesoConfirmado')
-          }
+          titulo={(() => {
+            const ejModal =
+              itemEditandoPeso &&
+              usandoAlternativa[itemEditandoPeso.id] &&
+              itemEditandoPeso.alternativeExercise
+                ? itemEditandoPeso.alternativeExercise
+                : itemEditandoPeso?.exercise || itemEditandoPeso;
+            return (
+              (idioma === 'en'
+                ? ejModal?.nameEn || ejModal?.nameEs
+                : ejModal?.nameEs || ejModal?.nameEn) || tf('cliente.entreno.pesoConfirmado')
+            );
+          })()}
         >
           <div className="flex flex-col gap-4 text-center">
             <div className="flex items-center justify-center gap-4 py-1">
@@ -1250,10 +1334,29 @@ export function ClienteEntrenoPagina() {
                 tamano="sm"
                 onClick={() => {
                   if (itemEditandoPeso) {
-                    setPesosConfirmados((prev) => ({
-                      ...prev,
+                    const nuevosPesos = {
+                      ...pesosConfirmados,
                       [itemEditandoPeso.id]: pesoTemporal,
-                    }));
+                    };
+                    setPesosConfirmados(nuevosPesos);
+                    const estadoParcial = {
+                      id: sessionId,
+                      dayId: datos?.day?.id || datos?.routine?.id || 'dia-hoy',
+                      seriesRegistradas,
+                      pesosConfirmados: nuevosPesos,
+                      usandoAlternativa,
+                    };
+                    guardarSesionActivaOffline(estadoParcial).catch(() => {});
+                    if (typeof window !== 'undefined' && window.localStorage) {
+                      try {
+                        window.localStorage.setItem(
+                          `sem_entreno_parcial_${sessionId}`,
+                          JSON.stringify(estadoParcial),
+                        );
+                      } catch {
+                        // Sin espacio en localStorage
+                      }
+                    }
                   }
                   setItemEditandoPeso(null);
                 }}

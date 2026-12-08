@@ -239,20 +239,17 @@ export function EntrenadorAgendaPagina() {
     const fin = new Date(inicio.getTime() + Number(duracionMin || 60) * 60 * 1000);
 
     const payload = {
-      clientId: clienteCitaId || undefined,
-      clientName: nombreCliente,
-      description: motivo,
-      sessionType: tipoSesion || undefined,
-      durationMin: Number(duracionMin) || 60,
+      clientProfileId: clienteCitaId || undefined,
+      appointmentType: tipoSesion === 'Evaluación inicial' ? 'initial_evaluation' : tipoSesion === 'Reevaluación de ciclo' ? 'cycle_reevaluation' : tipoSesion === 'Prueba de fuerza' ? 'pr_test' : 'virtual_checkin',
       notes: notasCita.trim() || undefined,
       startsAt: inicio.toISOString(),
       endsAt: fin.toISOString(),
-      status: 'confirmed',
     };
 
     try {
-      const resp = await crearCitaEntrenador(payload).catch(() => null);
-      const creada = resp?.dato || { id: `cita-loc-${Date.now()}`, ...payload };
+      const resp = await crearCitaEntrenador(payload);
+      const creada = resp?.dato;
+      if (!creada?.id) throw new Error('No se recibió confirmación de la cita.');
       setCitasLocales((prev) => [
         ...prev,
         {
@@ -268,6 +265,8 @@ export function EntrenadorAgendaPagina() {
       ]);
       setModalCitaAbierto(false);
       mostrarToast(`✓ Cita confirmada el ${encabezadoFechaSel}.`);
+    } catch (error) {
+      mostrarToast(error?.mensaje || error?.message || 'No se pudo guardar la cita.');
     } finally {
       setGuardandoCita(false);
     }

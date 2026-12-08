@@ -161,7 +161,7 @@ function ClienteShellInterior({ children }) {
   return (
     <div className="flex min-h-[100dvh] w-full justify-center bg-paper text-ink sm:py-4 md:py-6">
       <div
-        className="relative flex min-h-[100dvh] w-full flex-col overflow-hidden bg-paper sm:h-[min(860px,calc(100dvh-3rem))] sm:min-h-0 sm:max-w-[430px] sm:rounded-[36px] sm:border sm:border-line sm:shadow-[0_24px_60px_rgba(37,37,32,0.14)]"
+        className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-paper sm:h-[min(860px,calc(100dvh-3rem))] sm:min-h-0 sm:max-w-[430px] sm:rounded-[36px] sm:border sm:border-line sm:shadow-[0_24px_60px_rgba(37,37,32,0.14)]"
         style={{
           backgroundImage: 'radial-gradient(rgba(37, 37, 32, 0.03) 1px, transparent 0)',
           backgroundSize: '20px 20px',
@@ -320,7 +320,7 @@ function ClienteShellInterior({ children }) {
         {/* Barra de navegación inferior fija (h-[74px]) con indicador deslizante Terracota */}
         <nav
           aria-label="Navegación Cliente PWA"
-          className="relative z-20 grid h-[74px] shrink-0 grid-cols-4 border-t border-line bg-surface px-2 pt-1.5 pb-2.5"
+          className="sticky bottom-0 z-20 grid h-[74px] shrink-0 grid-cols-4 border-t border-line bg-surface px-2 pt-1.5 pb-2.5"
           style={{ paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))' }}
         >
           <div

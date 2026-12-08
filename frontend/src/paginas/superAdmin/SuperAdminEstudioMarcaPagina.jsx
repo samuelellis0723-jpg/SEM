@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { VisorAnatomico } from '../../componentes/anatomia/VisorAnatomico.jsx';
 import { Boton } from '../../componentes/ui/Boton.jsx';
@@ -6,13 +6,18 @@ import { InsigniaPoweredBySem } from '../../componentes/ui/InsigniaPoweredBySem.
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
+import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
   TOKENS_SEMANTICOS_INTOCABLES,
   autoAjustarAcentoOklch,
   calcularTemaTenant,
   normalizarHex,
 } from '../../servicios/colorOklch.js';
-import { extraerMarcaDesdePdf, publicarMarcaTenant } from '../../servicios/tenantServicio.js';
+import {
+  extraerMarcaDesdePdf,
+  listarTenantsSuperAdmin,
+  publicarMarcaTenant,
+} from '../../servicios/tenantServicio.js';
 
 const PRESETS_MARCA = [
   { id: 'sem', nombre: 'SEM Wabi-Sabi', hex: '#A52D23', mode: 'light' },
@@ -30,8 +35,9 @@ const EJERCICIO_MUESTRA = {
 
 export function SuperAdminEstudioMarcaPagina() {
   const { tenantId = 'sem-flagship' } = useParams();
-  const { t } = useI18n();
+  const { t, idioma } = useI18n();
 
+  const [tenantObjetivoId, setTenantObjetivoId] = useState(tenantId);
   const [slug, setSlug] = useState(tenantId === 'sem-flagship' ? 'sem-flagship' : tenantId);
   const [nombreTenant, setNombreTenant] = useState(
     tenantId === 'sem-flagship' ? 'Gimnasio Oficial SEM' : 'Gimnasio Cliente SEM',
@@ -41,8 +47,47 @@ export function SuperAdminEstudioMarcaPagina() {
   const [publicando, setPublicando] = useState(false);
   const [extrayendoPdf, setExtrayendoPdf] = useState(false);
   const [errorAccion, setErrorAccion] = useState(null);
+  const [confirmacionGuardado, setConfirmacionGuardado] = useState(null);
   const [enlaceActivacion, setEnlaceActivacion] = useState(null);
   const [copiadoWhatsapp, setCopiadoWhatsapp] = useState(false);
+
+  useEffect(() => {
+    let cancelado = false;
+    setTenantObjetivoId(tenantId);
+    setConfirmacionGuardado(null);
+    setErrorAccion(null);
+
+    listarTenantsSuperAdmin({})
+      .then((resp) => {
+        if (cancelado) return;
+        const lista = extraerListaRespuesta(resp);
+        const encontrado = lista.find(
+          (item) =>
+            String(item.id) === String(tenantId) ||
+            String(item.slug || '').toLowerCase() === String(tenantId || '').toLowerCase(),
+        );
+        if (!encontrado) return;
+        setTenantObjetivoId(encontrado.id);
+        if (encontrado.slug) setSlug(encontrado.slug);
+        if (encontrado.name) setNombreTenant(encontrado.name);
+        if (encontrado.brandThemeMode === 'dark' || encontrado.brandThemeMode === 'light') {
+          setMode(encontrado.brandThemeMode);
+        }
+        const acentoActual =
+          encontrado.brandTokens?.['--accent-terracotta'] ||
+          encontrado.brandTokens?.primaryHex;
+        if (acentoActual && normalizarHex(acentoActual)) {
+          setAccentHexInput(normalizarHex(acentoActual));
+        }
+      })
+      .catch(() => {
+        // Conserva valores iniciales si falla la carga previa
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [tenantId]);
 
   const hexValido = normalizarHex(accentHexInput) || '#A52D23';
 
@@ -89,8 +134,9 @@ export function SuperAdminEstudioMarcaPagina() {
     }
     setPublicando(true);
     setErrorAccion(null);
+    setConfirmacionGuardado(null);
     try {
-      const respuesta = await publicarMarcaTenant(tenantId, {
+      const respuesta = await publicarMarcaTenant(tenantObjetivoId || tenantId, {
         primaryHex: hexValido,
         themeMode: mode,
         autoAdjust: false,
@@ -100,6 +146,11 @@ export function SuperAdminEstudioMarcaPagina() {
         respuesta?.dato?.activationUrl ||
         `https://sem.fit/activar/tok_${slug}_48h`;
       setEnlaceActivacion(urlActivacion);
+      setConfirmacionGuardado(
+        idioma === 'en'
+          ? `Brand saved and activated for ${nombreTenant} (/g/${slug}).`
+          : `Marca guardada y activada para ${nombreTenant} (/g/${slug}).`,
+      );
     } catch (err) {
       setErrorAccion(err?.mensaje || t('comun.errorGenerico'));
     } finally {
@@ -133,6 +184,16 @@ export function SuperAdminEstudioMarcaPagina() {
         </div>
         <SelloHanko tono="neutro">{t('superAdmin.marca.candadoDiseno')}</SelloHanko>
       </div>
+
+      {confirmacionGuardado ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-olive/40 bg-olive/10 px-4 py-3 text-sm font-medium text-ink"
+        >
+          ✓ {confirmacionGuardado}
+        </p>
+      ) : null}
 
       {errorAccion ? (
         <p

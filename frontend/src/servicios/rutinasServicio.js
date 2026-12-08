@@ -61,11 +61,19 @@ export function llamarEntrenadorCliente(payload, opciones = {}) {
   });
 }
 
+export function obtenerLlamadoActivoCliente(opciones = {}) {
+  return solicitarApi('/api/v1/client/trainer-calls/active', { ...opciones, method: 'GET' });
+}
+
 export function cancelarLlamadoCliente(callId, opciones = {}) {
   return solicitarApi(`/api/v1/client/trainer-calls/${encodeURIComponent(callId)}`, {
     ...opciones,
     method: 'DELETE',
   });
+}
+
+export function obtenerQrEntradaCliente(opciones = {}) {
+  return solicitarApi('/api/v1/client/qr/entry', { ...opciones, method: 'GET' });
 }
 
 export function listarEventosCliente(query = {}, opciones = {}) {
@@ -80,19 +88,45 @@ export function reportarAusenciaCliente(payload, opciones = {}) {
   return solicitarApi('/api/v1/client/absences', { ...opciones, method: 'POST', body: payload });
 }
 
-export function reportarMaquinaCliente(payload, opciones = {}) {
-  return solicitarApi('/api/v1/client/machine-reports', {
+export function reportarMaquinaCliente(payload = {}, opciones = {}) {
+  const {
+    machineKey,
+    machineName,
+    machineId,
+    description,
+    issueDescription,
+    relatedExerciseIds,
+    branchId,
+  } = payload;
+  const body = {
+    machineKey: String(machineKey || machineId || 'general').trim().toLowerCase(),
+    machineName: machineName || 'Reporte general de máquina',
+    description: description ?? issueDescription ?? '',
+  };
+  if (branchId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(branchId))) {
+    body.branchId = branchId;
+  }
+  if (Array.isArray(relatedExerciseIds) && relatedExerciseIds.length > 0) {
+    body.relatedExerciseIds = relatedExerciseIds;
+  }
+  return solicitarApi('/api/v1/company/machines/reports', {
     ...opciones,
     method: 'POST',
-    body: payload,
+    body,
   });
 }
 
-export function enviarFeedbackEmpresaCliente(payload, opciones = {}) {
-  return solicitarApi('/api/v1/client/company-feedback', {
+export function enviarFeedbackEmpresaCliente(payload = {}, opciones = {}) {
+  const { category = 'service_comment', isAnonymous = false, subject, message } = payload;
+  return solicitarApi('/api/v1/company/inbox', {
     ...opciones,
     method: 'POST',
-    body: payload,
+    body: {
+      category,
+      isAnonymous,
+      subject: subject || undefined,
+      message,
+    },
   });
 }
 

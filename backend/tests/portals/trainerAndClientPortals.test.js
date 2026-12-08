@@ -55,10 +55,11 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
         },
       ],
     ]);
+    let activeClientCall = null;
 
     const trainerRepo = {
       async listFloorQueue() {
-        return [
+        const baseCalls = [
           {
             id: 'call-1',
             status: 'waiting',
@@ -82,6 +83,7 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
             created_at: nowIso,
           },
         ];
+        return activeClientCall ? [...baseCalls, activeClientCall] : baseCalls;
       },
       async listLiveFloorPresence() {
         return [
@@ -93,6 +95,15 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
             payment_semaphore: 'green',
             checked_in_at: nowIso,
             expires_at: new Date(Date.now() + 3 * 3600 * 1000).toISOString(),
+          },
+          {
+            id: 'att-older',
+            user_id: IDS.clientActiveUserId,
+            client_profile_id: IDS.clientActiveProfileId,
+            client_name: 'Cliente Activo Demo',
+            payment_semaphore: 'green',
+            checked_in_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+            expires_at: new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
           },
         ];
       },
@@ -146,8 +157,9 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
           ],
         };
       },
+      appointments: null,
       async listTrainerAppointments() {
-        return [
+        return this.appointments || [
           {
             id: 'appt-1',
             client_profile_id: IDS.clientDayZeroProfileId,
@@ -159,6 +171,15 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
             notes: 'Evaluación inicial Day Zero',
           },
         ];
+      },
+      async createTrainerAppointment(_ctx, payload) {
+        const created = {
+          id: crypto.randomUUID(), client_profile_id: payload.clientProfileId,
+          appointment_type: payload.appointmentType || 'virtual_checkin',
+          starts_at: payload.startsAt, ends_at: payload.endsAt, status: 'scheduled', notes: payload.notes || null,
+        };
+        this.appointments = [...(this.appointments || await this.listTrainerAppointments()), created];
+        return created;
       },
       async findClientFullProfile(ctx, { clientId, role }) {
         if (clientId !== IDS.clientActiveProfileId && clientId !== IDS.clientActiveUserId) {
@@ -241,6 +262,57 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
           ],
           privateNotesCount: 2,
         };
+      },
+      async findClientCallContext(_ctx, { userId }) {
+        if (userId !== IDS.clientActiveUserId) return null;
+        return {
+          profile: {
+            client_profile_id: IDS.clientActiveProfileId,
+            user_id: IDS.clientActiveUserId,
+            home_branch_id: IDS.branchId,
+            assigned_trainer_id: IDS.trainerId,
+            medical_flags_json: { knee_pain: true },
+            onboarding_state: 'active',
+            client_name: 'Cliente Activo Demo',
+          },
+          session: {
+            id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+            exercise_id: IDS.exerciseId1,
+            exercise_name_es: 'Sentadilla Goblet',
+            exercise_name_en: 'Goblet Squat',
+          },
+        };
+      },
+      async findActiveClientCall() {
+        return activeClientCall;
+      },
+      async createClientQueueCall(_ctx, data) {
+        activeClientCall = {
+          id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+          status: 'waiting',
+          branch_id: data.branchId,
+          client_profile_id: data.clientProfileId,
+          client_user_id: IDS.clientActiveUserId,
+          client_name: 'Cliente Activo Demo',
+          workout_session_id: data.workoutSessionId,
+          active_exercise_id: data.activeExerciseId,
+          exercise_name_es: 'Sentadilla Goblet',
+          machine_or_zone_label: data.machineOrZoneLabel,
+          precaution_snapshot: data.precautionSnapshot,
+          claimed_by_trainer_id: null,
+          resolved_by_trainer_id: null,
+          micro_stamp: null,
+          claimed_at: null,
+          resolved_at: null,
+          created_at: new Date().toISOString(),
+        };
+        return { row: activeClientCall, position: 1 };
+      },
+      async cancelClientQueueCall(_ctx, { callId }) {
+        if (!activeClientCall || activeClientCall.id !== callId) return null;
+        const cancelled = { ...activeClientCall, status: 'cancelled' };
+        activeClientCall = null;
+        return cancelled;
       },
       async claimQueueCall(ctx, { callId }) {
         const call = queueStore.get(callId);
@@ -619,7 +691,30 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
 
     const trainerService = createTrainerService({ repo: trainerRepo });
     const routineService = createRoutineService({ repo: routineRepo });
-    app = createApp(undefined, { trainerService, routineService });
+    const receptionService = {
+      async generateEntryQr({ auth }) {
+        return {
+          qrToken: 'sem_entry_v1.eyJ0IjoiZGVtbyJ9.firma-hmac',
+          token: 'sem_entry_v1.eyJ0IjoiZGVtbyJ9.firma-hmac',
+          tokenType: 'attendance_entry',
+          tenantId: auth.tenantId,
+          userId: auth.userId,
+          branchId: auth.branchId,
+          step: 1,
+          stepSeconds: 60,
+          issuedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 60 * 1000).toISOString(),
+          ttlSeconds: 60,
+          clientName: 'Cliente Activo Demo',
+        };
+      },
+    };
+    const biomechanicsService = {
+      async reportClientAbsence({ auth, reasonType, expectedDaysOff }) {
+        return { id: 'absence-test', clientProfileId: auth.userId, reasonType, expectedDaysOff };
+      },
+    };
+    app = createApp(undefined, { trainerService, routineService, receptionService, biomechanicsService });
 
     trainerToken = signAccessToken({
       sub: IDS.trainerId,
@@ -692,6 +787,7 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
     expect(floorRes.status).toBe(200);
     expect(floorRes.body.dato.activeCount).toBe(1);
     expect(floorRes.body.dato.items[0].clientName).toBe('Cliente Activo Demo');
+    expect(floorRes.body.dato.items[0].id).toBe('att-1');
 
     const clientsRes = await request(app)
       .get('/api/v1/trainer/clients')
@@ -722,6 +818,22 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
     expect(apptRes.status).toBe(200);
     expect(apptRes.body.dato.items).toHaveLength(1);
     expect(apptRes.body.dato.items[0].status).toBe('scheduled');
+
+    const createdAppointment = await request(app)
+      .post('/api/v1/trainer/appointments')
+      .set('Authorization', `Bearer ${trainerToken}`)
+      .send({
+        clientProfileId: IDS.clientActiveProfileId,
+        appointmentType: 'virtual_checkin',
+        startsAt: new Date(Date.now() + 86400000).toISOString(),
+        endsAt: new Date(Date.now() + 90000000).toISOString(),
+        notes: 'Seguimiento',
+      });
+    expect(createdAppointment.status).toBe(201);
+    const reloadedAppointments = await request(app)
+      .get('/api/v1/trainer/appointments')
+      .set('Authorization', `Bearer ${trainerToken}`);
+    expect(reloadedAppointments.body.dato.items.some((item) => item.id === createdAppointment.body.dato.id)).toBe(true);
   });
 
   test('Portal Cliente: /home, /events y /workouts/today respetan DAY_ZERO vs ACTIVE_PLAN y devuelven ejercicios reales', async () => {
@@ -800,6 +912,15 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
     expect(eventsRes.status).toBe(200);
     expect(eventsRes.body.dato.items).toHaveLength(1);
     expect(eventsRes.body.dato.items[0].title).toBe('Reto Biomecánico Diciembre');
+  });
+
+  test('Portal Cliente: POST /absences registra y responde sin 404', async () => {
+    const response = await request(app)
+      .post('/api/v1/client/absences')
+      .set('Authorization', `Bearer ${clientActiveToken}`)
+      .send({ reasonType: 'travel', expectedDaysOff: 5 });
+    expect(response.status).toBe(201);
+    expect(response.body.dato).toMatchObject({ reasonType: 'travel', expectedDaysOff: 5 });
   });
 
   test('Portal Cliente: endpoints de sesión activa (/start, /:id/sets, /:id/order, /:id/active-exercise, /:id/finish) devuelven 200', async () => {
@@ -1081,6 +1202,94 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
       id: createdMeso.id,
       approvalStatus: 'discarded',
     });
+  });
+
+  test('Cliente publica llamado al entrenador: aparece en la cola FIFO del portal y puede cancelarlo', async () => {
+    const crearRes = await request(app)
+      .post('/api/v1/client/trainer-calls')
+      .set('Authorization', `Bearer ${clientActiveToken}`)
+      .send({});
+    expect(crearRes.status).toBe(201);
+    expect(crearRes.body.dato).toMatchObject({
+      status: 'queued',
+      position: 1,
+      clientProfileId: IDS.clientActiveProfileId,
+      clientUserId: IDS.clientActiveUserId,
+      clientName: 'Cliente Activo Demo',
+      exerciseName: 'Sentadilla Goblet',
+    });
+    expect(crearRes.body.dato.precautionSnapshot).toContain('knee pain');
+
+    const callId = crearRes.body.dato.callId;
+
+    // El entrenador ve el llamado real en su cola
+    const colaRes = await request(app)
+      .get('/api/v1/trainer/queue')
+      .set('Authorization', `Bearer ${trainerToken}`);
+    expect(colaRes.status).toBe(200);
+    const llamadoEnCola = colaRes.body.dato.items.find((item) => item.callId === callId);
+    expect(llamadoEnCola).toMatchObject({
+      status: 'queued',
+      clientName: 'Cliente Activo Demo',
+      exerciseName: 'Sentadilla Goblet',
+    });
+
+    // Segundo POST no duplica: devuelve el mismo llamado activo
+    const duplicadoRes = await request(app)
+      .post('/api/v1/client/trainer-calls')
+      .set('Authorization', `Bearer ${clientActiveToken}`)
+      .send({});
+    expect(duplicadoRes.status).toBe(201);
+    expect(duplicadoRes.body.dato.callId).toBe(callId);
+
+    const activoRes = await request(app)
+      .get('/api/v1/client/trainer-calls/active')
+      .set('Authorization', `Bearer ${clientActiveToken}`);
+    expect(activoRes.status).toBe(200);
+    expect(activoRes.body.dato.callId).toBe(callId);
+
+    const cancelarRes = await request(app)
+      .delete(`/api/v1/client/trainer-calls/${callId}`)
+      .set('Authorization', `Bearer ${clientActiveToken}`);
+    expect(cancelarRes.status).toBe(200);
+    expect(cancelarRes.body.dato.status).toBe('cancelled');
+
+    const activoTrasCancelar = await request(app)
+      .get('/api/v1/client/trainer-calls/active')
+      .set('Authorization', `Bearer ${clientActiveToken}`);
+    expect(activoTrasCancelar.status).toBe(200);
+    expect(activoTrasCancelar.body.dato).toBeNull();
+
+    const cancelarDeNuevo = await request(app)
+      .delete(`/api/v1/client/trainer-calls/${callId}`)
+      .set('Authorization', `Bearer ${clientActiveToken}`);
+    expect(cancelarDeNuevo.status).toBe(404);
+
+    // El entrenador y el kiosco no pueden usar el endpoint de cliente
+    for (const token of [trainerToken, kioskToken]) {
+      const prohibido = await request(app)
+        .post('/api/v1/client/trainer-calls')
+        .set('Authorization', `Bearer ${token}`)
+        .send({});
+      expect(prohibido.status).toBe(403);
+    }
+  });
+
+  test('Cliente obtiene QR de entrada rotativo real y el endpoint queda restringido a clientes', async () => {
+    const qrRes = await request(app)
+      .get('/api/v1/client/qr/entry')
+      .set('Authorization', `Bearer ${clientActiveToken}`);
+    expect(qrRes.status).toBe(200);
+    expect(qrRes.headers['cache-control']).toContain('no-store');
+    expect(qrRes.body.dato.qrToken).toMatch(/^sem_entry_v1\./);
+    expect(qrRes.body.dato.ttlSeconds).toBe(60);
+    expect(qrRes.body.dato.branchId).toBe(IDS.branchId);
+
+    const trainerRes = await request(app)
+      .get('/api/v1/client/qr/entry')
+      .set('Authorization', `Bearer ${trainerToken}`);
+    expect(trainerRes.status).toBe(403);
+    expect(trainerRes.body.error.codigo).toBe(ERROR_CODES.SIN_PERMISO);
   });
 
   test('Entrenador: Acciones de cola FIFO (/claim, /release, /stamp, /complete) y mapeo de micro-sellos', async () => {

@@ -17,6 +17,50 @@ function renderRecepcion(ui, { idiomaInicial = 'es' } = {}) {
   );
 }
 
+function crearRespuestaJson(cuerpo, status = 200) {
+  return Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status,
+    headers: {
+      get: (nombre) => (nombre.toLowerCase() === 'content-type' ? 'application/json' : null),
+    },
+    json: () => Promise.resolve(cuerpo),
+  });
+}
+
+function respuestaCheckIn({
+  fullName,
+  nationalId,
+  semaphore,
+  entryGranted = true,
+  graceDaysRemaining = null,
+  message = null,
+}) {
+  return crearRespuestaJson({
+    dato: {
+      attendanceId: entryGranted ? `att-${nationalId}` : null,
+      entryGranted,
+      branchId: 'branch-1',
+      checkInMethod: 'national_id',
+      memberSummary: {
+        clientProfileId: `profile-${nationalId}`,
+        userId: `user-${nationalId}`,
+        fullName,
+        nationalId,
+        avatarStoragePath: null,
+        assignedTrainerId: 'trainer-1',
+      },
+      paymentSemaphore: semaphore,
+      graceDaysRemaining,
+      accessAllowed: entryGranted,
+      checkedInAt: entryGranted ? new Date().toISOString() : null,
+      expiresAt: entryGranted ? new Date(Date.now() + 3 * 3600 * 1000).toISOString() : null,
+      ttlMinutes: 180,
+      ...(message ? { reason: 'MEMBRESIA_VENCIDA', message } : {}),
+    },
+  });
+}
+
 describe('Modo Recepción / Kiosco Aislado con PIN — SEM', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -76,54 +120,142 @@ describe('Modo Recepción / Kiosco Aislado con PIN — SEM', () => {
     expect(screen.getByText('Contenido Gerencial Autorizado')).toBeInTheDocument();
   });
 
-  test('RecepcionKioscoPagina muestra aislamiento, QR de Entrada, Slot Biométrico, semáforo 3 estados y acciones manuales', async () => {
+  test('RecepcionKioscoPagina valida check-in real por cédula, muestra semáforos y rechaza QR inválido sin identidades simuladas', async () => {
     const user = userEvent.setup();
-    const { container } = renderRecepcion(<RecepcionKioscoPagina />);
+    const fetchOriginal = global.fetch;
+    global.fetch = jest.fn((url, opciones) => {
+      const ruta = String(url);
+      if (ruta.includes('/api/v1/reception/check-in') && opciones?.method === 'POST') {
+        const body = JSON.parse(opciones.body);
+        if (body.method === 'national_id' && body.nationalId === '1-1452-0891') {
+          return respuestaCheckIn({
+            fullName: 'Camila Rojas Méndez',
+            nationalId: '1-1452-0891',
+            semaphore: 'green',
+          });
+        }
+        if (body.method === 'national_id' && body.nationalId === '1-1620-0442') {
+          return respuestaCheckIn({
+            fullName: 'Diego Vargas Mora',
+            nationalId: '1-1620-0442',
+            semaphore: 'amber_grace',
+            graceDaysRemaining: 2,
+          });
+        }
+        if (body.method === 'national_id' && body.nationalId === '2-0745-0118') {
+          return respuestaCheckIn({
+            fullName: 'Sofía Chacón Quesada',
+            nationalId: '2-0745-0118',
+            semaphore: 'terracotta_overdue',
+            entryGranted: false,
+            graceDaysRemaining: 0,
+            message: 'La membresía está vencida. Registra el pago o autoriza un pase por hoy.',
+          });
+        }
+        return crearRespuestaJson(
+          { error: { codigo: 'QR_EXPIRADO_O_INVALIDO', mensaje: 'QR inválido o expirado.' } },
+          422,
+        );
+      }
+      if (ruta.includes('/api/v1/reception/day-pass') && opciones?.method === 'POST') {
+        return crearRespuestaJson({ dato: { id: 'day-pass-1' } }, 201);
+      }
+      return crearRespuestaJson({ dato: {} }, 200);
+    });
 
-    // Aislamiento: sin denuncias anónimas
-    expect(screen.queryByText(/Denuncias anónimas/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Modo Kiosco Aislado/i)).toBeInTheDocument();
+    try {
+      const { container } = renderRecepcion(<RecepcionKioscoPagina />);
 
-    // Diferenciación QR Entrada vs QR PWA y adaptador biométrico v1.0
-    expect(screen.getByText(/distinto del QR de Acceso a la PWA/i)).toBeInTheDocument();
-    expect(screen.getByText(/Adaptador preparado — sin SDK físico en v1\.0/i)).toBeInTheDocument();
+      // Aislamiento: sin denuncias anónimas y sin botones de simulación falsa
+      expect(screen.queryByText(/Denuncias anónimas/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/Modo Kiosco Aislado/i)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Simular QR Verde/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Simular QR Ámbar/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Simular QR Terracota/i })).not.toBeInTheDocument();
+      expect(screen.getByText(/distinto del QR de Acceso a la PWA/i)).toBeInTheDocument();
+      expect(screen.getByText(/Adaptador preparado — sin SDK físico en v1\.0/i)).toBeInTheDocument();
 
-    // 1. Semáforo Verde
-    await user.click(screen.getByRole('button', { name: /Simular QR Verde/i }));
-    expect(screen.getByAltText(/Foto oficial de Camila Rojas Méndez/i)).toBeInTheDocument();
-    expect(screen.getByText(/Al día · Acceso concedido/i)).toBeInTheDocument();
-    expect(screen.getByText(/Pre-cargando animaciones de rutina de hoy/i)).toBeInTheDocument();
+      // 1. Semáforo Verde real por cédula
+      await user.type(
+        screen.getByRole('textbox', { name: /Búsqueda rápida por cédula/i }),
+        '1-1452-0891',
+      );
+      await user.click(screen.getByRole('button', { name: /Verificar cédula/i }));
+      expect(await screen.findByRole('heading', { name: /Camila Rojas Méndez/i })).toBeInTheDocument();
+      expect(screen.getByText(/Al día · Acceso concedido/i)).toBeInTheDocument();
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/reception/check-in'),
+        expect.objectContaining({ method: 'POST' }),
+      );
 
-    // Pausar cuenta regresiva de 4 s
-    await user.click(screen.getByRole('button', { name: /Pausar verificación/i }));
-    expect(screen.getByText(/Verificación pausada/i)).toBeInTheDocument();
+      // Pausar cuenta regresiva de 4 s
+      await user.click(screen.getByRole('button', { name: /Pausar verificación/i }));
+      expect(screen.getByText(/Verificación pausada/i)).toBeInTheDocument();
 
-    // 2. Semáforo Ámbar
-    await user.click(screen.getByRole('button', { name: /Simular QR Ámbar/i }));
-    expect(screen.getByText(/Días de gracia \(2 de 3\)/i)).toBeInTheDocument();
+      // 2. Semáforo Ámbar
+      await user.type(screen.getByRole('textbox', { name: /Búsqueda rápida por cédula/i }), '1-1620-0442');
+      await user.click(screen.getByRole('button', { name: /Verificar cédula/i }));
+      expect(await screen.findByRole('heading', { name: /Diego Vargas Mora/i })).toBeInTheDocument();
+      expect(screen.getByText(/Días de gracia \(2 de 3\)/i)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /Pausar verificación/i }));
 
-    // 3. Semáforo Terracota con botones manuales
-    await user.click(screen.getByRole('button', { name: /Simular QR Terracota/i }));
-    expect(screen.getByText(/Membresía vencida/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Registrar pago manual/i })).toBeInTheDocument();
+      // 3. Semáforo Terracota: no registra ingreso y ofrece acciones manuales
+      await user.type(screen.getByRole('textbox', { name: /Búsqueda rápida por cédula/i }), '2-0745-0118');
+      await user.click(screen.getByRole('button', { name: /Verificar cédula/i }));
+      expect(await screen.findByRole('heading', { name: /Sofía Chacón Quesada/i })).toBeInTheDocument();
+      expect(screen.getByText(/Membresía vencida/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Registrar pago manual/i })).toBeInTheDocument();
 
-    const btnPase = screen.getByRole('button', { name: /Autorizar pase por hoy/i });
-    await user.click(btnPase);
-    expect(screen.getByRole('status')).toHaveTextContent(/Pase por hoy autorizado/i);
+      await user.click(screen.getByRole('button', { name: /Autorizar pase por hoy/i }));
+      expect(await screen.findByRole('status')).toHaveTextContent(/Pase por hoy autorizado/i);
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/reception/day-pass'),
+        expect.objectContaining({ method: 'POST' }),
+      );
 
-    // Cambio real a EN
-    await user.click(screen.getByRole('button', { name: /^EN\b/i }));
-    expect(screen.getByText(/Isolated Kiosk Mode/i)).toBeInTheDocument();
-    expect(screen.getByText(/Adapter ready — no physical SDK in v1\.0/i)).toBeInTheDocument();
+      // 4. Código que no es QR HMAC ni cédula: error claro sin llamada al backend
+      const llamadasPrevias = global.fetch.mock.calls.length;
+      await user.type(
+        screen.getByRole('textbox', { name: /Código QR de entrada manual/i }),
+        'CODIGO-QR-FALSO',
+      );
+      await user.click(screen.getByRole('button', { name: /Validar QR/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Código QR inválido/i);
+      expect(global.fetch.mock.calls.length).toBe(llamadasPrevias);
 
-    expect(await axe(container)).toHaveNoViolations();
+      expect(await axe(container)).toHaveNoViolations();
+    } finally {
+      global.fetch = fetchOriginal;
+    }
   });
 
-  test('QrEntradaRotativo renderiza QR rotativo diferenciado y soporta 0 violaciones axe', async () => {
-    const { container } = renderRecepcion(<QrEntradaRotativo />);
+  test('QrEntradaRotativo solicita y muestra el token HMAC real del backend', async () => {
+    const fetchOriginal = global.fetch;
+    global.fetch = jest.fn(() =>
+      crearRespuestaJson({
+        dato: {
+          qrToken: 'sem_entry_v1.eyJ0IjoiZGVtbyJ9.firma-hmac',
+          expiresAt: new Date(Date.now() + 60 * 1000).toISOString(),
+          ttlSeconds: 60,
+          branchId: 'branch-1',
+        },
+      }),
+    );
 
-    expect(screen.getByText(/QR de Entrada \/ Asistencia/i)).toBeInTheDocument();
-    expect(screen.getByText(/Renueva en 60 s/i)).toBeInTheDocument();
-    expect(await axe(container)).toHaveNoViolations();
+    try {
+      const { container } = renderRecepcion(<QrEntradaRotativo />);
+
+      expect(screen.getByText(/QR de Entrada \/ Asistencia/i)).toBeInTheDocument();
+      expect(await screen.findByText(/sem_entry_v1\./i)).toBeInTheDocument();
+      expect(screen.getByText(/Renueva en 60 s/i)).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: /QR de Entrada \/ Asistencia/i })).toBeInTheDocument();
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/client/qr/entry'),
+        expect.objectContaining({ credentials: 'include' }),
+      );
+      expect(await axe(container)).toHaveNoViolations();
+    } finally {
+      global.fetch = fetchOriginal;
+    }
   });
 });

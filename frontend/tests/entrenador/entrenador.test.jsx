@@ -514,7 +514,7 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
     );
 
     expect(await screen.findByText(/Marcos Valverde/i)).toBeInTheDocument();
-    expect(screen.getByText(/Alerta determinista Día 21 \(\$0\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ausencia ≥ 3 sem/i)).toBeInTheDocument();
     expect(
       global.fetch.mock.calls.filter(([u]) => String(u).includes('/api/v1/trainer/inbox')).length,
     ).toBe(1);

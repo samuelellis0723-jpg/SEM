@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
+import { useSesionOpcional } from '../../contextos/SesionContexto.jsx';
 import { useEntrenamientoI18n } from '../../i18n/entrenamientoTextos.js';
 import {
   enviarFeedbackEmpresaCliente,
@@ -10,6 +11,8 @@ import { Boton } from '../ui/Boton.jsx';
 export function BuzonEmpresaForm() {
   const { idioma } = useI18n();
   const { tf } = useEntrenamientoI18n();
+  const sesion = useSesionOpcional();
+  const branchId = sesion?.entornoActivo?.branchId || undefined;
   const [tipo, setTipo] = useState('machine');
   const [mensaje, setMensaje] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -25,13 +28,14 @@ export function BuzonEmpresaForm() {
     try {
       if (tipo === 'machine') {
         await reportarMaquinaCliente({
-          machineId: 'general',
-          branchId: 'default',
-          issueDescription: mensaje.trim(),
+          machineKey: 'general',
+          machineName: 'Reporte general de máquina',
+          description: mensaje.trim(),
+          branchId,
         });
       } else {
         await enviarFeedbackEmpresaCliente({
-          category: 'anonymous_conduct',
+          category: 'anonymous_conduct_report',
           isAnonymous: true,
           message: mensaje.trim(),
         });

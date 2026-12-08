@@ -86,15 +86,45 @@ const syncSessionBodySchema = z.object({
 const portabilityConsentSchema = z.object({
   consent: z.boolean(),
 });
+const absenceSchema = z.object({
+  reasonType: z.enum(['travel', 'illness', 'schedule', 'other']).optional(),
+  expectedDaysOff: z.coerce.number().int().min(1).max(90).optional(),
+});
 
-function createClientRouter({ biomechanicsService, routineService } = {}) {
+const trainerCallBodySchema = z.object({
+  sessionId: uuidLike.optional().nullable(),
+});
+
+function createClientRouter({
+  biomechanicsService,
+  routineService,
+  trainerService,
+  receptionService,
+} = {}) {
   const router = Router();
-  const controller = createClientController(biomechanicsService, routineService);
+  const controller = createClientController(
+    biomechanicsService,
+    routineService,
+    trainerService,
+    receptionService
+  );
 
   router.use(authenticate, requireRoles('client'));
 
   router.get('/home', controller.getHome);
   router.get('/events', controller.listEvents);
+
+  // Llamado en vivo al entrenador (cola FIFO de piso)
+  router.post(
+    '/trainer-calls',
+    validate({ body: trainerCallBodySchema }),
+    controller.createTrainerCall
+  );
+  router.get('/trainer-calls/active', controller.getActiveTrainerCall);
+  router.delete('/trainer-calls/:id', validate({ params: idParam }), controller.cancelTrainerCall);
+
+  // QR rotativo real de Entrada / Asistencia (HMAC, ventana de 60 s)
+  router.get('/qr/entry', controller.getEntryQr);
   router.get('/workouts/today', controller.getTodayWorkout);
   router.post(
     '/workouts/sessions/start',
@@ -135,6 +165,7 @@ function createClientRouter({ biomechanicsService, routineService } = {}) {
 
   // Progreso del cliente (lista blanca sin notas privadas) + consentimiento portabilidad
   router.get('/progress', controller.getProgress);
+  router.post('/absences', validate({ body: absenceSchema }), controller.reportAbsence);
   router.patch(
     '/portability-consent',
     validate({ body: portabilityConsentSchema }),

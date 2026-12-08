@@ -16,6 +16,26 @@ const noteParams = z.object({ clientId: uuidLike, noteId: uuidLike });
 const idParam = z.object({ id: uuidLike });
 const mesocycleIdParam = z.object({ mesocycleId: uuidLike });
 const mesocycleWeekParams = z.object({ mesocycleId: uuidLike, weekId: uuidLike });
+const createTrainerClientSchema = z.object({
+  fullName: z.string().trim().min(2, 'Nombre completo requerido').max(150),
+  email: z.string().trim().email('Correo inválido').optional().or(z.literal('')),
+  username: z.string().trim().max(150).optional(),
+  contact: z.string().trim().max(150).optional(),
+  phone: z.string().trim().max(40).optional(),
+  cedula: z.string().trim().max(50).optional(),
+  nationalId: z.string().trim().max(50).optional(),
+  primaryGoal: z.string().trim().max(500).optional(),
+  goalText: z.string().trim().max(500).optional(),
+  temporaryPassword: z.string().trim().min(6).max(100).optional(),
+}).passthrough();
+
+const appointmentSchema = z.object({
+  clientProfileId: uuidLike,
+  appointmentType: z.enum(['initial_evaluation', 'cycle_reevaluation', 'pr_test', 'virtual_checkin']).optional(),
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime(),
+  notes: z.string().max(2000).optional(),
+});
 const mesocycleDayParams = z.object({ mesocycleId: uuidLike, dayId: uuidLike });
 
 const releaseQueueSchema = z
@@ -212,6 +232,12 @@ function createTrainerRouter({ biomechanicsService, routineService, trainerServi
   );
   router.get('/floor/live', requireRoles('trainer', 'company_admin'), controller.getLiveFloor);
   router.get('/clients', requireRoles('trainer', 'company_admin'), controller.listClients);
+  router.post(
+    '/clients',
+    requireRoles('trainer', 'company_admin'),
+    validate({ body: createTrainerClientSchema }),
+    controller.createClient
+  );
   router.get(
     '/clients/:clientId/profile',
     requireRoles('trainer', 'company_admin'),
@@ -220,6 +246,7 @@ function createTrainerRouter({ biomechanicsService, routineService, trainerServi
   );
   router.get('/inbox', requireRoles('trainer', 'company_admin'), controller.getInbox);
   router.get('/appointments', requireRoles('trainer', 'company_admin'), controller.listAppointments);
+  router.post('/appointments', requireRoles('trainer', 'company_admin'), validate({ body: appointmentSchema }), controller.createAppointment);
 
   // Notas privadas del entrenador (estrictamente solo trainer titular; 403 a todos los demás)
   router.get(

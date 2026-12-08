@@ -123,6 +123,27 @@
   }
 }
 
+@media (max-width: 768px) {
+  .fitt-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .stat-grid,
+  .meso-grid {
+    grid-template-columns: 1fr;
+  }
+  .fitt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sem-entrenador-piso,
+  .sem-entrenador-piso main {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+}
+
 /* Hanko Stamps */
 .stamp-terracotta {
   display: inline-flex;

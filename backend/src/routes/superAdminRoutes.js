@@ -9,7 +9,15 @@ const uuidLike = z
   .string()
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'UUID inválido');
 
+const tenantIdOrSlugLike = z
+  .string()
+  .trim()
+  .min(2, 'Identificador de tenant inválido')
+  .max(80)
+  .regex(/^[a-z0-9-]+$/i, 'UUID o slug inválido');
+
 const idParamSchema = z.object({ id: uuidLike });
+const tenantParamSchema = z.object({ id: tenantIdOrSlugLike });
 
 const conciergeStatusBodySchema = z.object({
   status: z.enum(['pending', 'contacting', 'brand_configuring', 'approved', 'rejected']),
@@ -78,23 +86,23 @@ function createSuperAdminRouter({ superAdminService } = {}) {
 
   router.post(
     '/tenants/:id/brand/preview',
-    validate({ params: idParamSchema, body: brandPreviewBodySchema }),
+    validate({ params: tenantParamSchema, body: brandPreviewBodySchema }),
     controller.previewTenantBrand
   );
   router.put(
     '/tenants/:id/brand',
-    validate({ params: idParamSchema, body: brandUpdateBodySchema }),
+    validate({ params: tenantParamSchema, body: brandUpdateBodySchema }),
     controller.updateTenantBrand
   );
 
   router.post(
     '/tenants/:id/approve',
-    validate({ params: idParamSchema }),
+    validate({ params: tenantParamSchema }),
     controller.approveTenant
   );
   router.patch(
     '/tenants/:id/status',
-    validate({ params: idParamSchema, body: tenantStatusBodySchema }),
+    validate({ params: tenantParamSchema, body: tenantStatusBodySchema }),
     controller.updateTenantStatus
   );
   router.get('/tenants', controller.listTenants);

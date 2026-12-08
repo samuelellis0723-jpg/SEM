@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -114,6 +115,14 @@ function createApp(config = env, deps = {}) {
       mockAiMode: Boolean(config.MOCK_AI_MODE),
     });
   });
+
+  app.use(
+    '/icons',
+    express.static(path.resolve(__dirname, '../../frontend/public/icons'), {
+      maxAge: '1d',
+      immutable: false,
+    })
+  );
 
   const publicController = createPublicController(deps.superAdminService);
   app.get(

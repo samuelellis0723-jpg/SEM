@@ -268,13 +268,34 @@ function createPgSuperAdminRepository() {
         }
         const { rows } = await client.query(
           `SELECT t.id, t.slug, t.name, t.tenant_type, t.status, t.currency, t.grace_days,
-                  t.client_quota, t.branch_quota, t.wcag_contrast_ratio, t.brand_theme_mode,
-                  t.brand_locked, t.created_at,
+                  t.client_quota, t.branch_quota, t.brand_tokens_json, t.wcag_contrast_ratio,
+                  t.brand_theme_mode, t.brand_locked, t.created_at,
+                  COALESCE(br.cnt, 0)::int AS branches_count,
+                  COALESCE(tr.cnt, 0)::int AS trainers_count,
+                  COALESCE(cl.cnt, 0)::int AS clients_count,
                   COALESCE(ai.total_requests, 0)::int AS ai_total_requests,
                   COALESCE(ai.total_input_tokens, 0)::bigint AS ai_input_tokens,
                   COALESCE(ai.total_output_tokens, 0)::bigint AS ai_output_tokens,
                   COALESCE(ai.total_cost_usd, 0)::numeric(10,6) AS ai_estimated_cost_usd
              FROM public.tenants t
+             LEFT JOIN (
+               SELECT tenant_id, COUNT(*) AS cnt
+                 FROM public.branches
+                WHERE deleted_at IS NULL
+                GROUP BY tenant_id
+             ) br ON br.tenant_id = t.id
+             LEFT JOIN (
+               SELECT tenant_id, COUNT(*) AS cnt
+                 FROM public.tenant_memberships
+                WHERE role = 'trainer' AND status = 'active'
+                GROUP BY tenant_id
+             ) tr ON tr.tenant_id = t.id
+             LEFT JOIN (
+               SELECT tenant_id, COUNT(*) AS cnt
+                 FROM public.tenant_memberships
+                WHERE role = 'client' AND status = 'active'
+                GROUP BY tenant_id
+             ) cl ON cl.tenant_id = t.id
              LEFT JOIN (
                SELECT tenant_id,
                       COUNT(*) AS total_requests,
@@ -489,8 +510,31 @@ function createSuperAdminService({
   }
 
   // --- Super-Admin ---
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  async function findTenantByIdOrSlug(ctx, tenantIdOrSlug) {
+    if (UUID_RE.test(String(tenantIdOrSlug || ''))) {
+      return repo.findTenantById(ctx, tenantIdOrSlug);
+    }
+    if (typeof repo.findTenantBySlug === 'function') {
+      return repo.findTenantBySlug(String(tenantIdOrSlug || '').trim().toLowerCase());
+    }
+    return repo.findTenantById(ctx, tenantIdOrSlug);
+  }
+
   async function listConciergeRequests({ auth, status, requestType, limit }) {
-    return repo.listConciergeRequests(superAdminCtx(auth), { status, requestType, limit });
+    const rows = await repo.listConciergeRequests(superAdminCtx(auth), { status, requestType, limit });
+    return rows.map((row) => ({
+      ...row,
+      businessName: row.organization_name || row.businessName || row.contact_name || 'Solicitud SEM',
+      contactName: row.contact_name || row.contactName || '',
+      email: row.contact_email || row.email || '',
+      phoneWhatsapp: row.contact_phone || row.phoneWhatsapp || '',
+      branchesCount: row.estimated_branches ?? row.branchesCount ?? 1,
+      estimatedClients: row.estimated_clients ?? row.estimatedClients ?? null,
+      tenantId: row.created_tenant_id || row.tenantId || null,
+      applicantType: row.request_type === 'independent_trainer' ? 'independent' : 'gym',
+    }));
   }
 
   async function updateConciergeStatus({ auth, id, status, notes }) {
@@ -532,7 +576,7 @@ function createSuperAdminService({
 
   async function previewTenantBrand({ auth, tenantId, primaryHex, themeMode = 'light', autoAdjust = true }) {
     const ctx = superAdminCtx(auth);
-    const tenant = await repo.findTenantById(ctx, tenantId);
+    const tenant = await findTenantByIdOrSlug(ctx, tenantId);
     if (!tenant) {
       throw new ErrorAplicacion({
         statusCode: 404,
@@ -597,7 +641,7 @@ function createSuperAdminService({
     }
 
     const updated = await repo.updateTenantBrand(superAdminCtx(auth), {
-      tenantId,
+      tenantId: preview.tenantId,
       brandTokensJson: {
         ...preview.tokens,
         ...brandMath.SEMANTIC_COLORS,
@@ -679,28 +723,45 @@ function createSuperAdminService({
 
   async function listTenants({ auth, status, tenantType }) {
     const rows = await repo.listTenantsWithAiUsage(superAdminCtx(auth), { status, tenantType });
-    return rows.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      name: row.name,
-      tenantType: row.tenant_type || row.tenantType,
-      status: row.status,
-      currency: row.currency,
-      graceDays: row.grace_days ?? row.graceDays,
-      clientQuota: row.client_quota ?? row.clientQuota ?? null,
-      branchQuota: row.branch_quota ?? row.branchQuota ?? 1,
-      wcagContrastRatio: Number(row.wcag_contrast_ratio ?? row.wcagContrastRatio ?? 4.5),
-      brandThemeMode: row.brand_theme_mode || row.brandThemeMode || 'light',
-      brandLocked: Boolean(row.brand_locked ?? true),
-      aiUsage: {
-        totalRequests: Number(row.ai_total_requests ?? row.aiUsage?.totalRequests ?? 0),
-        inputTokens: Number(row.ai_input_tokens ?? row.aiUsage?.inputTokens ?? 0),
-        outputTokens: Number(row.ai_output_tokens ?? row.aiUsage?.outputTokens ?? 0),
-        estimatedCostUsd: Number(row.ai_estimated_cost_usd ?? row.aiUsage?.estimatedCostUsd ?? 0),
+    return rows.map((row) => {
+      const totalRequests = Number(row.ai_total_requests ?? row.aiUsage?.totalRequests ?? 0);
+      const branchesCount = Number(row.branches_count ?? row.branchesCount ?? row.branch_quota ?? 1);
+      const trainersCount = Number(row.trainers_count ?? row.trainersCount ?? 0);
+      const clientsCount = Number(row.clients_count ?? row.clientsCount ?? 0);
+      const isFlagship = Boolean(row.slug === 'sem-flagship' || row.isFlagship);
+      return {
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        tenantType: row.tenant_type || row.tenantType,
+        status: row.status,
+        currency: row.currency,
+        graceDays: row.grace_days ?? row.graceDays,
+        clientQuota: row.client_quota ?? row.clientQuota ?? null,
+        branchQuota: row.branch_quota ?? row.branchQuota ?? 1,
+        branchesCount,
+        trainersCount,
+        clientsCount,
+        isFlagship,
+        customBrandEnabled: !isFlagship && Boolean(row.brand_tokens_json),
+        brandTokens: row.brand_tokens_json || row.brandTokens || null,
+        wcagContrastRatio: Number(row.wcag_contrast_ratio ?? row.wcagContrastRatio ?? 4.5),
+        brandThemeMode: row.brand_theme_mode || row.brandThemeMode || 'light',
+        brandLocked: Boolean(row.brand_locked ?? true),
+        aiQuota: {
+          usedRequests: totalRequests,
+          monthlyRequestLimit: 100,
+        },
+        aiUsage: {
+          totalRequests,
+          inputTokens: Number(row.ai_input_tokens ?? row.aiUsage?.inputTokens ?? 0),
+          outputTokens: Number(row.ai_output_tokens ?? row.aiUsage?.outputTokens ?? 0),
+          estimatedCostUsd: Number(row.ai_estimated_cost_usd ?? row.aiUsage?.estimatedCostUsd ?? 0),
+          paymentsAiCostUsd: 0,
+        },
         paymentsAiCostUsd: 0,
-      },
-      paymentsAiCostUsd: 0,
-    }));
+      };
+    });
   }
 
   async function listAnimationRequests({ auth, status }) {

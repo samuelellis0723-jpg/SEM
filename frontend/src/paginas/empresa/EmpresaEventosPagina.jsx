@@ -1,35 +1,118 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
+import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
+import {
+  crearEventoEmpresa,
+  listarEventosEmpresa,
+} from '../../servicios/operacionServicio.js';
 
-const EVENTOS_DEFAULT = [
-  {
-    id: 'ev-1',
-    titulo: 'Clínica de técnica de sentadilla',
-    categoria: 'Evento',
-    fecha: '2026-12-14 · 09:00',
-    alcance: 'Todas las sedes',
-    descripcion: 'Sesión práctica guiada por entrenadores de planta para perfeccionar profundidad y braceo.',
-  },
-];
+const ES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const CATEGORIA_A_BACKEND = {
+  Evento: 'event',
+  Reto: 'challenge',
+  Horario: 'schedule_notice',
+  Promo: 'promo',
+};
+
+const CATEGORIA_DESDE_BACKEND = {
+  event: 'Evento',
+  challenge: 'Reto',
+  schedule_notice: 'Horario',
+  promo: 'Promo',
+};
+
+function formatearFechaEvento(valor) {
+  const texto = String(valor || '');
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(texto);
+  if (!match) return texto || '—';
+  const [, anio, mes, dia, hora = '09', minuto = '00'] = match;
+  return `${anio}-${mes}-${dia} · ${hora}:${minuto}`;
+}
+
+function mapearEvento(raw, sedes) {
+  const branchId = raw.branch_id || raw.branchId || null;
+  const evento = {
+    id: raw.id,
+    titulo: raw.title || raw.titulo || 'Evento SEM',
+    categoria:
+      CATEGORIA_DESDE_BACKEND[raw.event_type || raw.eventType] ||
+      raw.event_type ||
+      raw.eventType ||
+      'Evento',
+    fecha: formatearFechaEvento(raw.starts_at || raw.startsAt),
+    descripcion: raw.description || raw.descripcion || '',
+    alcance:
+      branchId && sedes.length > 0
+        ? sedes.find((s) => String(s.id) === String(branchId))?.nombre || '—'
+        : 'Todas las sedes',
+    eventType: raw.event_type || raw.eventType || 'event',
+    startsAt: raw.starts_at || raw.startsAt,
+    endsAt: raw.ends_at || raw.endsAt || null,
+    branchId,
+  };
+  return evento;
+}
 
 export function EmpresaEventosPagina({
   estadoVista = 'success',
-  eventosIniciales = EVENTOS_DEFAULT,
+  eventosIniciales,
   alReintentar,
 }) {
   const { te } = useEmpresaI18n();
   const contexto = useOutletContext?.() || {};
-  const sedes = contexto.sedes || [];
+  const sedesContexto = contexto.sedes;
+  const sedes = useMemo(
+    () => (Array.isArray(sedesContexto) ? sedesContexto : []),
+    [sedesContexto],
+  );
+  const sedeActivaId = contexto.sedeActivaId;
 
-  const [eventos, setEventos] = useState(eventosIniciales);
+  const [eventos, setEventos] = useState(eventosIniciales || []);
+  const [estadoCarga, setEstadoCarga] = useState(
+    estadoVista === 'loading' ? 'loading' : 'success',
+  );
+  const [errorCarga, setErrorCarga] = useState(estadoVista === 'error');
+  const [publicando, setPublicando] = useState(false);
+  const [errorPublicacion, setErrorPublicacion] = useState('');
+
   const [titulo, setTitulo] = useState('');
   const [categoria, setCategoria] = useState('Evento');
   const [fecha, setFecha] = useState('2026-12-20');
   const [alcance, setAlcance] = useState('todas');
   const [descripcion, setDescripcion] = useState('');
 
-  if (estadoVista === 'loading') {
+  const cargarEventos = useCallback(
+    async (signal) => {
+      const query = ES_UUID_RE.test(String(sedeActivaId || '')) ? { branchId: sedeActivaId } : {};
+      setEstadoCarga('loading');
+      setErrorCarga(false);
+      try {
+        const respuesta = await listarEventosEmpresa(query, { signal });
+        setEventos(
+          extraerListaRespuesta(respuesta, ['events', 'items']).map((item) =>
+            mapearEvento(item, sedes),
+          ),
+        );
+        setEstadoCarga('success');
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        setErrorCarga(true);
+        setEstadoCarga('error');
+      }
+    },
+    [sedeActivaId, sedes],
+  );
+
+  useEffect(() => {
+    if (eventosIniciales) return undefined;
+    const controlador = new AbortController();
+    cargarEventos(controlador.signal);
+    return () => controlador.abort();
+  }, [cargarEventos, eventosIniciales]);
+
+  if (estadoVista === 'loading' || estadoCarga === 'loading') {
     return (
       <section role="status" className="rounded-lg border border-line bg-surface p-8 text-center">
         <p className="text-sm text-muted">{te('comun.cargando')}</p>
@@ -37,14 +120,20 @@ export function EmpresaEventosPagina({
     );
   }
 
-  if (estadoVista === 'error') {
+  if (errorCarga) {
     return (
       <section role="alert" className="rounded-lg border border-clinical-red/40 bg-surface p-8 text-center">
         <h1 className="text-2xl text-ink">{te('comun.errorTitulo')}</h1>
         <p className="mt-2 text-sm text-muted">{te('comun.errorDescripcion')}</p>
         <button
           type="button"
-          onClick={() => alReintentar?.()}
+          onClick={() => {
+            if (alReintentar) {
+              alReintentar();
+              return;
+            }
+            cargarEventos();
+          }}
           className="mt-4 min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
         >
           {te('comun.reintentar')}
@@ -53,31 +142,44 @@ export function EmpresaEventosPagina({
     );
   }
 
-  function publicarEvento(e) {
-    e.preventDefault();
-    if (!titulo.trim()) return;
+  async function publicarEvento(evento) {
+    evento.preventDefault();
+    if (!titulo.trim() || !descripcion.trim()) return;
 
-    const nombreAlcance =
-      alcance === 'todas'
-        ? te('comun.todasLasSedes')
-        : sedes.find((s) => s.id === alcance)?.nombre || alcance;
-
-    setEventos((prev) => [
-      {
-        id: `ev-${Date.now()}`,
-        titulo: titulo.trim(),
-        categoria,
-        fecha,
-        alcance: nombreAlcance,
-        descripcion: descripcion.trim(),
-      },
-      ...prev,
-    ]);
-    setTitulo('');
-    setDescripcion('');
+    setPublicando(true);
+    setErrorPublicacion('');
+    try {
+      const branchId = ES_UUID_RE.test(String(alcance)) ? alcance : null;
+      const resp = await crearEventoEmpresa({
+        title: titulo.trim(),
+        description: descripcion.trim(),
+        eventType: CATEGORIA_A_BACKEND[categoria] || 'event',
+        startsAt: `${fecha}T09:00:00.000Z`,
+        endsAt: null,
+        branchId,
+      });
+      const creado = resp?.dato || resp;
+      if (creado?.id) {
+        setEventos((prev) => [mapearEvento(creado, sedes), ...prev]);
+      } else {
+        await cargarEventos();
+      }
+      setTitulo('');
+      setDescripcion('');
+    } catch (err) {
+      setErrorPublicacion(
+        err?.mensaje || 'No se pudo publicar el evento. Intenta nuevamente.',
+      );
+    } finally {
+      setPublicando(false);
+    }
   }
 
   const listaVisible = estadoVista === 'empty' ? [] : eventos;
+  const nombreAlcance =
+    alcance === 'todas'
+      ? te('comun.todasLasSedes')
+      : sedes.find((s) => s.id === alcance)?.nombre || alcance;
 
   return (
     <div className="space-y-6">
@@ -174,13 +276,21 @@ export function EmpresaEventosPagina({
                 rows={3}
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value)}
+                required
                 className="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
               />
             </div>
 
+            {errorPublicacion ? (
+              <p role="alert" className="text-xs font-medium text-clinical-red">
+                {errorPublicacion}
+              </p>
+            ) : null}
+
             <button
               type="submit"
-              className="min-h-[44px] cursor-pointer rounded-xl bg-ink px-5 py-2 text-sm font-semibold text-paper transition hover:bg-ink/90"
+              disabled={publicando}
+              className="min-h-[44px] cursor-pointer rounded-xl bg-ink px-5 py-2 text-sm font-semibold text-paper transition hover:bg-ink/90 disabled:opacity-60"
             >
               {te('eventos.publicarBtn')}
             </button>
@@ -202,7 +312,9 @@ export function EmpresaEventosPagina({
             <h3 className="mt-2 text-lg text-ink">
               {titulo.trim() || te('eventos.campoTitulo')}
             </h3>
-            <p className="sem-tabular mt-1 text-xs text-muted">{fecha}</p>
+            <p className="sem-tabular mt-1 text-xs text-muted">
+              {fecha} · {nombreAlcance}
+            </p>
             <p className="mt-2 text-sm text-muted">
               {descripcion.trim() || te('eventos.campoDescripcion')}
             </p>
@@ -228,6 +340,7 @@ export function EmpresaEventosPagina({
                   <span className="sem-tabular text-xs text-muted">{ev.fecha}</span>
                 </div>
                 <h3 className="mt-1 text-lg text-ink">{ev.titulo}</h3>
+                <p className="mt-1 text-xs text-muted">{ev.alcance}</p>
                 <p className="mt-2 text-sm text-muted">{ev.descripcion}</p>
               </article>
             ))}

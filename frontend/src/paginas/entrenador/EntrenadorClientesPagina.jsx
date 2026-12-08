@@ -197,7 +197,7 @@ export function EntrenadorClientesPagina() {
       if (filtroAplicado === 'pending' && !metaEstado.porAprobar) {
         return false;
       }
-      if (filtroAplicado === 'expiring' && !metaEstado.finCiclo) return false;
+      if (filtroAplicado === 'expiring' && (metaEstado.esDiaCero || !metaEstado.finCiclo)) return false;
 
       if (!q) return true;
       const nombre = String(cli.fullName || cli.name || cli.clientName || '').toLowerCase();

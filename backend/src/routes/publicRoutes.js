@@ -5,7 +5,23 @@ const { validate } = require('../middlewares/validate');
 const { createRateLimiter } = require('../middlewares/rateLimit');
 const { createPublicController } = require('../controllers/publicController');
 
-const conciergeRequestBodySchema = z.object({
+const conciergeRequestBodySchema = z.preprocess((raw) => {
+  if (!raw || typeof raw !== 'object') return raw;
+  const applicantType = String(raw.applicantType || '').trim().toLowerCase();
+  const mappedRequestType =
+    raw.requestType ||
+    (applicantType === 'independent' || applicantType === 'trainer'
+      ? 'independent_trainer'
+      : 'gym_b2b');
+  return {
+    ...raw,
+    requestType: mappedRequestType,
+    contactEmail: raw.contactEmail ?? raw.email,
+    contactPhone: raw.contactPhone ?? raw.phoneWhatsapp ?? raw.phone,
+    organizationName: raw.organizationName ?? raw.businessName,
+    estimatedBranches: raw.estimatedBranches ?? raw.branchesCount,
+  };
+}, z.object({
   requestType: z.enum(['gym_b2b', 'independent_trainer']).default('gym_b2b'),
   contactName: z.string().trim().min(2, 'Nombre de contacto requerido').max(150),
   contactEmail: z.string().trim().email('Correo electrónico inválido'),
@@ -14,7 +30,7 @@ const conciergeRequestBodySchema = z.object({
   estimatedBranches: z.coerce.number().int().min(1).max(200).optional().default(1),
   estimatedClients: z.coerce.number().int().min(0).max(500000).optional(),
   notes: z.string().trim().max(2000).optional(),
-});
+}));
 
 const slugParamsSchema = z.object({
   slug: z

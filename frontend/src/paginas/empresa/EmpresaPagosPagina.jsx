@@ -1,79 +1,149 @@
-import { useId, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
+import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
+import {
+  anularPagoManual,
+  listarMiembros,
+  listarPagos,
+  registrarPagoManual,
+} from '../../servicios/operacionServicio.js';
 
-const PAGOS_DEFAULT = [
-  {
-    id: 'p-1',
-    fecha: '2026-12-03',
-    cliente: 'Camila Rojas Méndez',
-    cedula: '1-1452-0891',
-    metodo: 'SINPE',
-    referencia: 'SNP-449012',
-    montoCrc: 35000,
-    montoUsd: 68,
-    estado: 'al_dia',
-    diasGracia: 3,
-    anulado: false,
-  },
-  {
-    id: 'p-2',
-    fecha: '2026-12-01',
-    cliente: 'Diego Vargas Mora',
-    cedula: '1-1620-0442',
-    metodo: 'Transferencia',
-    referencia: 'TRF-881204',
-    montoCrc: 35000,
-    montoUsd: 68,
-    estado: 'gracia',
-    diasGracia: 2,
-    anulado: false,
-  },
-  {
-    id: 'p-3',
-    fecha: '2026-11-18',
-    cliente: 'Sofía Chacón Quesada',
-    cedula: '2-0745-0118',
-    metodo: 'Efectivo',
-    referencia: 'EFE-102933',
-    montoCrc: 32000,
-    montoUsd: 62,
-    estado: 'vencido',
-    diasGracia: 1,
-    anulado: false,
-  },
-];
+const ES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const ESTADO_PAGO = {
+  paid: 'al_dia',
+  day_pass_authorized: 'al_dia',
+  in_grace: 'gracia',
+  overdue: 'vencido',
+  voided: 'anulado',
+};
+
+function fechaIsoHoy() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function sumarDias(fecha, dias) {
+  const base = new Date(`${fecha}T00:00:00.000Z`);
+  base.setUTCDate(base.getUTCDate() + dias);
+  return base.toISOString().slice(0, 10);
+}
+
+function mapearPago(raw, mapaMiembros) {
+  const cliente = mapaMiembros.get(String(raw.client_profile_id || raw.clientProfileId || ''));
+  return {
+    id: raw.id,
+    fecha: String(raw.paid_at || raw.created_at || raw.period_start || '').slice(0, 10) || '—',
+    cliente: cliente?.nombre || 'Cliente SEM',
+    cedula: cliente?.cedula || '—',
+    clientProfileId: raw.client_profile_id || raw.clientProfileId,
+    metodo: raw.payment_method || raw.paymentMethod || 'other',
+    referencia: raw.reference_code || raw.referenceCode || '—',
+    monto: Number(raw.amount ?? 0),
+    moneda: raw.currency || 'CRC',
+    estado: ESTADO_PAGO[raw.status] || raw.status || 'al_dia',
+    diasGracia: Number(raw.grace_days_override ?? raw.graceDaysOverride ?? 3),
+    periodoInicio: raw.period_start || raw.periodStart || null,
+    periodoFin: raw.period_end || raw.periodEnd || null,
+    anulado: raw.status === 'voided',
+  };
+}
 
 /**
  * Control 100 % manual de pagos SIN IA (cero OCR, cero lectura automática).
  */
 export function EmpresaPagosPagina({
   estadoVista = 'success',
-  pagosIniciales = PAGOS_DEFAULT,
+  pagosIniciales,
   monedaProp,
   alReintentar,
 }) {
   const { te } = useEmpresaI18n();
   const contexto = useOutletContext?.() || {};
+  const sedeActivaId = contexto.sedeActivaId;
   const [monedaLocal, setMonedaLocal] = useState(monedaProp || contexto.moneda || 'CRC');
   const monedaActiva = monedaProp || contexto.moneda || monedaLocal;
 
   const busquedaId = useId();
-  const [pagos, setPagos] = useState(pagosIniciales);
+  const [pagosRaw, setPagosRaw] = useState(pagosIniciales || []);
+  const [miembrosRaw, setMiembrosRaw] = useState([]);
+  const [estadoCarga, setEstadoCarga] = useState(
+    estadoVista === 'loading' ? 'loading' : 'success',
+  );
+  const [errorCarga, setErrorCarga] = useState(estadoVista === 'error');
   const [filtroEstado, setFiltroEstado] = useState('todos');
   const [consulta, setConsulta] = useState('');
   const [mostrarModal, setMostrarModal] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [errorAccion, setErrorAccion] = useState('');
+  const [procesando, setProcesando] = useState(false);
 
-  const [cliente, setCliente] = useState('Sofía Chacón Quesada');
+  const [clienteId, setClienteId] = useState('');
   const [monto, setMonto] = useState('35000');
-  const [metodo, setMetodo] = useState('SINPE');
+  const [metodo, setMetodo] = useState('sinpe');
   const [referencia, setReferencia] = useState('');
   const [diasGracia, setDiasGracia] = useState('3');
-  const [vigencia, setVigencia] = useState('2027-01-04');
-  const [comprobante, setComprobante] = useState('');
+  const [periodoInicio, setPeriodoInicio] = useState(fechaIsoHoy());
+  const [periodoFin, setPeriodoFin] = useState(sumarDias(fechaIsoHoy(), 30));
 
-  if (estadoVista === 'loading') {
+  const cargarDatos = useCallback(
+    async (signal) => {
+      const query = ES_UUID_RE.test(String(sedeActivaId || '')) ? { branchId: sedeActivaId } : {};
+      setEstadoCarga('loading');
+      setErrorCarga(false);
+      try {
+        const [respPagos, respMiembros] = await Promise.all([
+          listarPagos(query, { signal }),
+          listarMiembros({}, { signal }).catch(() => null),
+        ]);
+        setPagosRaw(extraerListaRespuesta(respPagos, ['payments', 'items']));
+        setMiembrosRaw(
+          respMiembros ? extraerListaRespuesta(respMiembros, ['members', 'items']) : [],
+        );
+        setEstadoCarga('success');
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        setErrorCarga(true);
+        setEstadoCarga('error');
+      }
+    },
+    [sedeActivaId],
+  );
+
+  useEffect(() => {
+    if (pagosIniciales) return undefined;
+    const controlador = new AbortController();
+    cargarDatos(controlador.signal);
+    return () => controlador.abort();
+  }, [cargarDatos, pagosIniciales]);
+
+  const miembros = useMemo(
+    () =>
+      miembrosRaw.map((miembro) => ({
+        id: miembro.id,
+        nombre: miembro.fullName || miembro.nombre || 'Cliente SEM',
+        cedula: miembro.nationalId || miembro.national_id || '—',
+      })),
+    [miembrosRaw],
+  );
+
+  const mapaMiembros = useMemo(
+    () => new Map(miembros.map((m) => [String(m.id), m])),
+    [miembros],
+  );
+
+  const pagos = useMemo(
+    () => pagosRaw.map((pago) => mapearPago(pago, mapaMiembros)),
+    [pagosRaw, mapaMiembros],
+  );
+
+  useEffect(() => {
+    if (!clienteId && miembros[0]?.id) {
+      setClienteId(String(miembros[0].id));
+    }
+  }, [clienteId, miembros]);
+
+  if (estadoVista === 'loading' || estadoCarga === 'loading') {
     return (
       <section role="status" className="rounded-lg border border-line bg-surface p-8 text-center">
         <p className="text-sm text-muted">{te('comun.cargando')}</p>
@@ -81,14 +151,20 @@ export function EmpresaPagosPagina({
     );
   }
 
-  if (estadoVista === 'error') {
+  if (errorCarga) {
     return (
       <section role="alert" className="rounded-lg border border-clinical-red/40 bg-surface p-8 text-center">
         <h1 className="text-2xl text-ink">{te('comun.errorTitulo')}</h1>
         <p className="mt-2 text-sm text-muted">{te('comun.errorDescripcion')}</p>
         <button
           type="button"
-          onClick={() => alReintentar?.()}
+          onClick={() => {
+            if (alReintentar) {
+              alReintentar();
+              return;
+            }
+            cargarDatos();
+          }}
           className="mt-4 min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
         >
           {te('comun.reintentar')}
@@ -98,41 +174,66 @@ export function EmpresaPagosPagina({
   }
 
   function formatearMonto(pago) {
-    if (monedaActiva === 'USD') {
-      return `USD $${Number(pago.montoUsd).toLocaleString('en-US')}`;
+    const moneda = pago.moneda || monedaActiva;
+    if (moneda === 'USD') {
+      return `USD $${Number(pago.monto).toLocaleString('en-US')}`;
     }
-    return `CRC ₡${Number(pago.montoCrc).toLocaleString('es-CR')}`;
+    return `CRC ₡${Number(pago.monto).toLocaleString('es-CR')}`;
   }
 
-  function registrarPagoManual(evento) {
+  function etiquetaMetodo(valor) {
+    if (valor === 'sinpe') return te('pagos.metodoSinpe');
+    if (valor === 'transfer') return te('pagos.metodoTransferencia');
+    if (valor === 'cash') return te('pagos.metodoEfectivo');
+    if (valor === 'card') return te('pagos.metodoTarjeta');
+    if (valor === 'other') return 'Otro';
+    return valor || '—';
+  }
+
+  async function manejarRegistroPago(evento) {
     evento.preventDefault();
-    const valorNumerico = Number(monto) || 0;
-    const nuevoPago = {
-      id: `p-${Date.now()}`,
-      fecha: vigencia,
-      cliente: cliente.trim(),
-      cedula: '—',
-      metodo,
-      referencia: referencia.trim() || 'MANUAL',
-      montoCrc: monedaActiva === 'CRC' ? valorNumerico : Math.round(valorNumerico * 515),
-      montoUsd: monedaActiva === 'USD' ? valorNumerico : Math.round(valorNumerico / 515),
-      estado: 'al_dia',
-      diasGracia: Math.min(3, Math.max(1, Number(diasGracia) || 1)),
-      comprobante: comprobante.trim(),
-      anulado: false,
-    };
+    if (!clienteId) {
+      setErrorAccion(
+        'Selecciona un miembro registrado para asociar el pago manual.',
+      );
+      return;
+    }
 
-    setPagos((prev) => [nuevoPago, ...prev]);
-    setMostrarModal(false);
-    setReferencia('');
-    setComprobante('');
-    setFeedback(te('pagos.pagoRegistradoOk'));
+    setProcesando(true);
+    setErrorAccion('');
+    setFeedback('');
+    try {
+      await registrarPagoManual({
+        clientProfileId: clienteId,
+        amount: Number(monto) || 0,
+        currency: monedaActiva,
+        paymentMethod: metodo,
+        periodStart: periodoInicio,
+        periodEnd: periodoFin,
+        graceDaysOverride: Math.min(3, Math.max(1, Number(diasGracia) || 1)),
+        referenceCode: referencia.trim() || undefined,
+        recordType: 'membership',
+      });
+      await cargarDatos();
+      setMostrarModal(false);
+      setReferencia('');
+      setFeedback(te('pagos.pagoRegistradoOk'));
+    } catch (err) {
+      setErrorAccion(err?.mensaje || 'No se pudo registrar el pago manual.');
+    } finally {
+      setProcesando(false);
+    }
   }
 
-  function anularPago(id) {
-    setPagos((prev) =>
-      prev.map((pago) => (pago.id === id ? { ...pago, anulado: true } : pago)),
-    );
+  async function anularPago(id) {
+    setErrorAccion('');
+    try {
+      await anularPagoManual(id, { reason: te('pagos.motivoAnulacion') });
+      await cargarDatos();
+      setFeedback('Pago anulado correctamente.');
+    } catch (err) {
+      setErrorAccion(err?.mensaje || 'No se pudo anular el pago.');
+    }
   }
 
   const filtrados =
@@ -185,7 +286,10 @@ export function EmpresaPagosPagina({
 
           <button
             type="button"
-            onClick={() => setMostrarModal(true)}
+            onClick={() => {
+              setErrorAccion('');
+              setMostrarModal(true);
+            }}
             className="min-h-[44px] cursor-pointer rounded-xl bg-ink px-5 py-2 text-sm font-semibold text-paper transition hover:bg-ink/90"
           >
             {te('pagos.registrarBtn')}
@@ -203,6 +307,15 @@ export function EmpresaPagosPagina({
           className="rounded-md border border-olive/40 bg-olive/10 px-4 py-3 text-sm text-olive"
         >
           {feedback}
+        </p>
+      ) : null}
+
+      {errorAccion && !mostrarModal ? (
+        <p
+          role="alert"
+          className="rounded-md border border-clinical-red/40 bg-surface px-4 py-3 text-sm text-clinical-red"
+        >
+          {errorAccion}
         </p>
       ) : null}
 
@@ -271,7 +384,7 @@ export function EmpresaPagosPagina({
                       <span className="font-medium text-ink">{pago.cliente}</span>
                       <span className="block text-xs text-muted">{pago.referencia}</span>
                     </td>
-                    <td className="px-4 py-3 text-ink">{pago.metodo}</td>
+                    <td className="px-4 py-3 text-ink">{etiquetaMetodo(pago.metodo)}</td>
                     <td className="sem-tabular px-4 py-3 font-medium text-ink">
                       {formatearMonto(pago)}
                     </td>
@@ -330,19 +443,25 @@ export function EmpresaPagosPagina({
             </h2>
             <p className="mt-1 text-xs text-muted">{te('pagos.avisoSinIa')}</p>
 
-            <form onSubmit={registrarPagoManual} className="mt-4 space-y-3">
+            <form onSubmit={manejarRegistroPago} className="mt-4 space-y-3">
               <div>
                 <label htmlFor="pago-cliente" className="block text-xs text-muted">
                   {te('pagos.campoCliente')}
                 </label>
-                <input
+                <select
                   id="pago-cliente"
-                  type="text"
-                  value={cliente}
-                  onChange={(e) => setCliente(e.target.value)}
+                  value={clienteId}
+                  onChange={(e) => setClienteId(e.target.value)}
                   required
                   className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
-                />
+                >
+                  {miembros.length === 0 ? <option value="">—</option> : null}
+                  {miembros.map((miembro) => (
+                    <option key={miembro.id} value={miembro.id}>
+                      {miembro.nombre} · {miembro.cedula}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -371,10 +490,11 @@ export function EmpresaPagosPagina({
                     onChange={(e) => setMetodo(e.target.value)}
                     className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
                   >
-                    <option value="SINPE">{te('pagos.metodoSinpe')}</option>
-                    <option value="Transferencia">{te('pagos.metodoTransferencia')}</option>
-                    <option value="Efectivo">{te('pagos.metodoEfectivo')}</option>
-                    <option value="Tarjeta">{te('pagos.metodoTarjeta')}</option>
+                    <option value="sinpe">{te('pagos.metodoSinpe')}</option>
+                    <option value="transfer">{te('pagos.metodoTransferencia')}</option>
+                    <option value="cash">{te('pagos.metodoEfectivo')}</option>
+                    <option value="card">{te('pagos.metodoTarjeta')}</option>
+                    <option value="other">Otro</option>
                   </select>
                 </div>
               </div>
@@ -413,32 +533,39 @@ export function EmpresaPagosPagina({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="pago-vigencia" className="block text-xs text-muted">
-                    {te('pagos.campoVigencia')}
+                  <label htmlFor="pago-periodo-inicio" className="block text-xs text-muted">
+                    {te('pagos.campoPeriodoInicio')}
                   </label>
                   <input
-                    id="pago-vigencia"
+                    id="pago-periodo-inicio"
                     type="date"
-                    value={vigencia}
-                    onChange={(e) => setVigencia(e.target.value)}
+                    value={periodoInicio}
+                    onChange={(e) => setPeriodoInicio(e.target.value)}
                     required
                     className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="pago-comprobante" className="block text-xs text-muted">
-                    {te('pagos.campoComprobante')}
+                  <label htmlFor="pago-vigencia" className="block text-xs text-muted">
+                    {te('pagos.campoVigencia')}
                   </label>
                   <input
-                    id="pago-comprobante"
-                    type="text"
-                    value={comprobante}
-                    onChange={(e) => setComprobante(e.target.value)}
+                    id="pago-vigencia"
+                    type="date"
+                    value={periodoFin}
+                    onChange={(e) => setPeriodoFin(e.target.value)}
+                    required
                     className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
                   />
                 </div>
               </div>
+
+              {errorAccion ? (
+                <p role="alert" className="text-xs font-medium text-clinical-red">
+                  {errorAccion}
+                </p>
+              ) : null}
 
               <div className="flex justify-end gap-3 pt-2">
                 <button
@@ -450,7 +577,8 @@ export function EmpresaPagosPagina({
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface"
+                  disabled={procesando}
+                  className="min-h-[44px] cursor-pointer rounded-md bg-accent px-5 py-2 text-sm font-medium text-surface disabled:opacity-60"
                 >
                   {te('pagos.guardarPago')}
                 </button>
