@@ -1,0 +1,51 @@
+{
+  "name": "SEM 02 — Concierge Lead Intake (Webhook Firmado -> Alerta Super-Admin)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sem-concierge-lead",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-webhook-lead",
+      "name": "Webhook Nuevo Lead SEM",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.N8N_WEBHOOK_SECRET;\nif (!secret) {\n  throw new Error('Fail-closed: N8N_WEBHOOK_SECRET no configurado en n8n.');\n}\nconst provided = ($input.first().json.headers?.['x-sem-signature'] || '').trim();\nconst rawBody = JSON.stringify($input.first().json.body || {});\nconst expected = crypto.createHmac('sha256', secret).update(rawBody, 'utf8').digest('hex');\nif (!provided || provided !== expected) {\n  throw new Error('Firma HMAC inválida: petición rechazada.');\n}\nconst lead = $input.first().json.body?.lead || {};\nreturn [{ json: { lead, subject: `[SEM Concierge] Nueva solicitud: ${lead.organization_name || lead.contact_name || 'Prospecto'}` } }];"
+      },
+      "id": "node-verify-hmac",
+      "name": "Validar Firma HMAC (Fail-Closed)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "no-reply@sem.fit",
+        "toEmail": "={{ $env.SEM_FOUNDER_EMAIL || 'samuel@sem.fit' }}",
+        "subject": "={{ $json.subject }}",
+        "text": "=Nueva solicitud Concierge en SEM:\\n- Contacto: {{ $json.lead.contact_name }}\\n- Correo: {{ $json.lead.contact_email }}\\n- Organización: {{ $json.lead.organization_name || 'Independiente' }}\\n- Sedes estimadas: {{ $json.lead.estimated_branches || 1 }}"
+      },
+      "id": "node-notify-founder",
+      "name": "Notificar al Founder / Super-Admin",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [760, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Nuevo Lead SEM": {
+      "main": [[{ "node": "Validar Firma HMAC (Fail-Closed)", "type": "main", "index": 0 }]]
+    },
+    "Validar Firma HMAC (Fail-Closed)": {
+      "main": [[{ "node": "Notificar al Founder / Super-Admin", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}
