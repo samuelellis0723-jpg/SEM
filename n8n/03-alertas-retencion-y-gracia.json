@@ -1,0 +1,85 @@
+{
+  "name": "SEM 03 — Alertas Diarias de Retención (21 días, Fin de Ciclo y Período de Gracia)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "days", "daysInterval": 1, "triggerAtHour": 7 }]
+        }
+      },
+      "id": "node-cron-daily",
+      "name": "Cron Diario 07:00 CR",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SEM_BACKEND_URL }}/api/v1/integrations/n8n/daily-ops",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Service-Key", "value": "={{ $env.N8N_SERVICE_API_KEY }}" }
+          ]
+        }
+      },
+      "id": "node-fetch-daily-ops",
+      "name": "Consultar Operación Diaria SEM (API Key de Servicio)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const dato = $input.first().json?.dato || {};\nconst absent = dato.absentClients || [];\nconst ending = dato.endingCycles || [];\nconst grace = dato.graceMembers || [];\nreturn [\n  {\n    json: {\n      hasTrainerAlerts: absent.length > 0 || ending.length > 0,\n      hasGraceReminders: grace.length > 0,\n      absentCount: absent.length,\n      endingCount: ending.length,\n      graceMembers: grace\n    }\n  }\n];"
+      },
+      "id": "node-classify-alerts",
+      "name": "Clasificar Alertas de Entrenadores y Gracia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [{ "value1": "={{ $json.hasGraceReminders }}", "value2": true }]
+        }
+      },
+      "id": "node-if-grace",
+      "name": "¿Hay miembros en período de gracia?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [980, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "no-reply@sem.fit",
+        "toEmail": "={{ $json.graceMembers[0]?.email || $env.SEM_ADMIN_EMAIL }}",
+        "subject": "Recordatorio amable de renovación de membresía — SEM",
+        "text": "Hola, tu membresía se encuentra en período de gracia. Acércate a recepción para registrar tu pago manual y mantener tu acceso QR activo."
+      },
+      "id": "node-send-grace",
+      "name": "Enviar Recordatorio de Gracia",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1220, 240]
+    }
+  ],
+  "connections": {
+    "Cron Diario 07:00 CR": {
+      "main": [[{ "node": "Consultar Operación Diaria SEM (API Key de Servicio)", "type": "main", "index": 0 }]]
+    },
+    "Consultar Operación Diaria SEM (API Key de Servicio)": {
+      "main": [[{ "node": "Clasificar Alertas de Entrenadores y Gracia", "type": "main", "index": 0 }]]
+    },
+    "Clasificar Alertas de Entrenadores y Gracia": {
+      "main": [[{ "node": "¿Hay miembros en período de gracia?", "type": "main", "index": 0 }]]
+    },
+    "¿Hay miembros en período de gracia?": {
+      "main": [[{ "node": "Enviar Recordatorio de Gracia", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

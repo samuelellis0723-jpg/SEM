@@ -1,0 +1,142 @@
+:root {
+  /* Sistema visual oficial Wabi-Sabi de SEM */
+  --bg-paper: #F5F3ED;
+  --bg-surface: #FAF9F5;
+  --bg-surface-done: #E6E3D8;
+  --bg-surface-done-alt: #D9D6CA;
+  --border-done: #B9B6A8;
+  --ink-primary: #252520;
+  --accent-terracotta: #A52D23;
+  --border-line: #DEDDD3;
+  --text-secondary: #69685E;
+
+  /* Colores semánticos intocables en multi-tenant */
+  --status-olive: #45624A;
+  --status-amber: #B47B2B;
+  --status-clinical-red: #B42318;
+
+  /* Tipografía editorial SEM */
+  --sem-font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --sem-font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Curvas táctiles editoriales */
+  --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --slide-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html,
+body {
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  font-family: var(--sem-font-sans);
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background-image: radial-gradient(rgba(37, 37, 32, 0.03) 1px, transparent 0);
+  background-size: 20px 20px;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+h1,
+h2,
+h3,
+.sem-serif {
+  font-family: var(--sem-font-serif);
+  font-weight: 400;
+  text-wrap: balance;
+}
+
+.sem-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sem-meta {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Utilidades canónicas de tarjetas y navegación SEM */
+.sem-card {
+  border: 1px solid var(--border-line);
+  background-color: var(--bg-surface);
+  border-radius: 1rem;
+}
+
+.sem-card-interactive {
+  border: 1.5px solid var(--border-line);
+  background-color: var(--bg-surface);
+  border-radius: 18px;
+  transition: transform 180ms var(--spring-ease), border-color 180ms var(--slide-ease),
+    box-shadow 180ms var(--slide-ease);
+}
+
+.sem-card-interactive:active {
+  transform: scale(0.985);
+}
+
+.sem-card-done {
+  background-color: var(--bg-surface-done);
+  border: 1px solid var(--border-done);
+  border-radius: 18px;
+  opacity: 0.78;
+  transition: opacity 180ms var(--slide-ease);
+}
+
+.sem-card-done:hover {
+  opacity: 0.92;
+}
+
+.sem-callout-dark {
+  background-color: var(--ink-primary);
+  color: var(--bg-paper);
+  border-radius: 20px;
+}
+
+.sem-nav-indicator {
+  height: 3px;
+  width: 28px;
+  border-radius: 0 0 4px 4px;
+  background-color: var(--accent-terracotta);
+  transition: transform 240ms var(--spring-ease), opacity 180ms var(--slide-ease);
+}
+
+dialog.sem-dialog {
+  border-radius: 20px;
+  border: 1px solid var(--border-line);
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  box-shadow: 0 24px 60px rgba(37, 37, 32, 0.34);
+}
+
+dialog.sem-dialog::backdrop {
+  background: rgba(25, 25, 21, 0.56);
+  backdrop-filter: blur(3px);
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-terracotta);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
