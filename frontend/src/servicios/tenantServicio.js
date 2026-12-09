@@ -192,3 +192,15 @@ export function obtenerTipoCambioPublico(opciones = {}) {
     reintentarRefresh: false,
   });
 }
+
+export function sincronizarEvidenciaCientifica(payload = {}, opciones = {}) {
+  return solicitarApi('/api/v1/ai/research/ingest', {
+    ...opciones,
+    method: 'POST',
+    body: {
+      topic: payload.topic || 'resistance training biomechanics rehabilitation',
+      persist: true,
+      ...payload,
+    },
+  });
+}

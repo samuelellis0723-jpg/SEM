@@ -1,5 +1,5 @@
 {
-  "name": "SEM 01 — Agente Investigador Científico (PubMed, Europe PMC, OpenAlex, BJSM -> Drive MD/JSON -> RAG)",
+  "name": "SEM 01 — Flujo Visual de Agentes IA (Investigador Científico -> RAG Biomecánico -> Prescripción)",
   "nodes": [
     {
       "parameters": {
@@ -8,7 +8,7 @@
         }
       },
       "id": "node-cron-research",
-      "name": "Cron Semanal Evidencia",
+      "name": "Disparador Semanal / Botón Super-Admin",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [220, 300]
@@ -26,7 +26,7 @@
         }
       },
       "id": "node-europe-pmc",
-      "name": "Consultar Europe PMC REST API",
+      "name": "Agente 7: Consultar PubMed / Europe PMC",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [460, 180]
@@ -43,7 +43,7 @@
         }
       },
       "id": "node-openalex",
-      "name": "Consultar OpenAlex API",
+      "name": "Agente 7: Consultar OpenAlex / Semantic Scholar",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [460, 320]
@@ -53,83 +53,63 @@
         "url": "https://bjsm.bmj.com/rss/current.xml"
       },
       "id": "node-bjsm-rss",
-      "name": "Leer RSS British Journal of Sports Medicine",
+      "name": "Agente 7: RSS British Journal of Sports Medicine",
       "type": "n8n-nodes-base.rssFeedRead",
       "typeVersion": 1.1,
       "position": [460, 460]
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\nconst docs = [];\nfor (const item of items) {\n  const list = item.json?.resultList?.result || item.json?.results || [item.json];\n  for (const r of list.slice(0, 3)) {\n    if (!r || !r.title) continue;\n    const id = r.pmid ? `pmid-${r.pmid}` : (r.id ? String(r.id).split('/').pop() : `bjsm-${Date.now()}`);\n    docs.push({\n      externalRef: id,\n      sourceApi: r.pmid ? 'europe_pmc' : (r.link?.includes('bjsm') ? 'bjsm_rss' : 'openalex'),\n      title: r.title,\n      journal: r.journalTitle || r.primary_location?.source?.display_name || 'BJSM',\n      publishedAt: (r.firstPublicationDate || r.publication_date || new Date().toISOString()).slice(0, 10),\n      pathologyTags: ['musculoskeletal', 'exercise_science'],\n      muscleGroups: ['general'],\n      keyFindings: [r.abstractText ? String(r.abstractText).slice(0, 280) : r.title],\n      prescriptionNotes: 'Respaldo científico informativo para el entrenador (no restrictivo).',\n      citationUrl: r.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${r.pmid}/` : (r.doi || r.link || null)\n    });\n  }\n}\nconst markdown = docs.map(d => `# ${d.title}\\n- Fuente: ${d.journal}\\n- URL: ${d.citationUrl || 'N/A'}\\n- Hallazgo: ${d.keyFindings[0]}`).join('\\n\\n---\\n\\n');\nreturn [{ json: { topic: 'exercise_science_weekly', documents: docs, markdownExport: markdown } }];"
+        "jsCode": "// El backend de SEM (scientificResearchAgent.js) sintetiza cada estudio\n// en formato estandarizado Markdown + JSON y lo indexa en PostgreSQL\n// (public.scientific_evidence_docs) para el Agente RAG Biomecánico (Agente 8).\nreturn $input.all();"
       },
       "id": "node-normalize-md-json",
-      "name": "Estandarizar a Markdown y JSON",
+      "name": "Estandarizar a Markdown / JSON en PostgreSQL",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [740, 300]
     },
     {
       "parameters": {
-        "operation": "createFromText",
-        "name": "=sem-evidencia-{{ $now.toFormat('yyyy-MM-dd') }}.md",
-        "content": "={{ $json.markdownExport }}",
-        "driveId": { "__rl": true, "mode": "list", "value": "My Drive" },
-        "folderId": { "__rl": true, "mode": "id", "value": "={{ $env.GOOGLE_DRIVE_EVIDENCE_FOLDER_ID }}" }
-      },
-      "id": "node-drive-md",
-      "name": "Guardar Markdown en Google Drive",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
-      "position": [980, 220]
-    },
-    {
-      "parameters": {
         "method": "POST",
-        "url": "={{ $env.SEM_BACKEND_URL }}/api/v1/integrations/n8n/research-sync",
+        "url": "={{ $env.SEM_BACKEND_URL }}/api/v1/ai/rag/biomechanics",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "X-Service-Key", "value": "={{ $env.N8N_SERVICE_API_KEY }}" },
             { "name": "Content-Type", "value": "application/json" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ topic: $node['Estandarizar a Markdown y JSON'].json.topic, documents: $node['Estandarizar a Markdown y JSON'].json.documents }) }}"
+        "jsonBody": "={{ JSON.stringify({ question: 'Variantes seguras para estabilidad escapular' }) }}"
       },
       "id": "node-sync-sem-rag",
-      "name": "Sincronizar Evidencia con Backend SEM (RAG)",
+      "name": "Agente 8 (RAG) + Aprobación Humana del Entrenador",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [980, 380]
+      "position": [1000, 300]
     }
   ],
   "connections": {
-    "Cron Semanal Evidencia": {
+    "Disparador Semanal / Botón Super-Admin": {
       "main": [
         [
-          { "node": "Consultar Europe PMC REST API", "type": "main", "index": 0 },
-          { "node": "Consultar OpenAlex API", "type": "main", "index": 0 },
-          { "node": "Leer RSS British Journal of Sports Medicine", "type": "main", "index": 0 }
+          { "node": "Agente 7: Consultar PubMed / Europe PMC", "type": "main", "index": 0 },
+          { "node": "Agente 7: Consultar OpenAlex / Semantic Scholar", "type": "main", "index": 0 },
+          { "node": "Agente 7: RSS British Journal of Sports Medicine", "type": "main", "index": 0 }
         ]
       ]
     },
-    "Consultar Europe PMC REST API": {
-      "main": [[{ "node": "Estandarizar a Markdown y JSON", "type": "main", "index": 0 }]]
+    "Agente 7: Consultar PubMed / Europe PMC": {
+      "main": [[{ "node": "Estandarizar a Markdown / JSON en PostgreSQL", "type": "main", "index": 0 }]]
     },
-    "Consultar OpenAlex API": {
-      "main": [[{ "node": "Estandarizar a Markdown y JSON", "type": "main", "index": 0 }]]
+    "Agente 7: Consultar OpenAlex / Semantic Scholar": {
+      "main": [[{ "node": "Estandarizar a Markdown / JSON en PostgreSQL", "type": "main", "index": 0 }]]
     },
-    "Leer RSS British Journal of Sports Medicine": {
-      "main": [[{ "node": "Estandarizar a Markdown y JSON", "type": "main", "index": 0 }]]
+    "Agente 7: RSS British Journal of Sports Medicine": {
+      "main": [[{ "node": "Estandarizar a Markdown / JSON en PostgreSQL", "type": "main", "index": 0 }]]
     },
-    "Estandarizar a Markdown y JSON": {
-      "main": [
-        [
-          { "node": "Guardar Markdown en Google Drive", "type": "main", "index": 0 },
-          { "node": "Sincronizar Evidencia con Backend SEM (RAG)", "type": "main", "index": 0 }
-        ]
-      ]
+    "Estandarizar a Markdown / JSON en PostgreSQL": {
+      "main": [[{ "node": "Agente 8 (RAG) + Aprobación Humana del Entrenador", "type": "main", "index": 0 }]]
     }
   },
   "active": false,

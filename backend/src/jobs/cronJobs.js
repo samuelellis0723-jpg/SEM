@@ -1,4 +1,6 @@
 const { getPool } = require('../db/pool');
+const { defaultEmailService } = require('../services/emailService');
+const { defaultScientificResearchAgent } = require('../services/agents/scientificResearchAgent');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -14,6 +16,23 @@ function createPgCronRepository() {
             AND expires_at <= $1
           RETURNING id, tenant_id, branch_id, user_id`,
         [nowIso]
+      );
+      return rows;
+    },
+
+    async findGracePeriodMembers() {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `SELECT DISTINCT ON (mp.client_profile_id)
+                mp.client_profile_id, mp.tenant_id, mp.period_end, u.email, u.full_name, u.preferred_locale
+           FROM public.memberships_payments mp
+           JOIN public.client_profiles cp ON cp.id = mp.client_profile_id
+           JOIN public.users u ON u.id = cp.user_id
+          WHERE mp.status = 'paid'
+            AND mp.period_end < CURRENT_DATE
+            AND mp.period_end >= CURRENT_DATE - INTERVAL '3 days'
+          ORDER BY mp.client_profile_id, mp.period_end DESC
+          LIMIT 100`
       );
       return rows;
     },
@@ -43,6 +62,23 @@ function createPgCronRepository() {
       return rows;
     },
 
+    async findGracePeriodMembers() {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `SELECT DISTINCT ON (mp.client_profile_id)
+                mp.client_profile_id, mp.tenant_id, mp.period_end, u.email, u.full_name, u.preferred_locale
+           FROM public.memberships_payments mp
+           JOIN public.client_profiles cp ON cp.id = mp.client_profile_id
+           JOIN public.users u ON u.id = cp.user_id
+          WHERE mp.status = 'paid'
+            AND mp.period_end < CURRENT_DATE
+            AND mp.period_end >= CURRENT_DATE - INTERVAL '3 days'
+          ORDER BY mp.client_profile_id, mp.period_end DESC
+          LIMIT 100`
+      );
+      return rows;
+    },
+
     async findEndingMesocycles(horizonDateStr) {
       const pool = getPool();
       const { rows } = await pool.query(
@@ -59,6 +95,23 @@ function createPgCronRepository() {
       return rows;
     },
 
+    async findGracePeriodMembers() {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `SELECT DISTINCT ON (mp.client_profile_id)
+                mp.client_profile_id, mp.tenant_id, mp.period_end, u.email, u.full_name, u.preferred_locale
+           FROM public.memberships_payments mp
+           JOIN public.client_profiles cp ON cp.id = mp.client_profile_id
+           JOIN public.users u ON u.id = cp.user_id
+          WHERE mp.status = 'paid'
+            AND mp.period_end < CURRENT_DATE
+            AND mp.period_end >= CURRENT_DATE - INTERVAL '3 days'
+          ORDER BY mp.client_profile_id, mp.period_end DESC
+          LIMIT 100`
+      );
+      return rows;
+    },
+
     async findCardioReviewsDue(todayDateStr) {
       const pool = getPool();
       const { rows } = await pool.query(
@@ -69,6 +122,23 @@ function createPgCronRepository() {
             AND cardio_review_due_at IS NOT NULL
             AND cardio_review_due_at <= $1`,
         [todayDateStr]
+      );
+      return rows;
+    },
+
+    async findGracePeriodMembers() {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `SELECT DISTINCT ON (mp.client_profile_id)
+                mp.client_profile_id, mp.tenant_id, mp.period_end, u.email, u.full_name, u.preferred_locale
+           FROM public.memberships_payments mp
+           JOIN public.client_profiles cp ON cp.id = mp.client_profile_id
+           JOIN public.users u ON u.id = cp.user_id
+          WHERE mp.status = 'paid'
+            AND mp.period_end < CURRENT_DATE
+            AND mp.period_end >= CURRENT_DATE - INTERVAL '3 days'
+          ORDER BY mp.client_profile_id, mp.period_end DESC
+          LIMIT 100`
       );
       return rows;
     },
@@ -94,6 +164,23 @@ function createPgCronRepository() {
             AND weekly_digest_sent_at IS NULL
             AND created_at >= $1`,
         [sinceIso]
+      );
+      return rows;
+    },
+
+    async findGracePeriodMembers() {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `SELECT DISTINCT ON (mp.client_profile_id)
+                mp.client_profile_id, mp.tenant_id, mp.period_end, u.email, u.full_name, u.preferred_locale
+           FROM public.memberships_payments mp
+           JOIN public.client_profiles cp ON cp.id = mp.client_profile_id
+           JOIN public.users u ON u.id = cp.user_id
+          WHERE mp.status = 'paid'
+            AND mp.period_end < CURRENT_DATE
+            AND mp.period_end >= CURRENT_DATE - INTERVAL '3 days'
+          ORDER BY mp.client_profile_id, mp.period_end DESC
+          LIMIT 100`
       );
       return rows;
     },
@@ -187,6 +274,60 @@ async function runWeeklyAnonymousDigestJob({ repo = createPgCronRepository(), no
   };
 }
 
+/**
+ * 6. Recordatorio nativo de membresías en período de gracia (100 % determinista, sin n8n).
+ */
+async function runGraceMembershipReminderJob({
+  repo = createPgCronRepository(),
+  emailService = defaultEmailService,
+} = {}) {
+  const members = await repo.findGracePeriodMembers();
+  let sentCount = 0;
+
+  for (const member of members) {
+    if (!member.email) continue;
+    const isEn = member.preferred_locale === 'en';
+    await emailService.sendEmail({
+      to: member.email,
+      subject: isEn
+        ? 'Friendly membership renewal reminder — SEM'
+        : 'Recordatorio amable de renovación de membresía — SEM',
+      text: isEn
+        ? `Hello ${member.full_name || ''}, your membership is in grace period. Please visit reception to register your manual payment and keep your QR access active.`
+        : `Hola ${member.full_name || ''}, tu membresía se encuentra en período de gracia. Acércate a recepción para registrar tu pago manual y mantener tu acceso QR activo.`,
+      metadata: { type: 'grace_reminder', clientProfileId: member.client_profile_id },
+    });
+    sentCount += 1;
+  }
+
+  return {
+    job: 'grace_membership_reminder',
+    aiInvoked: false,
+    costUsd: 0,
+    graceMembersCount: members.length,
+    emailsSent: sentCount,
+  };
+}
+
+/**
+ * 7. Sincronización nativa de evidencia científica (Agente 7 -> PostgreSQL -> Agente RAG 8).
+ */
+async function runScientificEvidenceSyncJob({
+  topic = 'resistance training biomechanics shoulder rehabilitation',
+  researchAgent = defaultScientificResearchAgent,
+} = {}) {
+  const result = await researchAgent.ingestResearch({
+    topic,
+    persist: true,
+  });
+  return {
+    job: 'scientific_evidence_sync',
+    syncedCount: result.documents.length,
+    sourcesConfigured: result.sourcesConfigured,
+    telemetry: result.telemetry,
+  };
+}
+
 module.exports = {
   createPgCronRepository,
   runPresenceTtlCleanupJob,
@@ -194,4 +335,6 @@ module.exports = {
   runCycleEndingAlertJob,
   runCardioReview15dJob,
   runWeeklyAnonymousDigestJob,
+  runGraceMembershipReminderJob,
+  runScientificEvidenceSyncJob,
 };

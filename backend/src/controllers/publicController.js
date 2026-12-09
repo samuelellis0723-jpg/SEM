@@ -1,11 +1,25 @@
+const { env } = require('../config/env');
 const { defaultSuperAdminService } = require('../services/superAdminService');
+const { defaultEmailService } = require('../services/emailService');
 const { dispatchConciergeWebhook } = require('../routes/integrationRoutes');
 
-function createPublicController(superAdminService = defaultSuperAdminService) {
+function createPublicController(
+  superAdminService = defaultSuperAdminService,
+  emailService = defaultEmailService
+) {
   return {
     async createConciergeRequest(req, res, next) {
       try {
         const created = await superAdminService.createConciergeRequest(req.body);
+        const notifyTo = env.SEED_SUPER_ADMIN_EMAIL || 'samuel@sem.fit';
+        emailService
+          .sendEmail({
+            to: notifyTo,
+            subject: `[SEM Concierge] Nueva solicitud: ${created.organization_name || created.contact_name || 'Prospecto'}`,
+            text: `Nueva solicitud Concierge en SEM: ${created.contact_name} (${created.contact_email}) — Sedes estimadas: ${created.estimated_branches || 1}.`,
+            metadata: { type: 'concierge_lead_alert', requestId: created.id },
+          })
+          .catch(() => {});
         dispatchConciergeWebhook(created).catch(() => {});
         res.status(201).json({ dato: created });
       } catch (err) {

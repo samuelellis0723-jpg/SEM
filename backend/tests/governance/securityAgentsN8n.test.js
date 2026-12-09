@@ -181,7 +181,9 @@ describe('Seguridad avanzada, Ley N.° 8968, Agentes IA 7-9, BCCR y n8n fail-clo
 
   test('catálogo expone 9 agentes IA y Agentes 7, 8 (RAG con citas) y 9 validan roles correctamente', async () => {
     expect(AGENT_CATALOG.length).toBeGreaterThanOrEqual(9);
-    const app = createApp();
+    const app = createApp(undefined, {
+      routineService: { assertAiDailyQuota: jest.fn(async () => {}) },
+    });
 
     const trainerToken = signAccessToken({
       sub: '11111111-1111-4111-8111-111111111111',
