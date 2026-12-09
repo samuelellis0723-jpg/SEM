@@ -115,6 +115,22 @@ function createPgReceptionRepository() {
       });
     },
 
+    async findClientByProfileId(ctx, clientProfileId) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows } = await client.query(
+          `SELECT cp.id AS client_profile_id, cp.user_id, cp.national_id, cp.home_branch_id,
+                  cp.assigned_trainer_id, cp.onboarding_state,
+                  u.full_name, u.avatar_storage_path
+             FROM public.client_profiles cp
+             JOIN public.users u ON u.id = cp.user_id
+            WHERE cp.tenant_id = $1 AND cp.id = $2 AND cp.deleted_at IS NULL
+            LIMIT 1`,
+          [ctx.tenantId, clientProfileId]
+        );
+        return rows[0] || null;
+      });
+    },
+
     async findClientByNationalId(ctx, nationalId) {
       return withTenantTransaction(ctx, async (client) => {
         const { rows } = await client.query(
@@ -239,17 +255,16 @@ function createReceptionService({
 } = {}) {
   const usedQrSteps = new Map();
 
-  async function checkIn({ auth, method, qrToken, nationalId, biometricExternalId, branchId }) {
+  async function checkIn({
+    auth,
+    method,
+    qrToken,
+    nationalId,
+    biometricExternalId,
+    clientProfileId,
+    branchId,
+  }) {
     const ctx = getTenantDbContext(auth);
-    const resolvedBranchId = branchId || auth.branchId;
-    if (!resolvedBranchId) {
-      throw new ErrorAplicacion({
-        statusCode: 422,
-        codigo: ERROR_CODES.VALIDACION_FALLIDA,
-        mensaje: 'branchId es obligatorio para registrar asistencia.',
-      });
-    }
-
     const nowMs = nowFn();
     let member = null;
     let qrDedupKey = null;
@@ -307,11 +322,40 @@ function createReceptionService({
           mensaje: 'Referencia biométrica no asociada a ningún miembro activo.',
         });
       }
+    } else if (method === 'trainer_scanner') {
+      if (auth.isKiosk || !['trainer', 'company_admin', 'branch_manager', 'receptionist'].includes(auth.role)) {
+        throw new ErrorAplicacion({
+          statusCode: 403,
+          codigo: ERROR_CODES.SIN_PERMISO,
+          mensaje: 'El método trainer_scanner requiere sesión de personal autorizado.',
+        });
+      }
+      if (clientProfileId && typeof repo.findClientByProfileId === 'function') {
+        member = await repo.findClientByProfileId(ctx, clientProfileId);
+      } else if (nationalId) {
+        member = await repo.findClientByNationalId(ctx, nationalId);
+      }
+      if (!member) {
+        throw new ErrorAplicacion({
+          statusCode: 404,
+          codigo: ERROR_CODES.NO_ENCONTRADO,
+          mensaje: 'Cliente no encontrado en este gimnasio.',
+        });
+      }
     } else {
       throw new ErrorAplicacion({
         statusCode: 422,
         codigo: ERROR_CODES.VALIDACION_FALLIDA,
         mensaje: `Método de check-in no soportado: "${method}".`,
+      });
+    }
+
+    const resolvedBranchId = branchId || auth.branchId || member?.home_branch_id || null;
+    if (!resolvedBranchId) {
+      throw new ErrorAplicacion({
+        statusCode: 422,
+        codigo: ERROR_CODES.VALIDACION_FALLIDA,
+        mensaje: 'branchId es obligatorio para registrar asistencia.',
       });
     }
 

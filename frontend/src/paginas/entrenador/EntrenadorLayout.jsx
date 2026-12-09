@@ -252,10 +252,12 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
 
   const nombreCortoEntorno =
     sesion?.entornoActivo?.tenantName ||
+    sesion?.entornoActivo?.name ||
     (esPersonal ? (esEn ? 'Personal' : 'Individual') : esEn ? 'Central HQ' : 'Sede Central');
 
   const nombreEntorno =
     sesion?.entornoActivo?.tenantName ||
+    sesion?.entornoActivo?.name ||
     (esPersonal
       ? esEn
         ? 'Independent Coach'
@@ -305,7 +307,8 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
               <button
                 type="button"
                 onClick={abrirModalCambiarEntorno}
-                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] hover:border-[#252520] transition-colors text-xs font-medium text-[#252520] max-w-full sm:max-w-[175px] xl:max-w-[154px] 2xl:max-w-[196px] min-w-0 cursor-pointer"
+                title={nombreEntorno}
+                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[#DEDDD3] bg-[#F5F3ED] hover:border-[#252520] transition-colors text-xs font-medium text-[#252520] max-w-full sm:max-w-[280px] xl:max-w-[320px] 2xl:max-w-[360px] min-w-0 cursor-pointer"
               >
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
@@ -329,7 +332,7 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
             {/* 3. Centro: Navegación principal horizontal (inline en >= xl, strip horizontal en < xl) */}
             <nav
               aria-label="Navegación principal"
-              className="sem-nav-strip order-4 basis-full w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] -mx-4 sm:-mx-6 px-4 sm:px-6 py-1.5 border-t border-[#DEDDD3] bg-[#F5F3ED] flex items-center gap-1 overflow-x-auto xl:order-3 xl:basis-auto xl:w-auto xl:mx-auto xl:px-0 xl:py-0 xl:border-t-0 xl:bg-transparent xl:gap-0.5 xl:overflow-visible min-w-0"
+              className="sem-nav-strip order-4 basis-full w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] -mx-4 sm:-mx-6 px-4 sm:px-6 py-1.5 border-t border-[#DEDDD3] bg-[#F5F3ED] flex items-center gap-1 overflow-x-auto xl:order-3 xl:basis-auto xl:w-auto xl:mx-2 xl:px-0 xl:py-0 xl:border-t-0 xl:bg-transparent xl:gap-0.5 xl:overflow-visible min-w-0"
             >
               {tabsEstudio.map((tab) => {
                 const badgeCls =
@@ -562,7 +565,7 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
               onClick={abrirModalCambiarEntorno}
               aria-label={`${nombreCortoEntorno} · ${esEn ? 'Switch workspace' : 'Cambiar entorno'}`}
               title={nombreEntorno}
-              className="bg-[#FAF9F5] border border-[#DEDDD3] hover:border-[#252520] rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#252520] inline-flex items-center gap-1 min-w-0 max-w-[120px] min-h-[34px] h-[34px] cursor-pointer transition-colors"
+              className="bg-[#FAF9F5] border border-[#DEDDD3] hover:border-[#252520] rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#252520] inline-flex items-center gap-1 min-w-0 max-w-[155px] min-h-[34px] h-[34px] cursor-pointer transition-colors"
             >
               <span className="truncate">{nombreCortoEntorno}</span>
               <span className="shrink-0 text-[#6B6B62]" aria-hidden="true">

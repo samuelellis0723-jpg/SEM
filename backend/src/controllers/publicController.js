@@ -1,10 +1,12 @@
 const { defaultSuperAdminService } = require('../services/superAdminService');
+const { dispatchConciergeWebhook } = require('../routes/integrationRoutes');
 
 function createPublicController(superAdminService = defaultSuperAdminService) {
   return {
     async createConciergeRequest(req, res, next) {
       try {
         const created = await superAdminService.createConciergeRequest(req.body);
+        dispatchConciergeWebhook(created).catch(() => {});
         res.status(201).json({ dato: created });
       } catch (err) {
         next(err);

@@ -73,3 +73,30 @@ export function bloquearPinRecepcion(opciones = {}) {
     method: 'POST',
   });
 }
+
+export function solicitarRecuperacionContrasena(email, opciones = {}) {
+  return solicitarApi('/api/v1/auth/forgot-password', {
+    ...opciones,
+    method: 'POST',
+    body: { email },
+    reintentarRefresh: false,
+  });
+}
+
+export function restablecerContrasena({ token, newPassword }, opciones = {}) {
+  return solicitarApi('/api/v1/auth/reset-password', {
+    ...opciones,
+    method: 'POST',
+    body: { token, newPassword },
+    reintentarRefresh: false,
+  });
+}
+
+export function eliminarCuentaPropia({ password, reason }, opciones = {}) {
+  return solicitarApi('/api/v1/auth/account/delete', {
+    ...opciones,
+    method: 'POST',
+    body: { password, reason: reason || undefined },
+    reintentarRefresh: false,
+  });
+}

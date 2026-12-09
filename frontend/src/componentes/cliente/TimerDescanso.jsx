@@ -164,11 +164,9 @@ export function TimerDescanso({
             <button
               type="button"
               onClick={() => {
-                setRestantes((prev) => {
-                  const sig = prev + 15;
-                  setTotal((t) => Math.max(t, sig));
-                  return sig;
-                });
+                const siguiente = restantes + 15;
+                setRestantes(siguiente);
+                setTotal((t) => Math.max(t, siguiente));
                 if (terminado) setCorriendo(true);
               }}
               className="min-h-[34px] cursor-pointer rounded-lg bg-paper/15 px-2.5 py-1 text-xs font-semibold text-paper transition hover:bg-paper/25"

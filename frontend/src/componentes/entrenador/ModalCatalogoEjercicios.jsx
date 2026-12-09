@@ -174,12 +174,17 @@ export function ModalCatalogoEjercicios({
   const [whyPrivado, setWhyPrivado] = useState('');
   const [solicitarAnim, setSolicitarAnim] = useState(true);
   const [guardandoPrivado, setGuardandoPrivado] = useState(false);
+  const [errorPrivado, setErrorPrivado] = useState(null);
+
+  const [cargandoCatalogo, setCargandoCatalogo] = useState(false);
 
   useEffect(() => {
     if (!abierto) return undefined;
     const controlador = new AbortController();
+    let timerId = null;
 
     async function consultarCatalogo() {
+      setCargandoCatalogo(true);
       const muscleGroup =
         chipActivo !== 'Todos' && chipActivo !== 'Mis ejercicios' ? chipActivo : undefined;
       const resp = await buscarEjerciciosCatalogo(
@@ -202,7 +207,12 @@ export function ModalCatalogoEjercicios({
               e.primaryMuscle || e.primaryMuscleGroup || e.primary_muscle_group || 'General',
             alt: e.alternativeName || e.alt || 'Variante equivalente',
             whyNote: e.whyNote || e.why || e.technicalCues || '',
-            isPrivate: Boolean(e.isPrivate || e.scope === 'trainer_private' || e.ownerTrainerUserId),
+            isPrivate: Boolean(
+              e.isPrivate ||
+                e.scope === 'trainer_private' ||
+                e.ownerTrainerUserId ||
+                e.owner_trainer_id,
+            ),
             animRequested: Boolean(e.animationRequested),
             gifUrl: e.gifUrl || null,
           })),
@@ -210,10 +220,18 @@ export function ModalCatalogoEjercicios({
       } else {
         setCatalogoApi([]);
       }
+      setCargandoCatalogo(false);
     }
 
-    consultarCatalogo();
-    return () => controlador.abort();
+    if (busqueda.trim()) {
+      timerId = window.setTimeout(consultarCatalogo, 180);
+    } else {
+      consultarCatalogo();
+    }
+    return () => {
+      if (timerId) window.clearTimeout(timerId);
+      controlador.abort();
+    };
   }, [abierto, busqueda, chipActivo]);
 
   const catalogoCombinado = useMemo(() => {
@@ -233,9 +251,7 @@ export function ModalCatalogoEjercicios({
     }
     ejerciciosPrivados.forEach(agregar);
     catalogoApi.forEach(agregar);
-    catalogoBase
-      .filter((item) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(item.id || item.exerciseId || '')))
-      .forEach(agregar);
+    catalogoBase.forEach(agregar);
     return Array.from(mapa.values());
   }, [esWarmup, ejerciciosPrivados, catalogoApi, catalogoBase]);
 
@@ -261,11 +277,13 @@ export function ModalCatalogoEjercicios({
     setAltPrivado('');
     setWhyPrivado('');
     setSolicitarAnim(true);
+    setErrorPrivado(null);
     onCerrar?.();
   }
 
   function abrirFormularioPrivado(nombrePrefill = '') {
     setNombrePrivado(nombrePrefill);
+    setErrorPrivado(null);
     setVista('privado');
   }
 
@@ -275,6 +293,7 @@ export function ModalCatalogoEjercicios({
     if (!nombreLimpio || guardandoPrivado) return;
 
     setGuardandoPrivado(true);
+    setErrorPrivado(null);
     try {
       const altLimpia = altPrivado.trim() || 'Variante en polea equivalente';
       const whyLimpia = whyPrivado.trim() || 'Ejercicio privado creado por el entrenador.';
@@ -285,9 +304,14 @@ export function ModalCatalogoEjercicios({
         primaryMuscleGroup: musculoPrivado,
         movementPattern: 'isolation',
         equipmentType: 'bodyweight',
-      }).catch(() => null);
+      });
 
-      const nuevoId = resp?.dato?.id || `priv-${Date.now()}`;
+      const createdExercise = resp?.dato?.exercise || resp?.dato || resp?.exercise || resp;
+      const nuevoId = createdExercise?.id || createdExercise?.exerciseId;
+      if (!ES_UUID_RE.test(String(nuevoId || ''))) {
+        throw new Error('El servidor no devolvió un UUID válido para el ejercicio creado.');
+      }
+
       if (solicitarAnim) {
         await solicitarAnimacionSem({
           privateExerciseId: nuevoId,
@@ -298,18 +322,27 @@ export function ModalCatalogoEjercicios({
       const nuevoEjercicio = {
         id: nuevoId,
         exerciseId: nuevoId,
-        nameEs: nombreLimpio,
-        primaryMuscle: musculoPrivado,
+        nameEs: createdExercise?.name_es || createdExercise?.nameEs || nombreLimpio,
+        primaryMuscle:
+          createdExercise?.primary_muscle_group ||
+          createdExercise?.primaryMuscleGroup ||
+          musculoPrivado,
         alt: altLimpia,
         whyNote: whyLimpia,
         isPrivate: true,
         animRequested: solicitarAnim,
-        gifUrl: resp?.dato?.gifUrl || null,
+        gifUrl: createdExercise?.gifUrl || resp?.dato?.gifUrl || null,
       };
 
       onCrearEjercicioPrivado?.(nuevoEjercicio);
       onAgregarEjercicio?.(nuevoEjercicio, true);
       cerrarYReiniciar();
+    } catch (err) {
+      setErrorPrivado(
+        err?.mensaje ||
+          err?.message ||
+          'No se pudo crear el ejercicio privado. Verifica los datos e inténtalo de nuevo.',
+      );
     } finally {
       setGuardandoPrivado(false);
     }
@@ -401,7 +434,15 @@ export function ModalCatalogoEjercicios({
               </div>
             ) : ejerciciosFiltrados.length === 0 ? (
               <p className="rounded-xl border border-line bg-paper p-5 text-center text-xs text-muted">
-                Aún no has creado ejercicios privados. Usa <strong>+ Crear propio</strong> arriba.
+                {chipActivo === 'Mis ejercicios' ? (
+                  <>
+                    Aún no has creado ejercicios privados. Usa <strong>+ Crear propio</strong> arriba.
+                  </>
+                ) : cargandoCatalogo ? (
+                  'Cargando ejercicios del catálogo...'
+                ) : (
+                  'No se encontraron ejercicios disponibles para este filtro.'
+                )}
               </p>
             ) : (
               ejerciciosFiltrados.map((ex) => (
@@ -544,6 +585,15 @@ export function ModalCatalogoEjercicios({
               </p>
             </div>
           </label>
+
+          {errorPrivado ? (
+            <p
+              role="alert"
+              className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs font-medium text-accent"
+            >
+              {errorPrivado}
+            </p>
+          ) : null}
 
           <div className="flex items-center justify-between border-t border-line pt-3">
             <button

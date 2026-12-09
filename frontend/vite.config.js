@@ -1,7 +1,40 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const manifestEstaticoPath = path.resolve(__dirname, 'public/manifest.webmanifest');
+
+function semManifestPlugin() {
+  const servirManifest = (req, res, next) => {
+    const pathname = String(req.url || '').split('?')[0];
+    if (pathname !== '/manifest.webmanifest') {
+      return next();
+    }
+    if (fs.existsSync(manifestEstaticoPath)) {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.end(fs.readFileSync(manifestEstaticoPath, 'utf8'));
+      return undefined;
+    }
+    return next();
+  };
+
+  return {
+    name: 'sem-manifest-webmanifest',
+    configureServer(server) {
+      server.middlewares.use(servirManifest);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(servirManifest);
+    },
+  };
+}
 
 const proxyConfig = {
   '^/g/[^/]+/manifest\\.webmanifest$': {
@@ -39,6 +72,7 @@ const proxyConfig = {
 
 export default defineConfig({
   plugins: [
+    semManifestPlugin(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -46,6 +80,10 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.js',
       registerType: 'autoUpdate',
+      devOptions: {
+        enabled: true,
+        type: 'module',
+      },
       manifest: {
         name: 'SEM · Tu proceso, con propósito',
         short_name: 'SEM',

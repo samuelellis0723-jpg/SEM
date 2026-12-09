@@ -10,6 +10,13 @@ const uuidLike = z
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'UUID inválido');
 
 const idParam = z.object({ id: uuidLike });
+const eventIdParam = z.object({ eventId: uuidLike });
+const eventRsvpBodySchema = z
+  .object({
+    reserved: z.boolean().optional().default(true),
+  })
+  .optional()
+  .default({ reserved: true });
 const sessionIdParam = z.object({ sessionId: z.string().trim().min(1).max(120) });
 
 const startSessionBodySchema = z.object({
@@ -113,6 +120,11 @@ function createClientRouter({
 
   router.get('/home', controller.getHome);
   router.get('/events', controller.listEvents);
+  router.post(
+    '/events/:eventId/rsvp',
+    validate({ params: eventIdParam, body: eventRsvpBodySchema }),
+    controller.rsvpEvent
+  );
 
   // Llamado en vivo al entrenador (cola FIFO de piso)
   router.post(

@@ -122,14 +122,26 @@ export function registrarCheckInRecepcion(payload, opciones = {}) {
 }
 
 export function escanearQrEntrada({ qrToken, branchId }, opciones = {}) {
-  return registrarCheckInRecepcion({ method: 'qr_hmac', qrToken, branchId }, opciones);
+  const body = { method: 'qr_hmac', qrToken };
+  if (branchId) body.branchId = branchId;
+  return registrarCheckInRecepcion(body, opciones);
 }
 
 export function registrarEntradaCedula({ cedula, branchId }, opciones = {}) {
-  return registrarCheckInRecepcion(
-    { method: 'national_id', nationalId: cedula, branchId },
-    opciones,
-  );
+  const body = { method: 'national_id', nationalId: cedula };
+  if (branchId) body.branchId = branchId;
+  return registrarCheckInRecepcion(body, opciones);
+}
+
+export function registrarEntradaEscanerEntrenador(
+  { clientProfileId, nationalId, branchId },
+  opciones = {},
+) {
+  const body = { method: 'trainer_scanner' };
+  if (clientProfileId) body.clientProfileId = clientProfileId;
+  if (nationalId) body.nationalId = nationalId;
+  if (branchId) body.branchId = branchId;
+  return registrarCheckInRecepcion(body, opciones);
 }
 
 export function autorizarPasePorHoy(clientProfileId, payload = {}, opciones = {}) {

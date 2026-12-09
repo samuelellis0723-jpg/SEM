@@ -1,11 +1,15 @@
 import { Suspense, lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { EstadoVista } from '../componentes/ui/EstadoVista.jsx';
+import { useSesionOpcional } from '../contextos/SesionContexto.jsx';
 import { RutaProtegida } from './RutaProtegida.jsx';
 import { RutaTenant } from './RutaTenant.jsx';
 import { LandingConciergePagina } from '../paginas/publico/LandingConciergePagina.jsx';
 import { LoginPagina } from '../paginas/publico/LoginPagina.jsx';
 import { ActivarCuentaPagina } from '../paginas/publico/ActivarCuentaPagina.jsx';
+import { RecuperarContrasenaPagina } from '../paginas/publico/RecuperarContrasenaPagina.jsx';
+import { PoliticaPrivacidadPagina } from '../paginas/publico/PoliticaPrivacidadPagina.jsx';
+import { TerminosCondicionesPagina } from '../paginas/publico/TerminosCondicionesPagina.jsx';
 import { SelectorEntornoPagina } from '../paginas/publico/SelectorEntornoPagina.jsx';
 import { TenantPortadaPagina } from '../paginas/publico/TenantPortadaPagina.jsx';
 import { InicioBasePagina } from '../paginas/publico/InicioBasePagina.jsx';
@@ -156,12 +160,38 @@ function renderSubrutasCliente() {
   );
 }
 
+function RedirigirSubrutaEntrenador({ destino }) {
+  const { slug } = useParams();
+  const base = slug ? `/g/${slug}/entrenador` : '/entrenador';
+  return <Navigate to={`${base}/${destino}`} replace />;
+}
+
+function RedirigirPerfilSegunRol() {
+  const sesion = useSesionOpcional();
+  const slug = sesion?.entornoActivo?.slug;
+  const rol = String(sesion?.rolActual || '').toUpperCase();
+  if (rol === 'CLIENT' || rol === 'CLIENTE') {
+    return <Navigate to={slug ? `/g/${slug}/cliente/perfil` : '/cliente/perfil'} replace />;
+  }
+  if (rol.includes('TRAINER') || rol.includes('ENTRENADOR')) {
+    return <Navigate to={slug ? `/g/${slug}/entrenador/hoy` : '/entrenador/hoy'} replace />;
+  }
+  if (['COMPANY_ADMIN', 'GYM_OWNER', 'ADMIN_GIMNASIO', 'BRANCH_MANAGER', 'ENCARGADO_SEDE'].includes(rol)) {
+    return <Navigate to="/empresa/resumen" replace />;
+  }
+  return <Navigate to="/selector-entorno" replace />;
+}
+
 function renderSubrutasEntrenador() {
   return (
     <>
       <Route index element={<Navigate to="hoy" replace />} />
       <Route path="hoy" element={<EntrenadorHoyPagina />} />
+      <Route path="estudio-rutina" element={<RedirigirSubrutaEntrenador destino="estudio-rutina/activo" />} />
       <Route path="estudio-rutina/:clienteId" element={<EntrenadorEstudioRutinaPagina />} />
+      <Route path="ejercicios" element={<RedirigirSubrutaEntrenador destino="estudio-rutina/activo" />} />
+      <Route path="plantillas" element={<RedirigirSubrutaEntrenador destino="estudio-rutina/activo?vista=estudio" />} />
+      <Route path="perfil" element={<RedirigirSubrutaEntrenador destino="hoy" />} />
       <Route path="clientes" element={<EntrenadorClientesPagina />} />
       <Route path="clientes/:clienteId" element={<EntrenadorFichaPagina />} />
       <Route path="bandeja-ia" element={<EntrenadorBandejaIaPagina />} />
@@ -181,10 +211,34 @@ export function EnrutadorApp() {
       <Route path="/estado" element={<InicioBasePagina />} />
       <Route path="/login" element={<LoginPagina />} />
       <Route path="/activar/:token" element={<ActivarCuentaPagina />} />
+      <Route path="/activate/:token" element={<ActivarCuentaPagina />} />
+      <Route path="/recuperar-contrasena" element={<RecuperarContrasenaPagina />} />
+      <Route path="/restablecer-contrasena/:token" element={<RecuperarContrasenaPagina />} />
+      <Route path="/privacidad" element={<PoliticaPrivacidadPagina />} />
+      <Route path="/terminos" element={<TerminosCondicionesPagina />} />
 
-      {/* Selector de entorno para cuentas multi-espacio */}
+      {/* Selector de entorno para cuentas multi-espacio y rutas directas amigables */}
       <Route element={<RutaProtegida />}>
         <Route path="/selector-entorno" element={<SelectorEntornoPagina />} />
+        <Route path="/perfil" element={<RedirigirPerfilSegunRol />} />
+      </Route>
+      <Route
+        element={
+          <RutaProtegida
+            rolesPermitidos={[
+              'ENTRENADOR',
+              'ENTRENADOR_INDEPENDIENTE',
+              'TRAINER',
+              'INDEPENDENT_TRAINER',
+            ]}
+          />
+        }
+      >
+        <Route path="/ejercicios" element={<Navigate to="/entrenador/estudio-rutina/activo" replace />} />
+        <Route
+          path="/plantillas"
+          element={<Navigate to="/entrenador/estudio-rutina/activo?vista=estudio" replace />}
+        />
       </Route>
 
       {/* Entorno brandeado por gimnasio (/g/:slug) */}

@@ -8,6 +8,7 @@ const {
   requireKioskOrRoles,
 } = require('../middlewares/auth');
 const { createCompanyController } = require('../controllers/companyController');
+const { defaultExtendedOpsService } = require('../services/extendedOpsService');
 
 const uuidLike = z
   .string()
@@ -128,7 +129,7 @@ const reassignPortfolioSchema = z.object({
   endsAt: z.string().min(10).optional(),
 });
 
-function createCompanyRouter({ companyService } = {}) {
+function createCompanyRouter({ companyService, extendedOpsService = defaultExtendedOpsService } = {}) {
   const router = Router();
   const controller = createCompanyController(companyService);
 
@@ -232,6 +233,129 @@ function createCompanyRouter({ companyService } = {}) {
     validate({ body: reassignPortfolioSchema }),
     controller.reassignStaffPortfolio
   );
+
+  // Endpoints complementarios E2E (sedes, PIN, staff, gracia, analítica, máquinas, buzón y eventos)
+  router.patch(
+    '/branches/:id',
+    requireRoles('company_admin'),
+    validate({
+      params: idParamSchema,
+      body: z.object({
+        name: z.string().trim().min(2).max(120).optional(),
+        address: z.string().trim().max(300).optional(),
+        timezone: z.string().trim().max(80).optional(),
+        isActive: z.boolean().optional(),
+      }),
+    }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.updateBranch({ auth: req.auth, branchId: req.params.id, ...req.body });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.put(
+    '/branches/:id/reception-pin',
+    requireRoles('company_admin', 'branch_manager'),
+    validate({ params: idParamSchema, body: z.object({ pin: z.string().regex(/^\d{4}$/, 'PIN debe tener 4 dígitos') }) }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.setReceptionPin({ auth: req.auth, branchId: req.params.id, pin: req.body.pin });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/staff',
+    requireRoles('company_admin', 'branch_manager'),
+    validate({
+      body: z.object({
+        fullName: z.string().trim().min(2).max(150),
+        email: z.string().trim().email(),
+        role: z.enum(['company_admin', 'branch_manager', 'receptionist', 'trainer']),
+        branchId: uuidLike.optional().nullable(),
+        temporaryPassword: z.string().min(8).optional(),
+      }),
+    }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.createStaffMember({ auth: req.auth, ...req.body });
+        res.status(201).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/settings/grace-days',
+    requireRoles('company_admin'),
+    validate({ body: z.object({ graceDays: z.coerce.number().int().min(1).max(3) }) }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.updateGraceDays({ auth: req.auth, graceDays: req.body.graceDays });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get('/analytics/saturation', requireRoles('company_admin', 'branch_manager'), async (req, res, next) => {
+    try {
+      const dato = await extendedOpsService.getSaturationAnalytics({ auth: req.auth, branchId: req.query.branchId });
+      res.status(200).json({ dato });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/analytics/retention', requireRoles('company_admin', 'branch_manager'), async (req, res, next) => {
+    try {
+      const dato = await extendedOpsService.getRetentionAnalytics({ auth: req.auth });
+      res.status(200).json({ dato });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/machines', requireKioskOrRoles('company_admin', 'branch_manager', 'trainer'), async (req, res, next) => {
+    try {
+      const datos = await extendedOpsService.listMachines({ auth: req.auth, branchId: req.query.branchId });
+      res.status(200).json({ datos, meta: { total: datos.length } });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch(
+    '/feedback/:id/status',
+    requireRoles('company_admin'),
+    validate({ params: idParamSchema, body: z.object({ status: z.enum(['open', 'in_review', 'resolved', 'archived']) }) }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.updateFeedbackStatus({ auth: req.auth, feedbackId: req.params.id, status: req.body.status });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.delete('/events/:id', requireRoles('company_admin', 'branch_manager'), validate({ params: idParamSchema }), async (req, res, next) => {
+    try {
+      const dato = await extendedOpsService.deleteEvent({ auth: req.auth, eventId: req.params.id });
+      res.status(200).json({ dato });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   return router;
 }

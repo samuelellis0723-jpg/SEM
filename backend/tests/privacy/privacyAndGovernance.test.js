@@ -172,6 +172,7 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
         const rec = {
           id: crypto.randomUUID(),
           ...data,
+          clinical_conditions_note: data.clinicalConditionsNote || null,
           source_file_storage_path: data.sourceFileStoragePath || null,
         };
         inbodyStore.push(rec);
@@ -199,7 +200,13 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
         return anthroStore;
       },
       async insertAnthropometry(_ctx, data) {
-        const rec = { id: crypto.randomUUID(), ...data };
+        const rec = {
+          id: crypto.randomUUID(),
+          ...data,
+          asymmetry_notes: data.asymmetryNotes || null,
+          measurements_cm: data.measurementsCm || {},
+          derived_lever_tags: data.derivedLeverTags || [],
+        };
         anthroStore.push(rec);
         return rec;
       },
@@ -798,5 +805,77 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
       .send({ rawText: 'Weight: 170 lb Body Fat: 15%' });
     expect(eleventh.status).toBe(429);
     expect(eleventh.body.error.codigo).toBe(ERROR_CODES.LIMITE_EXCEDIDO);
+  });
+
+  test('PRIV-06: GET /api/v1/client/progress filtra clinical_conditions_note, asymmetry_notes, measurements_cm y derived_lever_tags para rol client', async () => {
+    const inbodyCreate = await request(app)
+      .post(`/api/v1/trainer/clients/${IDS.clientProfile}/inbody`)
+      .set('Authorization', `Bearer ${trainerOwnerToken}`)
+      .send({
+        weightLb: 168.4,
+        bodyFatPct: 17.2,
+        clinicalConditionsNote: 'Protusión L4-L5 controlada por entrenador',
+      });
+    expect(inbodyCreate.status).toBe(201);
+
+    const anthroCreate = await request(app)
+      .post(`/api/v1/trainer/clients/${IDS.clientProfile}/anthropometry`)
+      .set('Authorization', `Bearer ${trainerOwnerToken}`)
+      .send({
+        captureMode: 'full',
+        heightCm: 176,
+        leverLowerVsUpper: 'long_femur',
+        asymmetryNotes: 'Leve rotación pélvica izquierda',
+        measurementsCm: { femur_cm: 46.5, tibia_cm: 40.2 },
+      });
+    expect(anthroCreate.status).toBe(201);
+
+    // Entrenador mantiene acceso completo a los campos exclusivos
+    const trainerInbody = await request(app)
+      .get(`/api/v1/trainer/clients/${IDS.clientProfile}/inbody`)
+      .set('Authorization', `Bearer ${trainerOwnerToken}`);
+    expect(trainerInbody.status).toBe(200);
+    expect(
+      trainerInbody.body.datos.some(
+        (r) => r.clinical_conditions_note === 'Protusión L4-L5 controlada por entrenador'
+      )
+    ).toBe(true);
+
+    const trainerAnthro = await request(app)
+      .get(`/api/v1/trainer/clients/${IDS.clientProfile}/anthropometry`)
+      .set('Authorization', `Bearer ${trainerOwnerToken}`);
+    expect(trainerAnthro.status).toBe(200);
+    expect(trainerAnthro.body.datos[0].asymmetry_notes).toBe('Leve rotación pélvica izquierda');
+    expect(trainerAnthro.body.datos[0].measurements_cm).toEqual({ femur_cm: 46.5, tibia_cm: 40.2 });
+    expect(trainerAnthro.body.datos[0].derived_lever_tags).toEqual(['long_femur']);
+
+    // Cliente en /api/v1/client/progress NO recibe ninguno de los 4 campos exclusivos del entrenador
+    const clientProgress = await request(app)
+      .get('/api/v1/client/progress')
+      .set('Authorization', `Bearer ${clientToken}`);
+    expect(clientProgress.status).toBe(200);
+    expect(clientProgress.body.dato.inbodyHistory.length).toBeGreaterThanOrEqual(1);
+    expect(clientProgress.body.dato.anthropometryHistory.length).toBeGreaterThanOrEqual(1);
+
+    for (const ib of clientProgress.body.dato.inbodyHistory) {
+      expect(ib).not.toHaveProperty('clinical_conditions_note');
+      expect(ib).not.toHaveProperty('clinicalConditionsNote');
+    }
+    for (const ant of clientProgress.body.dato.anthropometryHistory) {
+      expect(ant).not.toHaveProperty('asymmetry_notes');
+      expect(ant).not.toHaveProperty('asymmetryNotes');
+      expect(ant).not.toHaveProperty('measurements_cm');
+      expect(ant).not.toHaveProperty('measurementsCm');
+      expect(ant).not.toHaveProperty('derived_lever_tags');
+      expect(ant).not.toHaveProperty('derivedLeverTags');
+    }
+
+    const serialized = JSON.stringify(clientProgress.body);
+    expect(serialized).not.toContain('Protusión L4-L5');
+    expect(serialized).not.toContain('rotación pélvica');
+    expect(serialized).not.toContain('clinical_conditions_note');
+    expect(serialized).not.toContain('asymmetry_notes');
+    expect(serialized).not.toContain('measurements_cm');
+    expect(serialized).not.toContain('derived_lever_tags');
   });
 });

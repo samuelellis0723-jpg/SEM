@@ -1,6 +1,88 @@
 import { entorno } from '../config/entorno.js';
 import { detectarIdiomaInicial } from '../i18n/index.js';
 
+export const EVENTO_SESION_INVALIDADA = 'sem:sesion-invalidada';
+const CLAVE_AVISO_SESION = 'sem_aviso_sesion';
+const CODIGOS_403_NEGOCIO = new Set([
+  'MODO_DIA_CERO_BLOQUEADO',
+  'EDICION_CLIENTE_BLOQUEADA',
+  'AI_PRIVACY_VIOLATION',
+  'AI_TRIGGER_REQUIRES_TRAINER_CLICK',
+  'ORIGEN_NO_PERMITIDO',
+]);
+
+function esRutaCicloAuth(ruta) {
+  const r = String(ruta || '');
+  return (
+    r.includes('/auth/login') ||
+    r.includes('/auth/me') ||
+    r.includes('/auth/refresh') ||
+    r.includes('/auth/logout') ||
+    r.includes('/auth/activate') ||
+    r.includes('/auth/kiosk/unlock')
+  );
+}
+
+function esErrorDeSesionORol(ruta, status, errorServidor) {
+  if (esRutaCicloAuth(ruta)) return false;
+  if (status === 401) return true;
+  if (status !== 403) return false;
+
+  const codigo = String(errorServidor?.codigo || '');
+  if (CODIGOS_403_NEGOCIO.has(codigo)) return false;
+  if (codigo === 'TENANT_SUSPENDIDO') return true;
+
+  const mensaje = String(errorServidor?.mensaje || '');
+  if (!mensaje) return true;
+  return /no tienes permisos suficientes|acceso restringido exclusivamente|modo recepción.*no tiene permiso|requiere una sesión activa|x-tenant-id no coincide|sesión.*expir|rol/i.test(
+    mensaje,
+  );
+}
+
+function notificarSesionInvalidada({ status, codigo, mensaje }) {
+  if (typeof window === 'undefined') return;
+  const idioma = detectarIdiomaInicial();
+  const aviso =
+    mensaje ||
+    (status === 403
+      ? idioma === 'en'
+        ? 'Your active session does not have permission for this portal. Please sign in again.'
+        : 'Tu sesión actual no corresponde a este rol o perdió permisos. Inicia sesión nuevamente.'
+      : idioma === 'en'
+        ? 'Your session has expired. Please sign in again.'
+        : 'Tu sesión ha expirado. Inicia sesión nuevamente.');
+
+  try {
+    window.localStorage?.removeItem('sem_sesion_hint');
+  } catch {
+    // Ignorar restricciones de almacenamiento
+  }
+  try {
+    window.sessionStorage?.setItem(CLAVE_AVISO_SESION, aviso);
+  } catch {
+    // Ignorar restricciones de almacenamiento
+  }
+
+  window.dispatchEvent(
+    new CustomEvent(EVENTO_SESION_INVALIDADA, {
+      detail: { status, codigo, mensaje: aviso },
+    }),
+  );
+}
+
+export function consumirAvisoSesionExpirada() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const aviso = window.sessionStorage?.getItem(CLAVE_AVISO_SESION) || null;
+    if (aviso) {
+      window.sessionStorage?.removeItem(CLAVE_AVISO_SESION);
+    }
+    return aviso;
+  } catch {
+    return null;
+  }
+}
+
 export class ErrorApi extends Error {
   constructor({
     mensaje = 'No pudimos completar la solicitud. Intenta nuevamente.',
@@ -164,12 +246,23 @@ export async function solicitarApi(
 
   if (!respuesta.ok) {
     const errorServidor = cuerpo?.error || {};
+    const codigo = errorServidor.codigo || `HTTP_${respuesta.status}`;
+    const mensaje =
+      errorServidor.mensaje ||
+      'Ocurrió un inconveniente al procesar tu solicitud. Intenta de nuevo.';
+
+    if (esErrorDeSesionORol(ruta, respuesta.status, errorServidor)) {
+      notificarSesionInvalidada({
+        status: respuesta.status,
+        codigo,
+        mensaje,
+      });
+    }
+
     throw new ErrorApi({
       status: respuesta.status,
-      codigo: errorServidor.codigo || `HTTP_${respuesta.status}`,
-      mensaje:
-        errorServidor.mensaje ||
-        'Ocurrió un inconveniente al procesar tu solicitud. Intenta de nuevo.',
+      codigo,
+      mensaje,
       detalles: errorServidor.detalles || [],
       requestId: errorServidor.requestId || null,
     });

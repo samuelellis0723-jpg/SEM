@@ -4,6 +4,7 @@ const { z } = require('zod');
 const { validate } = require('../middlewares/validate');
 const { authenticate, requireSuperAdmin } = require('../middlewares/auth');
 const { createSuperAdminController } = require('../controllers/superAdminController');
+const { defaultExtendedOpsService } = require('../services/extendedOpsService');
 
 const uuidLike = z
   .string()
@@ -70,7 +71,7 @@ const rejectAnimationBodySchema = z.object({
   reason: z.string().trim().min(3).max(1000),
 });
 
-function createSuperAdminRouter({ superAdminService } = {}) {
+function createSuperAdminRouter({ superAdminService, extendedOpsService = defaultExtendedOpsService } = {}) {
   const router = Router();
   const controller = createSuperAdminController(superAdminService);
 
@@ -105,6 +106,40 @@ function createSuperAdminRouter({ superAdminService } = {}) {
     validate({ params: tenantParamSchema, body: tenantStatusBodySchema }),
     controller.updateTenantStatus
   );
+  router.get('/dashboard', async (_req, res, next) => {
+    try {
+      const dato = await extendedOpsService.getSuperAdminDashboard();
+      res.status(200).json({ dato });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/tenants/:id', validate({ params: tenantParamSchema }), async (req, res, next) => {
+    try {
+      const dato = await extendedOpsService.getSuperAdminTenantById(req.params.id);
+      res.status(200).json({ dato });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch(
+    '/tenants/:id/ai-quota',
+    validate({ params: tenantParamSchema, body: z.object({ dailyLimit: z.coerce.number().int().min(1).max(100000) }) }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.updateSuperAdminTenantAiQuota({
+          idOrSlug: req.params.id,
+          dailyLimit: req.body.dailyLimit,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.get('/tenants', controller.listTenants);
 
   router.get('/animation-requests', controller.listAnimationRequests);

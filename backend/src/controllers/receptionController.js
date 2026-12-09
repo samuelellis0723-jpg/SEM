@@ -10,6 +10,7 @@ function createReceptionController(receptionService = defaultReceptionService) {
           qrToken: req.body.qrToken,
           nationalId: req.body.nationalId,
           biometricExternalId: req.body.biometricExternalId,
+          clientProfileId: req.body.clientProfileId,
           branchId: req.body.branchId,
         });
         res.status(200).json({ dato: result });

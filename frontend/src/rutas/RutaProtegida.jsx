@@ -21,6 +21,7 @@ export function RutaProtegida({
     usuario,
     entornoActivo,
     entornos,
+    avisoSesion,
     cerrarSesionCuenta,
   } = useSesion();
 
@@ -35,7 +36,13 @@ export function RutaProtegida({
   }
 
   if (!estaAutenticado) {
-    return <Navigate to={rutaLogin} state={{ from: location }} replace />;
+    return (
+      <Navigate
+        to={rutaLogin}
+        state={{ from: location, ...(avisoSesion ? { sesionAviso: avisoSesion } : {}) }}
+        replace
+      />
+    );
   }
 
   if (rolesPermitidos.length > 0 && !tieneRol(rolesPermitidos)) {

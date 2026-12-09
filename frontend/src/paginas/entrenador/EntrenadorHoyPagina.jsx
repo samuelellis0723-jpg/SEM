@@ -451,8 +451,17 @@ export function EntrenadorHoyPagina() {
 
               <div className="flex-1 overflow-y-auto divide-y divide-line/70 my-1.5">
                 {cola.length === 0 ? (
-                  <div className="py-4 text-center text-[11px] text-muted">
-                    {esEn ? 'No alerts' : 'Sin alertas'}
+                  <div className="py-3 text-center space-y-1.5">
+                    <div className="text-[11px] text-muted">
+                      {esEn ? 'No alerts' : 'Sin alertas'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={simularLlamado}
+                      className="inline-flex items-center rounded-md border border-line bg-paper px-2 py-1 text-[10px] font-semibold text-ink hover:border-ink cursor-pointer"
+                    >
+                      {esEn ? '+ Simulate call' : '+ Simular llamado'}
+                    </button>
                   </div>
                 ) : (
                   cola.map((llamado, idx) => {
@@ -480,11 +489,11 @@ export function EntrenadorHoyPagina() {
                           <span className="text-xs font-semibold text-ink truncate">{nombre}</span>
                         </div>
                         <span
-                          className={`text-[10px] shrink-0 ${
-                            tomado ? 'text-[#45624A]' : 'text-muted'
+                          className={`text-[10px] shrink-0 whitespace-nowrap ${
+                            tomado ? 'font-semibold text-[#45624A]' : 'text-muted'
                           }`}
                         >
-                          {tomado ? '●' : tiempo}
+                          {tomado ? (esEn ? '● On the way' : '● En camino') : tiempo}
                         </span>
                       </button>
                     );
@@ -955,7 +964,13 @@ export function EntrenadorHoyPagina() {
                         </div>
                       </div>
                       <SelloHanko tono={tomado ? 'oliva' : 'ambar'}>
-                        {llamado.status || 'queued'}
+                        {tomado
+                          ? esEn
+                            ? '● On the way'
+                            : '● En camino'
+                          : esEn
+                            ? 'Queued'
+                            : 'En cola'}
                       </SelloHanko>
                     </div>
 

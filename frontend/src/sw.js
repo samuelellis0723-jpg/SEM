@@ -18,7 +18,7 @@ self.addEventListener('activate', (event) => {
 
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/index.html'), {
-    denylist: [/^\/api\//, /^\/socket\.io\//],
+    denylist: [/^\/api\//, /^\/socket\.io\//, /manifest\.webmanifest$/i],
   }),
 );
 

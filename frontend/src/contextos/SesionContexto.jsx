@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { limpiarCacheConsultas } from '../hooks/useConsultaApi.js';
+import { EVENTO_SESION_INVALIDADA } from '../servicios/apiCliente.js';
 import {
   cambiarEntorno as cambiarEntornoApi,
   cerrarSesion as cerrarSesionApi,
@@ -8,6 +9,61 @@ import {
 } from '../servicios/authServicio.js';
 
 const SesionContexto = createContext(null);
+const CLAVE_INDICIO_SESION = 'sem_sesion_hint';
+
+function tieneIndicioSesion() {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return false;
+  }
+  try {
+    return window.localStorage.getItem(CLAVE_INDICIO_SESION) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function guardarIndicioSesion(activo) {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return;
+  }
+  try {
+    if (activo) {
+      window.localStorage.setItem(CLAVE_INDICIO_SESION, '1');
+    } else {
+      window.localStorage.removeItem(CLAVE_INDICIO_SESION);
+    }
+  } catch {
+    // Ignorar restricciones de almacenamiento en modo privado
+  }
+}
+
+export function esRutaPublicaActual(pathname) {
+  const ruta =
+    typeof pathname === 'string'
+      ? pathname
+      : typeof window !== 'undefined' && window.location?.pathname
+        ? window.location.pathname
+        : '/';
+  const limpia = ruta.replace(/\/+$/, '') || '/';
+  if (
+    limpia === '/' ||
+    limpia === '/login' ||
+    limpia === '/estado' ||
+    limpia === '/privacidad' ||
+    limpia === '/terminos' ||
+    limpia === '/recuperar-contrasena'
+  ) {
+    return true;
+  }
+  if (
+    limpia.startsWith('/activar/') ||
+    limpia.startsWith('/activate/') ||
+    limpia.startsWith('/restablecer-contrasena/')
+  ) {
+    return true;
+  }
+  return /^\/g\/[^/]+(\/login)?$/.test(limpia);
+}
 
 const EQUIVALENCIAS_ROL = Object.freeze({
   PLATFORM_SUPER_ADMIN: ['PLATFORM_SUPER_ADMIN'],
@@ -102,7 +158,7 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
     if (sesionInicial?.usuario || sesionInicial?.kiosk) {
       return 'authenticated';
     }
-    if (omitirRestauracion) {
+    if (omitirRestauracion || (esRutaPublicaActual() && !tieneIndicioSesion())) {
       return 'unauthenticated';
     }
     return 'loading';
@@ -129,9 +185,15 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
   const [entornos, setEntornos] = useState(sesionInicial?.entornos || []);
   const [preferencias, setPreferencias] = useState(sesionInicial?.preferencias || {});
   const [error, setError] = useState(null);
+  const [avisoSesion, setAvisoSesion] = useState(null);
+
+  const limpiarAvisoSesion = useCallback(() => {
+    setAvisoSesion(null);
+  }, []);
 
   const aplicarDatoSesion = useCallback((dato) => {
     if (!dato?.user && dato?.kiosk) {
+      guardarIndicioSesion(true);
       setUsuario({
         fullName: 'Recepción Kiosco',
         role: 'RECEPTION_KIOSK',
@@ -151,6 +213,7 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
     }
 
     if (!dato?.user) {
+      guardarIndicioSesion(false);
       limpiarCacheConsultas();
       setUsuario(null);
       setEntornoActivo(null);
@@ -159,6 +222,7 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
       return;
     }
 
+    guardarIndicioSesion(true);
     setUsuario(dato.user);
     setEntornoActivo(dato.activeWorkspace || dato.workspaces?.[0] || null);
     setEntornos(Array.isArray(dato.workspaces) ? dato.workspaces : []);
@@ -168,16 +232,24 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
   }, []);
 
   const recargarSesion = useCallback(
-    async (signal) => {
+    async (signal, { permitirRefresh } = {}) => {
       setEstado('loading');
       setError(null);
+      const debeRefrescar =
+        typeof permitirRefresh === 'boolean' ? permitirRefresh : tieneIndicioSesion();
       try {
-        const respuesta = await obtenerSesionActual({ signal });
+        const respuesta = await obtenerSesionActual({
+          signal,
+          reintentarRefresh: debeRefrescar,
+        });
         aplicarDatoSesion(respuesta?.dato);
         return respuesta?.dato || null;
       } catch (err) {
         if (err?.name === 'AbortError') {
           return null;
+        }
+        if (err?.status === 401) {
+          guardarIndicioSesion(false);
         }
         setUsuario(null);
         setEntornoActivo(null);
@@ -196,15 +268,38 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
     if (sesionInicial || omitirRestauracion) {
       return undefined;
     }
+    if (esRutaPublicaActual() && !tieneIndicioSesion()) {
+      setEstado('unauthenticated');
+      return undefined;
+    }
     const controlador = new AbortController();
-    recargarSesion(controlador.signal);
+    recargarSesion(controlador.signal, { permitirRefresh: tieneIndicioSesion() });
     return () => controlador.abort();
   }, [sesionInicial, omitirRestauracion, recargarSesion]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const alInvalidarSesion = (evento) => {
+      const mensaje = evento?.detail?.mensaje || 'Tu sesión ha expirado. Inicia sesión nuevamente.';
+      guardarIndicioSesion(false);
+      limpiarCacheConsultas();
+      setUsuario(null);
+      setEntornoActivo(null);
+      setEntornos([]);
+      setPreferencias({});
+      setError(null);
+      setAvisoSesion(mensaje);
+      setEstado('unauthenticated');
+    };
+    window.addEventListener(EVENTO_SESION_INVALIDADA, alInvalidarSesion);
+    return () => window.removeEventListener(EVENTO_SESION_INVALIDADA, alInvalidarSesion);
+  }, []);
 
   const iniciarSesionCuenta = useCallback(
     async ({ identifier, password }) => {
       const respuesta = await iniciarSesionApi({ identifier, password });
       const dato = respuesta?.dato || null;
+      setAvisoSesion(null);
       limpiarCacheConsultas();
       aplicarDatoSesion(dato);
       return dato;
@@ -216,6 +311,7 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
     try {
       await cerrarSesionApi({ allDevices });
     } finally {
+      guardarIndicioSesion(false);
       limpiarCacheConsultas();
       setUsuario(null);
       setEntornoActivo(null);
@@ -256,6 +352,8 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
       entornos,
       preferencias,
       error,
+      avisoSesion,
+      limpiarAvisoSesion,
       iniciarSesionCuenta,
       cerrarSesionCuenta,
       seleccionarEntorno,
@@ -271,6 +369,8 @@ export function SesionProveedor({ children, sesionInicial = null, omitirRestaura
       entornos,
       preferencias,
       error,
+      avisoSesion,
+      limpiarAvisoSesion,
       iniciarSesionCuenta,
       cerrarSesionCuenta,
       seleccionarEntorno,

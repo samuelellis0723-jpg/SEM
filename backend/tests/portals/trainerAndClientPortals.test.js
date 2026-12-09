@@ -673,9 +673,10 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
       async listPublishedEvents() {
         return [
           {
-            id: 'evt-1',
+            id: '99999999-9999-4999-8999-999999999991',
             tenant_id: IDS.tenantId,
             branch_id: IDS.branchId,
+            branch_name: 'Sede Central SEM',
             title: 'Reto Biomecánico Diciembre',
             description: 'Evaluación técnica gratuita para miembros activos.',
             event_type: 'challenge',
@@ -686,6 +687,28 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
             created_at: nowIso,
           },
         ];
+      },
+      async findPublishedEventById(_ctx, eventId) {
+        if (eventId === '99999999-9999-4999-8999-999999999991') {
+          return { id: eventId, tenant_id: IDS.tenantId, title: 'Reto Biomecánico Diciembre' };
+        }
+        return null;
+      },
+      async listClientEventRsvps(_ctx, clientProfileId) {
+        return globalThis.__testEventRsvps?.get(clientProfileId) || new Map();
+      },
+      async saveClientEventRsvp(_ctx, { clientProfileId, eventId, reserved }) {
+        if (!globalThis.__testEventRsvps) globalThis.__testEventRsvps = new Map();
+        if (!globalThis.__testEventRsvps.has(clientProfileId)) {
+          globalThis.__testEventRsvps.set(clientProfileId, new Map());
+        }
+        globalThis.__testEventRsvps.get(clientProfileId).set(eventId, Boolean(reserved));
+        return {
+          eventId,
+          reserved: Boolean(reserved),
+          status: reserved ? 'reserved' : 'cancelled',
+          reservedAt: new Date().toISOString(),
+        };
       },
     };
 
@@ -1370,5 +1393,30 @@ describe('Portales Entrenador y Cliente — Endpoints de Operación, Home, Event
     const firstTodayEx = todayRes.body.dato.exercises[0];
     expect(firstTodayEx).toHaveProperty('gifUrl');
     expect(firstTodayEx.gifUrl).toBe(resolvePublicGifUrl(firstTodayEx.gifStoragePath));
+  });
+
+  test('Portal Cliente: POST /api/v1/client/events/:eventId/rsvp persiste reserva y GET /events refleja reserved: true y location', async () => {
+    const eventId = '99999999-9999-4999-8999-999999999991';
+    const rsvpRes = await request(app)
+      .post(`/api/v1/client/events/${eventId}/rsvp`)
+      .set('Authorization', `Bearer ${clientActiveToken}`)
+      .send({ reserved: true });
+
+    expect(rsvpRes.status).toBe(200);
+    expect(rsvpRes.body.dato.eventId).toBe(eventId);
+    expect(rsvpRes.body.dato.reserved).toBe(true);
+
+    const listAfter = await request(app)
+      .get('/api/v1/client/events')
+      .set('Authorization', `Bearer ${clientActiveToken}`);
+    expect(listAfter.status).toBe(200);
+    expect(listAfter.body.dato.items[0].reserved).toBe(true);
+    expect(listAfter.body.dato.items[0].location).toBe('Sede Central SEM');
+
+    const missingRes = await request(app)
+      .post('/api/v1/client/events/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rsvp')
+      .set('Authorization', `Bearer ${clientActiveToken}`)
+      .send({ reserved: true });
+    expect(missingRes.status).toBe(404);
   });
 });

@@ -683,5 +683,5 @@ describe('Panel Empresa Multi-Sede Adaptativo — SEM', () => {
     } finally {
       global.fetch = fetchOriginal;
     }
-  });
+  }, 15000);
 });

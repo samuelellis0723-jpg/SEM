@@ -4,6 +4,7 @@ const { z } = require('zod');
 const { validate } = require('../middlewares/validate');
 const { createRateLimiter } = require('../middlewares/rateLimit');
 const { createPublicController } = require('../controllers/publicController');
+const { defaultExchangeRateService } = require('../services/exchangeRateService');
 
 const conciergeRequestBodySchema = z.preprocess((raw) => {
   if (!raw || typeof raw !== 'object') return raw;
@@ -41,7 +42,7 @@ const slugParamsSchema = z.object({
     .regex(/^[a-z0-9-]+$/, 'Slug inválido'),
 });
 
-function createPublicRouter({ superAdminService, rateLimiters = {} } = {}) {
+function createPublicRouter({ superAdminService, exchangeRateService = defaultExchangeRateService, rateLimiters = {} } = {}) {
   const router = Router();
   const controller = createPublicController(superAdminService);
 
@@ -65,6 +66,15 @@ function createPublicRouter({ superAdminService, rateLimiters = {} } = {}) {
     validate({ params: slugParamsSchema }),
     controller.getTenantTheme
   );
+
+  router.get('/exchange-rate', async (_req, res, next) => {
+    try {
+      const dato = await exchangeRateService.getUsdToCrcRate();
+      res.status(200).json({ dato });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   return router;
 }

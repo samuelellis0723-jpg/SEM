@@ -324,7 +324,7 @@ describe('Fase 3 — Auth JWT, Refresh rotativo, Entrenador Mixto y QR Acceso PW
 
     expect(inviteRes.status).toBe(201);
     expect(inviteRes.body.dato.token).toMatch(/^sem_pwa_v1\./);
-    expect(inviteRes.body.dato.activationUrl).toContain('/activate/sem_pwa_v1.');
+    expect(inviteRes.body.dato.activationUrl).toContain('/activar/sem_pwa_v1.');
     expect(inviteRes.body.dato.whatsappShareText).toContain(inviteRes.body.dato.activationUrl);
     expect(inviteRes.body.dato.emailDispatch.mocked).toBe(true);
     expect(emailService.getMockOutbox()).toHaveLength(1);

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 
 const { env } = require('../config/env');
+const { getPool } = require('../db/pool');
 const { ErrorAplicacion, ERROR_CODES } = require('../utils/errors');
 
 const JWT_ALGORITHM = 'HS256';
@@ -11,6 +12,8 @@ const KIOSK_SCOPE = 'kiosk:reception';
 const KIOSK_ROLE = 'reception_kiosk';
 
 const revokedKioskJtis = new Map();
+const revokedUserJtis = new Map();
+let customSessionVerifier = null;
 
 function getAccessSecret(config = env) {
   if (config.JWT_ACCESS_SECRET && config.JWT_ACCESS_SECRET.length >= 16) {
@@ -80,8 +83,104 @@ function isKioskJtiRevoked(jti) {
   return true;
 }
 
+function revokeAccessJti(jti, ttlMs = ACCESS_TOKEN_TTL_SECONDS * 1000) {
+  if (!jti) return;
+  revokedUserJtis.set(jti, Date.now() + ttlMs);
+}
+
+function isAccessJtiRevoked(jti) {
+  if (!jti) return false;
+  const expiresAt = revokedUserJtis.get(jti);
+  if (!expiresAt) return false;
+  if (Date.now() > expiresAt) {
+    revokedUserJtis.delete(jti);
+    return false;
+  }
+  return true;
+}
+
 function clearRevokedKioskJtis() {
   revokedKioskJtis.clear();
+  revokedUserJtis.clear();
+}
+
+function setSessionVerifier(verifierFn) {
+  customSessionVerifier = typeof verifierFn === 'function' ? verifierFn : null;
+}
+
+async function verifySessionAgainstDb(decoded) {
+  if (customSessionVerifier) {
+    return customSessionVerifier(decoded);
+  }
+  if (env.IS_TEST || !env.DATABASE_URL) {
+    return null;
+  }
+  const pool = getPool();
+  if (decoded.jti) {
+    const { rows: revRows } = await pool.query(
+      `SELECT 1 FROM public.revoked_tokens WHERE jti = $1 AND expires_at > now() LIMIT 1`,
+      [decoded.jti]
+    );
+    if (revRows.length > 0) {
+      const err = new Error('REVOKED_TOKEN');
+      err.code = 'REVOKED_TOKEN';
+      throw err;
+    }
+  }
+  if (decoded.scope === KIOSK_SCOPE) {
+    return null;
+  }
+  if (!decoded.sub) {
+    return null;
+  }
+  const { rows: userRows } = await pool.query(
+    `SELECT is_active, deleted_at, is_platform_super_admin, COALESCE(token_version, 1) AS token_version
+       FROM public.users
+      WHERE id = $1
+      LIMIT 1`,
+    [decoded.sub]
+  );
+  const dbUser = userRows[0];
+  if (!dbUser || !dbUser.is_active || dbUser.deleted_at) {
+    const err = new Error('USER_INACTIVE');
+    err.code = 'USER_INACTIVE';
+    throw err;
+  }
+  if (
+    decoded.tokenVersion !== undefined &&
+    Number(dbUser.token_version) !== Number(decoded.tokenVersion)
+  ) {
+    const err = new Error('REVOKED_TOKEN');
+    err.code = 'REVOKED_TOKEN';
+    throw err;
+  }
+
+  const tenantId = decoded.activeTenantId || decoded.tenantId || null;
+  if (tenantId && !dbUser.is_platform_super_admin) {
+    const { rows: memRows } = await pool.query(
+      `SELECT m.role, m.status AS membership_status, t.status AS tenant_status
+         FROM public.tenant_memberships m
+         JOIN public.tenants t ON t.id = m.tenant_id
+        WHERE m.user_id = $1 AND m.tenant_id = $2
+        LIMIT 1`,
+      [decoded.sub, tenantId]
+    );
+    const membership = memRows[0];
+    if (!membership || membership.membership_status !== 'active' || membership.tenant_status !== 'active') {
+      const err = new Error('MEMBERSHIP_INACTIVE');
+      err.code = 'MEMBERSHIP_INACTIVE';
+      throw err;
+    }
+    return {
+      role: membership.role,
+      isSuperAdmin: false,
+    };
+  }
+
+  return {
+    role: dbUser.is_platform_super_admin ? 'platform_super_admin' : decoded.role,
+    isSuperAdmin: Boolean(dbUser.is_platform_super_admin) && decoded.role === 'platform_super_admin',
+  };
 }
 
 function extractBearerOrCookieToken(req) {
@@ -106,6 +205,12 @@ function buildAuthFromToken(req, token) {
   if (decoded.scope === KIOSK_SCOPE && isKioskJtiRevoked(decoded.jti)) {
     const err = new Error('REVOKED_KIOSK');
     err.code = 'REVOKED_KIOSK';
+    throw err;
+  }
+
+  if (decoded.scope !== KIOSK_SCOPE && isAccessJtiRevoked(decoded.jti)) {
+    const err = new Error('REVOKED_TOKEN');
+    err.code = 'REVOKED_TOKEN';
     throw err;
   }
 
@@ -139,7 +244,7 @@ function buildAuthFromToken(req, token) {
   });
 }
 
-function authenticate(req, _res, next) {
+async function authenticate(req, _res, next) {
   const token = extractBearerOrCookieToken(req);
   if (!token) {
     return next(
@@ -152,7 +257,17 @@ function authenticate(req, _res, next) {
   }
 
   try {
-    req.auth = buildAuthFromToken(req, token);
+    const baseAuth = buildAuthFromToken(req, token);
+    const decoded = jwt.decode(token) || {};
+    const liveCheck = await verifySessionAgainstDb(decoded);
+    req.auth = liveCheck
+      ? Object.freeze({
+          ...baseAuth,
+          role: liveCheck.role ?? baseAuth.role,
+          isSuperAdmin:
+            liveCheck.isSuperAdmin !== undefined ? liveCheck.isSuperAdmin : baseAuth.isSuperAdmin,
+        })
+      : baseAuth;
     return next();
   } catch (err) {
     if (err && err.name === 'TokenExpiredError') {
@@ -164,12 +279,24 @@ function authenticate(req, _res, next) {
         })
       );
     }
-    if (err && err.code === 'REVOKED_KIOSK') {
+    if (err && (err.code === 'REVOKED_KIOSK' || err.code === 'REVOKED_TOKEN' || err.code === 'USER_INACTIVE')) {
       return next(
         new ErrorAplicacion({
           statusCode: 401,
           codigo: ERROR_CODES.NO_AUTENTICADO,
-          mensaje: 'La sesión del Modo Recepción fue bloqueada.',
+          mensaje:
+            err.code === 'REVOKED_KIOSK'
+              ? 'La sesión del Modo Recepción fue bloqueada.'
+              : 'La sesión fue revocada o el usuario se encuentra inactivo.',
+        })
+      );
+    }
+    if (err && err.code === 'MEMBERSHIP_INACTIVE') {
+      return next(
+        new ErrorAplicacion({
+          statusCode: 403,
+          codigo: ERROR_CODES.SIN_PERMISO,
+          mensaje: 'Tu membresía o espacio de trabajo ya no se encuentra activo.',
         })
       );
     }
@@ -437,7 +564,11 @@ module.exports = {
   signKioskToken,
   revokeKioskJti,
   isKioskJtiRevoked,
+  revokeAccessJti,
+  isAccessJtiRevoked,
   clearRevokedKioskJtis,
+  setSessionVerifier,
+  verifySessionAgainstDb,
   authenticate,
   optionalAuthenticate,
   requireSuperAdmin,

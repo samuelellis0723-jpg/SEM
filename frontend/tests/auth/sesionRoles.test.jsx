@@ -11,9 +11,11 @@ import {
   useSesion,
 } from '../../src/contextos/SesionContexto.jsx';
 import { TemaTenantProveedor } from '../../src/contextos/TemaTenantContexto.jsx';
+import { LoginPagina } from '../../src/paginas/publico/LoginPagina.jsx';
 import { SelectorEntornoPagina } from '../../src/paginas/publico/SelectorEntornoPagina.jsx';
 import { EnrutadorApp } from '../../src/rutas/EnrutadorApp.jsx';
 import { RutaProtegida } from '../../src/rutas/RutaProtegida.jsx';
+import { solicitarApi } from '../../src/servicios/apiCliente.js';
 import { bloquearPinRecepcion } from '../../src/servicios/authServicio.js';
 
 expect.extend(toHaveNoViolations);
@@ -382,5 +384,206 @@ describe('SEM Frontend — Auth, Roles (PLATFORM_SUPER_ADMIN, COMPANY_ADMIN, REC
     await waitFor(() => {
       expect(screen.getByText(/Destino Empresa OK/i)).toBeInTheDocument();
     });
+  });
+
+  test('SesionProveedor evita llamadas 401/refresh innecesarias en rutas públicas sin sesión y no dispara refresh tras 401 sin indicio', async () => {
+    const pathnameOriginal = window.location.pathname;
+    try {
+      for (const rutaPublica of ['/', '/g/sem-flagship', '/login']) {
+        window.localStorage.clear();
+        window.history.pushState({}, '', rutaPublica);
+        global.fetch = jest.fn(() => crearRespuestaJson({ error: { codigo: 'NO_AUTH' } }, 401));
+
+        const { unmount } = render(
+          <SesionProveedor>
+            <SondaSesion />
+          </SesionProveedor>,
+        );
+
+        expect(screen.getByTestId('sonda-auth')).toHaveTextContent('false');
+        expect(global.fetch).not.toHaveBeenCalled();
+        unmount();
+      }
+
+      // En ruta protegida sin indicio previo, si /auth/me responde 401 NO debe disparar /auth/refresh
+      window.localStorage.clear();
+      window.history.pushState({}, '', '/cliente/inicio');
+      global.fetch = jest.fn(() => crearRespuestaJson({ error: { codigo: 'NO_AUTH' } }, 401));
+
+      const { unmount } = render(
+        <SesionProveedor>
+          <SondaSesion />
+        </SesionProveedor>,
+      );
+
+      await waitFor(() => {
+        expect(global.fetch).toHaveBeenCalledWith(
+          expect.stringContaining('/api/v1/auth/me'),
+          expect.objectContaining({ method: 'GET' }),
+        );
+      });
+      expect(global.fetch).not.toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/auth/refresh'),
+        expect.anything(),
+      );
+      unmount();
+
+      // Con indicio de sesión previo, un 401 en /auth/me sí intenta /auth/refresh
+      window.localStorage.setItem('sem_sesion_hint', '1');
+      window.history.pushState({}, '', '/cliente/inicio');
+      let intentosMe = 0;
+      global.fetch = jest.fn((url) => {
+        if (String(url).includes('/api/v1/auth/me')) {
+          intentosMe += 1;
+          if (intentosMe === 1) {
+            return crearRespuestaJson({ error: { codigo: 'TOKEN_EXPIRED' } }, 401);
+          }
+          return crearRespuestaJson({
+            dato: {
+              user: { id: 'u-1', fullName: 'Cliente Renovado', role: 'CLIENT' },
+              activeWorkspace: { tenantId: 'ten-1', role: 'CLIENT' },
+              workspaces: [{ tenantId: 'ten-1', role: 'CLIENT' }],
+            },
+          });
+        }
+        if (String(url).includes('/api/v1/auth/refresh')) {
+          return crearRespuestaJson({ dato: { accessToken: 'nuevo' } }, 200);
+        }
+        return crearRespuestaJson({}, 200);
+      });
+
+      render(
+        <SesionProveedor>
+          <SondaSesion />
+        </SesionProveedor>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('sonda-auth')).toHaveTextContent('true');
+      });
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/auth/refresh'),
+        expect.objectContaining({ method: 'POST' }),
+      );
+    } finally {
+      window.history.pushState({}, '', pathnameOriginal);
+    }
+  });
+
+  test('Interceptor global 401/403 limpia sesión local, muestra aviso claro y redirige a /login (sin afectar 403 de Día 0)', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem('sem_sesion_hint', '1');
+    window.sessionStorage.clear();
+
+    global.fetch = jest.fn((url) => {
+      const u = String(url);
+      if (u.includes('/api/v1/auth/refresh')) {
+        return crearRespuestaJson({ error: { codigo: 'NO_AUTENTICADO' } }, 401);
+      }
+      if (u.includes('/api/v1/client/workouts/today')) {
+        return crearRespuestaJson(
+          { error: { codigo: 'MODO_DIA_CERO_BLOQUEADO', mensaje: 'Plan pendiente.' } },
+          403,
+        );
+      }
+      if (u.includes('/api/v1/client/home')) {
+        return crearRespuestaJson(
+          { error: { codigo: 'TOKEN_EXPIRADO', mensaje: 'La sesión ha expirado. Renueva el token de acceso.' } },
+          401,
+        );
+      }
+      if (u.includes('/api/v1/trainer/clients')) {
+        return crearRespuestaJson(
+          { error: { codigo: 'SIN_PERMISO', mensaje: 'No tienes permisos suficientes para realizar esta acción.' } },
+          403,
+        );
+      }
+      return crearRespuestaJson({ dato: {} });
+    });
+
+    function VistaProtegidaPrueba() {
+      return (
+        <div>
+          <button
+            type="button"
+            onClick={() => solicitarApi('/api/v1/client/workouts/today').catch(() => {})}
+          >
+            Probar Dia 0
+          </button>
+          <button
+            type="button"
+            onClick={() => solicitarApi('/api/v1/client/home').catch(() => {})}
+          >
+            Disparar 401
+          </button>
+          <button
+            type="button"
+            onClick={() => solicitarApi('/api/v1/trainer/clients').catch(() => {})}
+          >
+            Disparar 403 Rol
+          </button>
+        </div>
+      );
+    }
+
+    const { unmount } = render(
+      <I18nProveedor idiomaInicial="es">
+        <SesionProveedor
+          sesionInicial={{
+            usuario: { id: 'cli-1', fullName: 'Cliente Demo', role: 'CLIENT' },
+            entornoActivo: { tenantId: 'ten-1', role: 'CLIENT' },
+            entornos: [{ tenantId: 'ten-1', role: 'CLIENT' }],
+          }}
+        >
+          <MemoryRouter initialEntries={['/cliente/inicio']}>
+            <Routes>
+              <Route element={<RutaProtegida rolesPermitidos={['CLIENT']} />}>
+                <Route path="/cliente/inicio" element={<VistaProtegidaPrueba />} />
+              </Route>
+              <Route path="/login" element={<LoginPagina />} />
+            </Routes>
+          </MemoryRouter>
+        </SesionProveedor>
+      </I18nProveedor>,
+    );
+
+    // 403 de negocio (Día 0) NO expulsa a /login
+    await user.click(screen.getByRole('button', { name: /Probar Dia 0/i }));
+    expect(screen.getByRole('button', { name: /Disparar 401/i })).toBeInTheDocument();
+    expect(window.localStorage.getItem('sem_sesion_hint')).toBe('1');
+
+    // 401 post-refresh limpia sesión y redirige a /login con aviso claro
+    await user.click(screen.getByRole('button', { name: /Disparar 401/i }));
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/La sesión ha expirado/i);
+    expect(window.localStorage.getItem('sem_sesion_hint')).toBeNull();
+    unmount();
+
+    // 403 por rol distinto también limpia sesión y redirige a /login con aviso
+    window.localStorage.setItem('sem_sesion_hint', '1');
+    render(
+      <I18nProveedor idiomaInicial="es">
+        <SesionProveedor
+          sesionInicial={{
+            usuario: { id: 'cli-1', fullName: 'Cliente Demo', role: 'CLIENT' },
+            entornoActivo: { tenantId: 'ten-1', role: 'CLIENT' },
+            entornos: [{ tenantId: 'ten-1', role: 'CLIENT' }],
+          }}
+        >
+          <MemoryRouter initialEntries={['/cliente/inicio']}>
+            <Routes>
+              <Route element={<RutaProtegida rolesPermitidos={['CLIENT']} />}>
+                <Route path="/cliente/inicio" element={<VistaProtegidaPrueba />} />
+              </Route>
+              <Route path="/login" element={<LoginPagina />} />
+            </Routes>
+          </MemoryRouter>
+        </SesionProveedor>
+      </I18nProveedor>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Disparar 403 Rol/i }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/No tienes permisos suficientes/i);
+    expect(window.localStorage.getItem('sem_sesion_hint')).toBeNull();
   });
 });

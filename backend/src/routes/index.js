@@ -11,6 +11,8 @@ const { createTrainerRouter } = require('./trainerRoutes');
 const { createClientRouter } = require('./clientRoutes');
 const { createAiRouter } = require('./aiRoutes');
 const { createPushRouter, createAppointmentsRouter } = require('./opsRoutes');
+const { createChatRouter } = require('./chatRoutes');
+const { createIntegrationRouter } = require('./integrationRoutes');
 
 function createApiV1Router(deps = {}) {
   const router = Router();
@@ -31,6 +33,8 @@ function createApiV1Router(deps = {}) {
   router.use('/ai', createAiRouter(deps));
   router.use('/push', createPushRouter(deps));
   router.use('/appointments', createAppointmentsRouter(deps));
+  router.use('/chat', createChatRouter(deps));
+  router.use('/integrations', createIntegrationRouter(deps));
 
   return router;
 }

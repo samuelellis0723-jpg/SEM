@@ -311,6 +311,7 @@ function createPgTrainerRepository() {
                   cp.assigned_trainer_id,
                   cp.last_attendance_at,
                   cp.primary_goal,
+                  cp.national_id,
                   EXISTS (
                     SELECT 1
                       FROM public.mesocycles m
@@ -1110,6 +1111,7 @@ function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
         fullName,
         name: fullName,
         email: row.email || null,
+        nationalId: row.national_id || null,
         paymentStatus: row.latest_payment_status || 'pending',
         appState,
         assignedTrainerId: row.assigned_trainer_id || null,

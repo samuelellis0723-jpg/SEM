@@ -17,11 +17,21 @@ import { extraerListaRespuesta, solicitarApi } from '../../servicios/apiCliente.
 import {
   actualizarDiaMesociclo,
   aprobarMesociclo,
+  buscarEjerciciosCatalogo,
   descartarMesociclo,
   listarClientesEntrenador,
   obtenerFichaClienteEntrenador,
   obtenerMesocicloDetalle,
 } from '../../servicios/rutinasServicio.js';
+
+const MESOCICLO_VACIO = Object.freeze({
+  id: '',
+  title: 'Sin mesociclo asignado',
+  phase: 'adaptation',
+  status: 'draft',
+  durationWeeks: 4,
+  weeks: [],
+});
 
 const MESOCICLO_BASE = {
   id: 'meso-activo-1',
@@ -282,9 +292,10 @@ function normalizarItemWarmup(item, idx = 0) {
     };
   }
   const nombre = item?.name || item?.nameEs || item?.exerciseName || 'Ejercicio de calentamiento';
+  const rawExId = item?.exerciseId || item?.exercise_id;
   return {
     id: item?.id || `w-${Date.now()}-${idx}-${Math.random().toString(16).slice(2, 6)}`,
-    exerciseId: item?.exerciseId || item?.exercise_id || undefined,
+    exerciseId: ES_UUID_RE.test(String(rawExId || '')) ? rawExId : undefined,
     name: nombre,
     sets: Number(item?.sets ?? item?.targetSets ?? 2) || 2,
     reps: String(item?.reps ?? item?.targetReps ?? '10'),
@@ -297,6 +308,24 @@ function normalizarItemWarmup(item, idx = 0) {
 function normalizarProtocoloWarmup(rawProtocolo) {
   if (!Array.isArray(rawProtocolo)) return [];
   return rawProtocolo.map((item, idx) => normalizarItemWarmup(item, idx));
+}
+
+const FASES_MESOCICLO_ES = {
+  adaptation: 'adaptación',
+  adaptacion: 'adaptación',
+  hypertrophy: 'hipertrofia',
+  hipertrofia: 'hipertrofia',
+  strength: 'fuerza',
+  fuerza: 'fuerza',
+  deload: 'descarga',
+  descarga: 'descarga',
+  power: 'potencia',
+  potencia: 'potencia',
+};
+
+function traducirFaseMesociclo(fase) {
+  const clave = String(fase || 'adaptation').trim().toLowerCase();
+  return FASES_MESOCICLO_ES[clave] || fase || 'adaptación';
 }
 
 function generarProtocoloCalentamientoIa(dia, cliente) {
@@ -420,6 +449,126 @@ const MICROCICLOS_BASE = [
 
 const ES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function normalizarTextoCatalogo(valor) {
+  return String(valor || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function clavesMusculoCatalogo(musculo) {
+  const m = normalizarTextoCatalogo(musculo);
+  if (m.includes('pierna') || m.includes('cuadriceps') || m.includes('leg')) {
+    return ['quadriceps', 'glutes', 'hamstrings', 'pierna'];
+  }
+  if (m.includes('gluteo')) return ['glutes', 'hamstrings', 'quadriceps'];
+  if (m.includes('isquio')) return ['hamstrings', 'glutes'];
+  if (m.includes('pectoral') || m.includes('pecho') || m.includes('chest')) return ['chest', 'pectoral'];
+  if (m.includes('dorsal') || m.includes('espalda') || m.includes('back')) return ['back', 'dorsal'];
+  if (m.includes('hombro') || m.includes('shoulder')) return ['shoulders', 'hombro'];
+  if (m.includes('core') || m.includes('abdom')) return ['core'];
+  return [m];
+}
+
+function resolverEjercicioCatalogoReal(plantilla, catalogoReal = [], idsUsados = new Set()) {
+  if (!plantilla) return plantilla;
+  if (ES_UUID_RE.test(String(plantilla.exerciseId || ''))) {
+    idsUsados.add(plantilla.exerciseId);
+    return plantilla;
+  }
+
+  const validos = (Array.isArray(catalogoReal) ? catalogoReal : []).filter((item) =>
+    ES_UUID_RE.test(String(item?.id || item?.exerciseId || '')),
+  );
+  if (validos.length === 0) {
+    return plantilla;
+  }
+
+  const getUuid = (item) => item.id || item.exerciseId;
+  const candidateSlugs = Array.isArray(plantilla.candidateSlugs)
+    ? plantilla.candidateSlugs.map((s) => normalizarTextoCatalogo(s))
+    : [];
+  const nombreObjetivo = normalizarTextoCatalogo(plantilla.nameEs || plantilla.name);
+
+  let match = null;
+
+  // 1. Coincidencia exacta por slug oficial del catálogo
+  if (candidateSlugs.length > 0) {
+    for (const slug of candidateSlugs) {
+      const found = validos.find((item) => normalizarTextoCatalogo(item.slug) === slug);
+      if (found) {
+        match = found;
+        break;
+      }
+    }
+  }
+
+  // 2. Coincidencia exacta o parcial por nombre
+  if (!match && nombreObjetivo) {
+    match =
+      validos.find((item) => {
+        const nEs = normalizarTextoCatalogo(item.nameEs || item.name_es || item.name);
+        const nEn = normalizarTextoCatalogo(item.nameEn || item.name_en);
+        return nEs === nombreObjetivo || nEn === nombreObjetivo;
+      }) ||
+      validos.find((item) => {
+        const nEs = normalizarTextoCatalogo(item.nameEs || item.name_es || item.name);
+        return nEs && (nEs.includes(nombreObjetivo) || nombreObjetivo.includes(nEs));
+      });
+  }
+
+  // 3. Coincidencia por palabras clave significativas
+  if (!match && nombreObjetivo) {
+    const tokens = nombreObjetivo
+      .split(/\s+/)
+      .filter((t) => t.length >= 4 && !['para', 'con', 'sobre', 'agarre', 'maquina'].includes(t));
+    if (tokens.length > 0) {
+      let mejorPuntaje = 0;
+      for (const item of validos) {
+        const nEs = normalizarTextoCatalogo(item.nameEs || item.name_es || item.name);
+        const puntaje = tokens.reduce((acc, tok) => (nEs.includes(tok) ? acc + 1 : acc), 0);
+        if (puntaje > mejorPuntaje) {
+          mejorPuntaje = puntaje;
+          match = item;
+        }
+      }
+      if (mejorPuntaje === 0) match = null;
+    }
+  }
+
+  // 4. Coincidencia por grupo muscular (evitando duplicados en el mismo día si hay opción)
+  if (!match) {
+    const claves = clavesMusculoCatalogo(plantilla.primaryMuscle);
+    const delMusculo = validos.filter((item) => {
+      const pm = normalizarTextoCatalogo(
+        item.primaryMuscleGroup || item.primary_muscle_group || item.primaryMuscle,
+      );
+      return claves.some((c) => pm.includes(c) || c.includes(pm));
+    });
+    match = delMusculo.find((item) => !idsUsados.has(getUuid(item))) || delMusculo[0] || null;
+  }
+
+  // 5. Respaldo determinista contra cualquier ejercicio real del catálogo
+  if (!match) {
+    match = validos.find((item) => !idsUsados.has(getUuid(item))) || validos[0];
+  }
+
+  const resolvedId = getUuid(match);
+  idsUsados.add(resolvedId);
+  return {
+    ...plantilla,
+    exerciseId: resolvedId,
+    nameEs: match.nameEs || match.name_es || plantilla.nameEs,
+    primaryMuscle:
+      match.primaryMuscleGroup || match.primary_muscle_group || plantilla.primaryMuscle,
+    gifUrl: match.gifUrl || plantilla.gifUrl || null,
+    isPrivate: Boolean(
+      match.isPrivate || match.scope === 'trainer_private' || match.owner_trainer_id,
+    ),
+  };
+}
+
 function obtenerIniciales(nombre) {
   return String(nombre || 'CL')
     .trim()
@@ -445,7 +594,7 @@ function normalizarMesociclo(raw) {
     title: raw.title || 'Mesociclo SEM',
     desc:
       raw.desc ||
-      `Fase ${raw.phase || 'adaptación'} · ${raw.durationWeeks || raw.weeks.length} semanas.`,
+      `Fase de ${traducirFaseMesociclo(raw.phase)} · ${raw.durationWeeks || raw.weeks.length} semanas.`,
     status: raw.approvalStatus || raw.status || 'draft',
     weeks: raw.weeks.map((w, wi) => ({
       id: w.id || `sem-${wi + 1}`,
@@ -523,6 +672,9 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
   const { tf } = useEntrenamientoI18n();
   const selectorClienteId = useId();
   const selectorMesoId = useId();
+  const [copilotoMovilAbierto, setCopilotoMovilAbierto] = useState(false);
+  const [calentamientoMovilAbierto, setCalentamientoMovilAbierto] = useState(false);
+  const [inspectorMovilAbierto, setInspectorMovilAbierto] = useState(false);
   const plantillaCalentamientoId = useId();
 
   const [vistaInterna, setVistaInterna] = useState(() =>
@@ -535,18 +687,30 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
     paramClienteId && paramClienteId !== 'activo' ? paramClienteId : 'cli-1',
   );
   const [fichaCliente, setFichaCliente] = useState(null);
+  const [cargandoInicial, setCargandoInicial] = useState(() => tieneContextoRuta);
+  const [cargandoCliente, setCargandoCliente] = useState(false);
 
-  const [mesociclosCliente, setMesociclosCliente] = useState([mesocicloInicial]);
-  const [mesociclo, setMesociclo] = useState(mesocicloInicial);
-  const [semanaActivaId, setSemanaActivaId] = useState(mesocicloInicial.weeks[0]?.id || 'sem-1');
-  const [diaActivoId, setDiaActivoId] = useState(
-    mesocicloInicial.weeks[0]?.days[0]?.id || 'dia-1',
+  const [mesociclosCliente, setMesociclosCliente] = useState(() =>
+    tieneContextoRuta ? [] : [mesocicloInicial],
+  );
+  const [mesociclo, setMesociclo] = useState(() =>
+    tieneContextoRuta ? MESOCICLO_VACIO : mesocicloInicial,
+  );
+  const [semanaActivaId, setSemanaActivaId] = useState(() =>
+    tieneContextoRuta ? '' : mesocicloInicial.weeks[0]?.id || 'sem-1',
+  );
+  const [diaActivoId, setDiaActivoId] = useState(() =>
+    tieneContextoRuta ? '' : mesocicloInicial.weeks[0]?.days[0]?.id || 'dia-1',
   );
   const [filaActivaIdx, setFilaActivaIdx] = useState(0);
 
   const [ejerciciosPrivados, setEjerciciosPrivados] = useState([]);
   const [mensajesIa, setMensajesIa] = useState([]);
+  const [diaSucio, setDiaSucio] = useState(false);
   const valorPrevioCeldaRef = useRef({});
+  const catalogoDbRef = useRef([]);
+  const catalogoCargadoRef = useRef(false);
+  const perfilAbortRef = useRef(null);
 
   // Modales
   const [modalExcelAbierto, setModalExcelAbierto] = useState(false);
@@ -594,9 +758,12 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
     if (!Array.isArray(lista) || lista.length === 0) {
       if (Array.isArray(lista) || ES_UUID_RE.test(String(idObjetivo))) {
         setMesociclosCliente([]);
+        setMesociclo(MESOCICLO_VACIO);
+        setSemanaActivaId('');
+        setDiaActivoId('');
         setClienteSinMesociclos(true);
       }
-      return;
+      return false;
     }
 
     setClienteSinMesociclos(false);
@@ -606,14 +773,14 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
 
     if (objetivo?.id && ES_UUID_RE.test(String(objetivo.id))) {
       const detalle = await obtenerMesocicloDetalle(objetivo.id, { signal }).catch(() => null);
-      if (signal?.aborted) return;
+      if (signal?.aborted) return true;
       const normDetalle = normalizarMesociclo(detalle?.dato || detalle);
       if (normDetalle) {
         setMesociclo(normDetalle);
         setSemanaActivaId(normDetalle.weeks[0]?.id || 'sem-1');
         setDiaActivoId(normDetalle.weeks[0]?.days[0]?.id || 'dia-1');
         setFilaActivaIdx(0);
-        return;
+        return true;
       }
     }
 
@@ -623,103 +790,178 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
       setSemanaActivaId(primero.weeks[0]?.id || 'sem-1');
       setDiaActivoId(primero.weeks[0]?.days[0]?.id || 'dia-1');
       setFilaActivaIdx(0);
+      return true;
     } else if (objetivo?.id) {
       const detalle = await obtenerMesocicloDetalle(objetivo.id, { signal }).catch(() => null);
-      if (signal?.aborted) return;
+      if (signal?.aborted) return true;
       const norm = normalizarMesociclo(detalle?.dato || detalle);
       if (norm) {
         setMesociclo(norm);
         setSemanaActivaId(norm.weeks[0]?.id || 'sem-1');
         setDiaActivoId(norm.weeks[0]?.days[0]?.id || 'dia-1');
         setFilaActivaIdx(0);
+        return true;
       }
     }
+    return true;
+  }
+
+  async function obtenerCatalogoRealDb(signal) {
+    if (catalogoCargadoRef.current && catalogoDbRef.current.length > 0) {
+      return catalogoDbRef.current;
+    }
+    const resp = await buscarEjerciciosCatalogo(
+      {},
+      signal ? { signal } : {},
+    ).catch(() => null);
+    if (signal?.aborted) return catalogoDbRef.current;
+    const lista = extraerListaRespuesta(resp, ['exercises', 'items']).filter((e) =>
+      ES_UUID_RE.test(String(e?.id || '')),
+    );
+    if (lista.length > 0) {
+      catalogoDbRef.current = lista;
+    }
+    catalogoCargadoRef.current = true;
+    return catalogoDbRef.current;
   }
 
   // Cargar clientes y mesociclo real únicamente cuando está montado en ruta (sin romper tests sin ruta)
   useEffect(() => {
-    if (!tieneContextoRuta) return undefined;
+    if (!tieneContextoRuta) {
+      setCargandoInicial(false);
+      return undefined;
+    }
     const controlador = new AbortController();
     let cancelado = false;
-    let iniciado = false;
-    let timer = null;
-    const esEntornoTest =
-      import.meta.env?.MODE === 'test' || import.meta.env?.NODE_ENV === 'test';
+    setCargandoInicial(true);
+    setMensajeEstado(null);
+    setMensajesIa([]);
+    setDiaSucio(false);
+    valorPrevioCeldaRef.current = {};
 
     async function cargarInicial() {
       if (cancelado) return;
-      iniciado = true;
-      const respClientes = await listarClientesEntrenador({}, { signal: controlador.signal }).catch(
-        () => null,
-      );
-      if (cancelado || controlador.signal.aborted) return;
-      const listaClientes = extraerListaRespuesta(respClientes);
-      let clienteEfectivoId = paramClienteId || 'cli-1';
-      if (listaClientes.length > 0) {
-        setClientesDisponibles(listaClientes);
-        if (!paramClienteId || paramClienteId === 'cli-1' || paramClienteId === 'activo') {
-          clienteEfectivoId = listaClientes[0].id || 'cli-1';
-          setClienteActivoId(clienteEfectivoId);
-        }
-      }
-
-      if (paramMesocycleId) {
-        const mesoResp = await obtenerMesocicloDetalle(paramMesocycleId, {
-          signal: controlador.signal,
-        }).catch(() => null);
+      try {
+        obtenerCatalogoRealDb(controlador.signal).catch(() => {});
+        const respClientes = await listarClientesEntrenador({}, { signal: controlador.signal }).catch(
+          () => null,
+        );
         if (cancelado || controlador.signal.aborted) return;
-        const normalizado = normalizarMesociclo(mesoResp?.dato || mesoResp);
-        if (normalizado) {
-          setClienteSinMesociclos(false);
-          setMesociclosCliente([normalizado]);
-          setMesociclo(normalizado);
-          setSemanaActivaId(normalizado.weeks[0]?.id || 'sem-1');
-          setDiaActivoId(normalizado.weeks[0]?.days[0]?.id || 'dia-1');
-          setFilaActivaIdx(0);
-        }
-        if (ES_UUID_RE.test(String(clienteEfectivoId || ''))) {
-          const fichaResp = await obtenerFichaClienteEntrenador(clienteEfectivoId, {
-            signal: controlador.signal,
-          }).catch(() => null);
-          if (!cancelado && !controlador.signal.aborted && fichaResp?.dato) {
-            const d = fichaResp.dato;
-            setFichaCliente({
-              id: clienteEfectivoId,
-              name: d.client?.fullName || d.fullName || `Cliente ${clienteEfectivoId}`,
-              goal: d.biomechanics?.goalText || d.client?.primaryGoal || 'Hipertrofia',
-              level: d.client?.level || 'Intermedio',
-              frequency: d.client?.trainingDaysPerWeek
-                ? `${d.client.trainingDaysPerWeek} días / semana`
-                : '3 días / semana',
-              flags: d.biomechanics?.jointFlags || [],
-              levers: {
-                femur: traducirPalanca(d.anthropometry?.leverLowerVsUpper, 'femur'),
-                brazos: traducirPalanca(d.anthropometry?.leverArmsVsTorso, 'brazos'),
-              },
-            });
+        const listaClientes = extraerListaRespuesta(respClientes);
+        let clienteEfectivoId = paramClienteId || 'cli-1';
+        if (listaClientes.length > 0) {
+          setClientesDisponibles(listaClientes);
+          if (!paramClienteId || paramClienteId === 'cli-1' || paramClienteId === 'activo') {
+            clienteEfectivoId = listaClientes[0].id || 'cli-1';
+            setClienteActivoId(clienteEfectivoId);
           }
         }
-      } else if (ES_UUID_RE.test(String(clienteEfectivoId || ''))) {
-        await cargarPerfilCliente(clienteEfectivoId, controlador.signal);
+
+        if (paramMesocycleId) {
+          const mesoResp = await obtenerMesocicloDetalle(paramMesocycleId, {
+            signal: controlador.signal,
+          }).catch(() => null);
+          if (cancelado || controlador.signal.aborted) return;
+          const normalizado = normalizarMesociclo(mesoResp?.dato || mesoResp);
+          if (normalizado) {
+            setClienteSinMesociclos(false);
+            setMesociclosCliente([normalizado]);
+            setMesociclo(normalizado);
+            setSemanaActivaId(normalizado.weeks[0]?.id || 'sem-1');
+            setDiaActivoId(normalizado.weeks[0]?.days[0]?.id || 'dia-1');
+            setFilaActivaIdx(0);
+          } else if (!ES_UUID_RE.test(String(paramMesocycleId))) {
+            setMesociclosCliente([mesocicloInicial]);
+            setMesociclo(mesocicloInicial);
+            setSemanaActivaId(mesocicloInicial.weeks[0]?.id || 'sem-1');
+            setDiaActivoId(mesocicloInicial.weeks[0]?.days[0]?.id || 'dia-1');
+          }
+          if (ES_UUID_RE.test(String(clienteEfectivoId || ''))) {
+            const fichaResp = await obtenerFichaClienteEntrenador(clienteEfectivoId, {
+              signal: controlador.signal,
+            }).catch(() => null);
+            if (!cancelado && !controlador.signal.aborted && fichaResp?.dato) {
+              const d = fichaResp.dato;
+              setFichaCliente({
+                id: clienteEfectivoId,
+                name: d.client?.fullName || d.fullName || `Cliente ${clienteEfectivoId}`,
+                goal: d.biomechanics?.goalText || d.client?.primaryGoal || 'Hipertrofia',
+                level: d.client?.level || 'Intermedio',
+                frequency: d.client?.trainingDaysPerWeek
+                  ? `${d.client.trainingDaysPerWeek} días / semana`
+                  : '3 días / semana',
+                flags: d.biomechanics?.jointFlags || [],
+                levers: {
+                  femur: traducirPalanca(d.anthropometry?.leverLowerVsUpper, 'femur'),
+                  brazos: traducirPalanca(d.anthropometry?.leverArmsVsTorso, 'brazos'),
+                },
+              });
+            }
+          }
+        } else if (ES_UUID_RE.test(String(clienteEfectivoId || ''))) {
+          await cargarPerfilCliente(clienteEfectivoId, controlador.signal);
+        } else {
+          // Respaldo controlado únicamente para IDs locales no-UUID en pruebas sin backend real
+          setMesociclosCliente([mesocicloInicial]);
+          setMesociclo(mesocicloInicial);
+          setSemanaActivaId(mesocicloInicial.weeks[0]?.id || 'sem-1');
+          setDiaActivoId(mesocicloInicial.weeks[0]?.days[0]?.id || 'dia-1');
+          setFilaActivaIdx(0);
+        }
+      } finally {
+        if (!cancelado && !controlador.signal.aborted) {
+          setCargandoInicial(false);
+        }
       }
     }
 
-    if (esEntornoTest) {
-      cargarInicial();
-    } else {
-      timer = setTimeout(cargarInicial, 0);
-    }
+    cargarInicial();
 
     return () => {
       cancelado = true;
-      if (timer !== null) {
-        clearTimeout(timer);
-      }
-      if (iniciado) {
-        controlador.abort();
+      controlador.abort();
+      if (perfilAbortRef.current) {
+        perfilAbortRef.current.abort();
+        perfilAbortRef.current = null;
       }
     };
   }, [tieneContextoRuta, paramClienteId, paramMesocycleId]);
+
+  function seleccionarCliente(idSel) {
+    if (!idSel) return;
+    if (perfilAbortRef.current) {
+      perfilAbortRef.current.abort();
+      perfilAbortRef.current = null;
+    }
+    setMensajeEstado(null);
+    setMensajesIa([]);
+    setDiaSucio(false);
+    valorPrevioCeldaRef.current = {};
+    setFilaActivaIdx(0);
+    setGuardandoDia(false);
+    setAprobando(false);
+    setDescartando(false);
+    setSolicitandoAnimIdx(null);
+    setClienteSinMesociclos(false);
+    setClienteActivoId(idSel);
+
+    if (ES_UUID_RE.test(String(idSel))) {
+      const ctrl = new AbortController();
+      perfilAbortRef.current = ctrl;
+      setCargandoCliente(true);
+      setMesociclosCliente([]);
+      setMesociclo(MESOCICLO_VACIO);
+      setSemanaActivaId('');
+      setDiaActivoId('');
+      cargarPerfilCliente(idSel, ctrl.signal).finally(() => {
+        if (!ctrl.signal.aborted) {
+          setCargandoCliente(false);
+        }
+      });
+    } else {
+      cargarPerfilCliente(idSel);
+    }
+  }
 
   const clienteActual = useMemo(() => {
     const enLista = clientesDisponibles.find((c) => String(c.id) === String(clienteActivoId));
@@ -727,7 +969,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
     const nombreBase =
       fichaCliente?.id === clienteActivoId
         ? fichaCliente.name
-        : nombreLista || ctxWeb?.clienteActivo?.name || 'Cliente SEM';
+        : nombreLista || ctxWeb?.clienteActivo?.name || 'Cliente';
     return {
       id: clienteActivoId,
       name: nombreBase,
@@ -796,6 +1038,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
 
   function actualizarDiaActivo(transformador) {
     if (!semanaActiva || !diaActivo) return;
+    setDiaSucio(true);
     setMesociclo((prev) => ({
       ...prev,
       weeks: prev.weeks.map((w) =>
@@ -967,27 +1210,40 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
 
   function manejarImportarExcelConfirmado({ withAIImprovements, exercises, fileName }) {
     if (!diaActivo) return;
-    const nuevos = exercises.map((ex, idx) => ({
-      id: `imp-${Date.now()}-${idx}`,
-      exerciseId: ex.exerciseId || `imp-ex-${idx + 1}`,
-      name: ex.nameEs,
-      nameEs: ex.nameEs,
-      primaryMuscle: ex.primaryMuscle || 'General',
-      sets: Number(ex.sets) || 3,
-      targetReps: String(ex.targetReps || '10'),
-      weightKg: ex.targetWeightKg ?? 15,
-      targetWeightKg: ex.targetWeightKg ?? 15,
-      restSeconds: Number(ex.restSeconds) || 75,
-      restDisplay: `${Number(ex.restSeconds) || 75}s`,
-      rir: ex.rir || '2',
-      tempo: ex.tempo || '3010',
-      alt: ex.alt || 'Variante equivalente',
-      why: ex.whyNote || '',
-      whyNote: ex.whyNote || '',
-      isLocked: false,
-      isPrivate: false,
-      gifUrl: ex.gifUrl || null,
-    }));
+    const idsUsados = new Set();
+    const nuevos = exercises.map((ex, idx) => {
+      const resuelto = resolverEjercicioCatalogoReal(
+        {
+          exerciseId: ex.exerciseId || `imp-ex-${idx + 1}`,
+          nameEs: ex.nameEs,
+          primaryMuscle: ex.primaryMuscle || 'General',
+          gifUrl: ex.gifUrl || null,
+        },
+        catalogoDbRef.current,
+        idsUsados,
+      );
+      return {
+        id: `imp-${Date.now()}-${idx}`,
+        exerciseId: resuelto.exerciseId,
+        name: resuelto.nameEs,
+        nameEs: resuelto.nameEs,
+        primaryMuscle: resuelto.primaryMuscle || ex.primaryMuscle || 'General',
+        sets: Number(ex.sets) || 3,
+        targetReps: String(ex.targetReps || '10'),
+        weightKg: ex.targetWeightKg ?? 15,
+        targetWeightKg: ex.targetWeightKg ?? 15,
+        restSeconds: Number(ex.restSeconds) || 75,
+        restDisplay: `${Number(ex.restSeconds) || 75}s`,
+        rir: ex.rir || '2',
+        tempo: ex.tempo || '3010',
+        alt: ex.alt || 'Variante equivalente',
+        why: ex.whyNote || '',
+        whyNote: ex.whyNote || '',
+        isLocked: false,
+        isPrivate: Boolean(resuelto.isPrivate),
+        gifUrl: resuelto.gifUrl || ex.gifUrl || null,
+      };
+    });
 
     actualizarDiaActivo((d) => {
       const bloqueados = d.items.filter((it) => it.isLocked);
@@ -1012,12 +1268,16 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
     );
   }
 
-  function generarRutinaBiomecanica() {
+  async function generarRutinaBiomecanica() {
     if (!diaActivo) return;
+    if (tieneContextoRuta && !catalogoCargadoRef.current) {
+      await obtenerCatalogoRealDb();
+    }
     const femurLargo = clienteActual.levers?.femur === 'Largo';
-    const pool = [
+    const poolBase = [
       {
         exerciseId: femurLargo ? 'ex-sentadilla-goblet' : 'ex-sentadilla-barra',
+        candidateSlugs: femurLargo ? ['goblet-squat-heel-elevated'] : ['barbell-back-squat'],
         nameEs: femurLargo ? 'Sentadilla Goblet con Talón Elevado' : 'Sentadilla con barra',
         primaryMuscle: 'Pierna',
         sets: 3,
@@ -1029,6 +1289,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
       },
       {
         exerciseId: 'ex-press-inclinado',
+        candidateSlugs: ['dumbbell-incline-bench-press', 'machine-chest-press'],
         nameEs: 'Press Inclinado 30° con Mancuernas',
         primaryMuscle: 'Pectoral',
         sets: 4,
@@ -1040,6 +1301,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
       },
       {
         exerciseId: 'ex-remo-pecho',
+        candidateSlugs: ['chest-supported-row-machine', 'seated-cable-row'],
         nameEs: 'Remo Sentado en Polea Neutro',
         primaryMuscle: 'Dorsal',
         sets: 4,
@@ -1051,6 +1313,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
       },
       {
         exerciseId: 'ex-face-pull',
+        candidateSlugs: ['cable-face-pull'],
         nameEs: 'Face Pull en Polea Alta',
         primaryMuscle: 'Hombro',
         sets: 3,
@@ -1061,6 +1324,20 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
         whyNote: 'Estabilidad escapular preventiva.',
       },
     ];
+
+    const idsUsados = new Set(
+      (diaActivo.items || [])
+        .filter((it) => it.isLocked && ES_UUID_RE.test(String(it.exerciseId || '')))
+        .map((it) => it.exerciseId),
+    );
+    const pool = poolBase.map((ex) => {
+      const { candidateSlugs: _slugs, ...limpio } = resolverEjercicioCatalogoReal(
+        ex,
+        catalogoDbRef.current,
+        idsUsados,
+      );
+      return limpio;
+    });
 
     actualizarDiaActivo((d) => {
       const bloqueados = d.items.filter((it) => it.isLocked);
@@ -1105,9 +1382,15 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
       lower.includes('push') ||
       lower.includes('más ejercicios')
     ) {
+      const idsUsadosCopiloto = new Set(
+        (diaActivo.items || [])
+          .filter((it) => ES_UUID_RE.test(String(it.exerciseId || '')))
+          .map((it) => it.exerciseId),
+      );
       const extras = [
         {
           exerciseId: 'ex-press-convergente',
+          candidateSlugs: ['machine-chest-press'],
           nameEs: 'Press Convergente en Máquina',
           primaryMuscle: 'Pectoral',
           sets: 3,
@@ -1119,6 +1402,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
         },
         {
           exerciseId: 'ex-aperturas-polea',
+          candidateSlugs: ['dumbbell-floor-press', 'push-up'],
           nameEs: 'Aperturas en Polea Media',
           primaryMuscle: 'Pectoral',
           sets: 3,
@@ -1130,6 +1414,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
         },
         {
           exerciseId: 'ex-elev-laterales',
+          candidateSlugs: ['seated-dumbbell-shoulder-press', 'landmine-half-kneeling-press'],
           nameEs: 'Press Militar Neutro con Mancuernas',
           primaryMuscle: 'Hombro',
           sets: 3,
@@ -1139,7 +1424,14 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
           alt: 'Landmine Press unilateral',
           whyNote: 'Empuje vertical seguro con agarre neutro.',
         },
-      ];
+      ].map((ex) => {
+        const { candidateSlugs: _slugs, ...limpio } = resolverEjercicioCatalogoReal(
+          ex,
+          catalogoDbRef.current,
+          idsUsadosCopiloto,
+        );
+        return limpio;
+      });
 
       let agregados = 0;
       let bloqueadosRespetados = 0;
@@ -1227,7 +1519,6 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
   }
 
   async function manejarGuardarCambiosDia() {
-    if (!diaActivo) return;
     const tieneMockSinUuid =
       !ES_UUID_RE.test(String(mesociclo?.id || '')) ||
       !ES_UUID_RE.test(String(diaActivo?.id || ''));
@@ -1240,6 +1531,56 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
       );
       return;
     }
+    if (!diaActivo) return;
+
+    const esMesocicloReal =
+      ES_UUID_RE.test(String(mesociclo?.id || '')) &&
+      ES_UUID_RE.test(String(diaActivo?.id || ''));
+    let itemsParaGuardar = diaActivo.items || [];
+
+    if (
+      esMesocicloReal &&
+      itemsParaGuardar.some((it) => !ES_UUID_RE.test(String(it.exerciseId || '')))
+    ) {
+      const catalogo =
+        catalogoDbRef.current.length > 0
+          ? catalogoDbRef.current
+          : await obtenerCatalogoRealDb();
+      if (catalogo.length > 0) {
+        const idsUsados = new Set(
+          itemsParaGuardar
+            .filter((it) => ES_UUID_RE.test(String(it.exerciseId || '')))
+            .map((it) => it.exerciseId),
+        );
+        let huboResolucion = false;
+        itemsParaGuardar = itemsParaGuardar.map((it) => {
+          if (ES_UUID_RE.test(String(it.exerciseId || ''))) return it;
+          const resuelto = resolverEjercicioCatalogoReal(it, catalogo, idsUsados);
+          if (ES_UUID_RE.test(String(resuelto.exerciseId || ''))) {
+            huboResolucion = true;
+            return { ...it, exerciseId: resuelto.exerciseId };
+          }
+          return it;
+        });
+        if (huboResolucion) {
+          actualizarDiaActivo((d) => ({ ...d, items: itemsParaGuardar }));
+        }
+      }
+
+      const ejerciciosInvalidos = itemsParaGuardar.filter(
+        (it) => !ES_UUID_RE.test(String(it.exerciseId || '')),
+      );
+      if (ejerciciosInvalidos.length > 0) {
+        const nombres = ejerciciosInvalidos
+          .map((it) => `«${it.nameEs || it.name || it.exerciseId || 'Ejercicio'}»`)
+          .join(', ');
+        notificarEstado(
+          `No se puede guardar "${diaActivo.label}": ${nombres} no tiene un UUID válido del catálogo. Selecciónalo desde «+ Añadir ejercicio» o vuelve a generarlo.`,
+        );
+        return;
+      }
+    }
+
     setGuardandoDia(true);
     try {
       await actualizarDiaMesociclo(mesociclo.id, diaActivo.id, {
@@ -1247,7 +1588,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
         label: diaActivo.label,
         warmupProtocol: (diaActivo.warmupProtocol || []).map((w) => ({
           id: w.id,
-          exerciseId: w.exerciseId || undefined,
+          exerciseId: ES_UUID_RE.test(String(w.exerciseId || '')) ? w.exerciseId : undefined,
           name: w.name,
           sets: Number(w.sets) || 2,
           reps: String(w.reps || '10'),
@@ -1255,7 +1596,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
           primaryMuscle: w.primaryMuscle || 'General',
           gifUrl: w.gifUrl || null,
         })),
-        exercises: (diaActivo.items || []).map((it, idx) => {
+        exercises: itemsParaGuardar.map((it, idx) => {
           const pesoRaw = it.targetWeightKg ?? it.weightKg;
           const notaPorQue = it.whyNote ?? it.why;
           return {
@@ -1270,6 +1611,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
           };
         }),
       });
+      setDiaSucio(false);
       notificarEstado(`Cambios de "${diaActivo.label}" guardados.`);
     } catch (error) {
       notificarEstado(error?.mensaje || error?.message || 'No se pudieron guardar los cambios del día.');
@@ -1371,6 +1713,39 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
     ];
   }, [clientesDisponibles, clienteActivoId, clienteActual]);
 
+  if (cargandoInicial || cargandoCliente) {
+    return (
+      <div
+        data-testid="estudio-rutina-skeleton"
+        aria-busy="true"
+        aria-label="Cargando estudio de rutina"
+        className="space-y-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
+          <div className="space-y-2">
+            <div className="h-3.5 w-24 animate-pulse rounded bg-line/70" />
+            <div className="h-8 w-64 animate-pulse rounded-lg bg-line/60" />
+          </div>
+          <div className="flex gap-2">
+            <div className="h-10 w-28 animate-pulse rounded-lg bg-line/60" />
+            <div className="h-10 w-36 animate-pulse rounded-lg bg-line/70" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-3">
+            <div className="h-14 animate-pulse rounded-xl border border-line bg-surface" />
+            <div className="h-14 animate-pulse rounded-xl border border-line bg-surface" />
+            <div className="h-14 animate-pulse rounded-xl border border-line bg-surface" />
+          </div>
+          <div className="space-y-4 lg:col-span-9">
+            <div className="h-28 animate-pulse rounded-2xl border border-line bg-surface" />
+            <div className="h-64 animate-pulse rounded-2xl border border-line bg-surface" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {clienteSinMesociclos ? (
@@ -1456,22 +1831,24 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                 <span className="meta-label text-[11px] font-semibold text-muted uppercase">
                   Seleccionar usuario
                 </span>
-                {ctxWeb?.enProveedor && ctxWeb?.workspaceTipo === 'personal' ? (
-                  <button
-                    type="button"
-                    onClick={() => ctxWeb.abrirModalAgregarUsuario?.()}
-                    className="cursor-pointer text-xs font-semibold text-accent hover:underline"
-                  >
-                    + Nuevo
-                  </button>
-                ) : (
-                  <Link
-                    to={`${base}/clientes`}
-                    className="text-xs font-semibold text-accent hover:underline"
-                  >
-                    + Nuevo
-                  </Link>
-                )}
+                {!ctxWeb?.enProveedor || ctxWeb?.workspaceTipo === 'personal' ? (
+                  ctxWeb?.enProveedor ? (
+                    <button
+                      type="button"
+                      onClick={() => ctxWeb.abrirModalAgregarUsuario?.()}
+                      className="cursor-pointer text-xs font-semibold text-accent hover:underline"
+                    >
+                      + Nuevo
+                    </button>
+                  ) : (
+                    <Link
+                      to={`${base}/clientes`}
+                      className="text-xs font-semibold text-accent hover:underline"
+                    >
+                      + Nuevo
+                    </Link>
+                  )
+                ) : null}
               </div>
               <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:pb-0">
                 {listaSelectorClientes.map((cl) => {
@@ -1480,10 +1857,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                     <button
                       key={cl.id}
                       type="button"
-                      onClick={() => {
-                        setClienteActivoId(cl.id);
-                        cargarPerfilCliente(cl.id);
-                      }}
+                      onClick={() => seleccionarCliente(cl.id)}
                       className={`flex shrink-0 cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-colors lg:w-full ${
                         seleccionado
                           ? 'border-ink bg-ink text-surface'
@@ -1588,7 +1962,14 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
 
               {modoPeriodizacion === 'meso' ? (
                 <div className="meso-grid grid grid-cols-1 gap-5 md:grid-cols-2">
-                  {(mesociclosCliente.length > 0 ? mesociclosCliente : [mesociclo]).map((m, idx) => {
+                  {(mesociclosCliente.length > 0
+                    ? mesociclosCliente
+                    : clienteSinMesociclos
+                      ? []
+                      : mesociclo?.id
+                        ? [mesociclo]
+                        : []
+                  ).map((m, idx) => {
                     const mNorm = normalizarMesociclo(m) || m;
                     const semanasM =
                       Array.isArray(mNorm.weeks) && mNorm.weeks.length > 0
@@ -1613,7 +1994,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                         <h3 className="sem-serif text-base text-ink uppercase">{m.title}</h3>
                         <p className="text-xs leading-relaxed text-muted">
                           {m.desc ||
-                            `Fase ${m.phase || 'adaptación'} · ${m.durationWeeks || semanasM.length} semanas.`}
+                            `Fase de ${traducirFaseMesociclo(m.phase)} · ${m.durationWeeks || semanasM.length} semanas.`}
                         </p>
                       </TarjetaWashi>
                     );
@@ -1744,6 +2125,14 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
               >
                 {guardandoDia ? 'Guardando...' : 'Guardar cambios del día'}
               </button>
+              {diaSucio ? (
+                <span
+                  data-testid="estudio-dia-sucio"
+                  className="rounded-full border border-amber/40 bg-amber/15 px-2.5 py-1 text-[11px] font-semibold text-[#7C4D12]"
+                >
+                  Sin guardar
+                </span>
+              ) : null}
               {!esAprobado ? (
                 <button
                   type="button"
@@ -1769,11 +2158,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
               <select
                 id={selectorClienteId}
                 value={clienteActivoId}
-                onChange={(e) => {
-                  const idSel = e.target.value;
-                  setClienteActivoId(idSel);
-                  cargarPerfilCliente(idSel);
-                }}
+                onChange={(e) => seleccionarCliente(e.target.value)}
                 className="mt-1 min-h-[42px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
               >
                 {listaSelectorClientes.map((cli) => (
@@ -1794,6 +2179,11 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                 onChange={async (e) => {
                   const idM = e.target.value;
                   if (!idM) return;
+                  setMensajeEstado(null);
+                  setMensajesIa([]);
+                  setDiaSucio(false);
+                  valorPrevioCeldaRef.current = {};
+                  setFilaActivaIdx(0);
                   const encontrado = mesociclosCliente.find((m) => String(m.id) === String(idM));
                   const norm = normalizarMesociclo(encontrado);
                   if (norm) {
@@ -1937,10 +2327,15 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                 </div>
               </div>
 
-              {/* Sección editable de Calentamiento (manual + IA + plantillas) */}
+              {/* Sección editable de Calentamiento (colapsable por defecto en móvil < 768px) */}
               <TarjetaWashi variante="compacta" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-expanded={calentamientoMovilAbierto}
+                    onClick={() => setCalentamientoMovilAbierto((v) => !v)}
+                    className="flex items-center gap-2 text-left md:pointer-events-none"
+                  >
                     <span className="stamp-terracotta inline-flex shrink-0 items-center rounded border border-accent/60 bg-accent/5 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-accent uppercase">
                       Calentamiento
                     </span>
@@ -1949,9 +2344,29 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                         ? '1 ejercicio'
                         : `${(diaActivo?.warmupProtocol || []).length} ejercicios`}
                     </span>
-                  </div>
+                    <svg
+                      aria-hidden="true"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={`text-muted transition-transform duration-200 md:hidden ${
+                        calentamientoMovilAbierto ? 'rotate-180 text-ink' : ''
+                      }`}
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div
+                    className={`${
+                      calentamientoMovilAbierto ? 'flex' : 'hidden'
+                    } flex-wrap items-center gap-1.5 md:flex`}
+                  >
                     <button
                       type="button"
                       onClick={() => {
@@ -2000,71 +2415,86 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                   </div>
                 </div>
 
-                {(diaActivo?.warmupProtocol || []).length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-line bg-paper/60 px-3 py-2 text-xs text-muted">
-                    Sin ejercicios de calentamiento. Añade uno manualmente, pulsa{' '}
-                    <strong>✦ Calentamiento IA</strong> o elige una plantilla.
-                  </p>
-                ) : (
-                  <div className="space-y-1.5">
-                    <div
-                      className="grid items-center gap-2 px-2 text-[10px] font-bold tracking-wider text-muted uppercase"
-                      style={{ gridTemplateColumns: 'minmax(140px, 1fr) 64px 74px 32px' }}
-                    >
-                      <div>Ejercicio</div>
-                      <div className="text-center">Serie</div>
-                      <div className="text-center">Repes</div>
-                      <div className="sr-only">Quitar</div>
-                    </div>
-                    {(diaActivo?.warmupProtocol || []).map((w) => (
+                <div className={calentamientoMovilAbierto ? 'block' : 'hidden md:block'}>
+                  {(diaActivo?.warmupProtocol || []).length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-line bg-paper/60 px-3 py-2 text-xs text-muted">
+                      Sin ejercicios de calentamiento. Añade uno manualmente, pulsa{' '}
+                      <strong>✦ Calentamiento IA</strong> o elige una plantilla.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
                       <div
-                        key={w.id}
-                        className="grid items-center gap-2 rounded-lg border border-line/70 bg-paper/80 px-2 py-1.5"
+                        className="hidden sm:grid items-center gap-2 px-2 text-[10px] font-bold tracking-wider text-muted uppercase"
                         style={{ gridTemplateColumns: 'minmax(140px, 1fr) 64px 74px 32px' }}
                       >
-                        <input
-                          type="text"
-                          aria-label={`Calentamiento ${w.name}`}
-                          value={w.name}
-                          onChange={(e) =>
-                            actualizarItemWarmup(w.id, { name: e.target.value })
-                          }
-                          className="min-w-0 rounded border border-transparent bg-transparent px-1.5 py-1 text-xs font-medium text-ink focus:border-line focus:bg-surface focus:outline-none"
-                        />
-                        <input
-                          type="number"
-                          min={1}
-                          aria-label={`Series calentamiento ${w.name}`}
-                          value={w.sets}
-                          onChange={(e) =>
-                            actualizarItemWarmup(w.id, {
-                              sets: Number(e.target.value) || 1,
-                            })
-                          }
-                          className="sem-tabular min-h-[30px] w-full rounded border border-line bg-surface px-1.5 text-center text-xs font-semibold text-ink focus:border-accent focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          aria-label={`Repes calentamiento ${w.name}`}
-                          value={w.reps}
-                          onChange={(e) =>
-                            actualizarItemWarmup(w.id, { reps: e.target.value })
-                          }
-                          className="sem-tabular min-h-[30px] w-full rounded border border-line bg-surface px-1.5 text-center text-xs font-semibold text-ink focus:border-accent focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => eliminarItemWarmup(w.id)}
-                          aria-label={`Quitar calentamiento ${w.name}`}
-                          title="Quitar ejercicio de calentamiento"
-                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-transparent text-sm font-bold text-muted transition-colors hover:border-accent/30 hover:bg-accent/10 hover:text-accent"
-                        >
-                          ×
-                        </button>
+                        <div>Ejercicio</div>
+                        <div className="text-center">Serie</div>
+                        <div className="text-center">Repes</div>
+                        <div className="sr-only">Quitar</div>
                       </div>
-                    ))}
-                  </div>
-                )}
+                      {(diaActivo?.warmupProtocol || []).map((w) => (
+                        <div
+                          key={w.id}
+                          className="flex flex-col gap-1.5 rounded-lg border border-line/70 bg-paper/80 px-2.5 py-2 sm:grid sm:grid-cols-[minmax(140px,1fr)_64px_74px_32px] sm:items-center sm:gap-2 sm:px-2 sm:py-1.5"
+                        >
+                          <div className="flex min-w-0 items-center justify-between gap-2 sm:contents">
+                            <input
+                              type="text"
+                              aria-label={`Calentamiento ${w.name}`}
+                              value={w.name}
+                              onChange={(e) =>
+                                actualizarItemWarmup(w.id, { name: e.target.value })
+                              }
+                              className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 py-1 text-xs font-medium text-ink focus:border-line focus:bg-surface focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => eliminarItemWarmup(w.id)}
+                              aria-label={`Quitar calentamiento ${w.name}`}
+                              title="Quitar ejercicio de calentamiento"
+                              className="mr-0.5 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-sm font-bold text-muted transition-colors hover:border-accent/30 hover:bg-accent/10 hover:text-accent sm:order-4 sm:mr-0"
+                            >
+                              ×
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 sm:contents">
+                            <div>
+                              <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-muted sm:hidden">
+                                Serie
+                              </span>
+                              <input
+                                type="number"
+                                min={1}
+                                aria-label={`Series calentamiento ${w.name}`}
+                                value={w.sets}
+                                onChange={(e) =>
+                                  actualizarItemWarmup(w.id, {
+                                    sets: Number(e.target.value) || 1,
+                                  })
+                                }
+                                className="sem-tabular min-h-[32px] w-full rounded border border-line bg-surface px-1.5 text-center text-xs font-semibold text-ink focus:border-accent focus:outline-none sm:order-2"
+                              />
+                            </div>
+                            <div>
+                              <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-muted sm:hidden">
+                                Repes
+                              </span>
+                              <input
+                                type="text"
+                                aria-label={`Repes calentamiento ${w.name}`}
+                                value={w.reps}
+                                onChange={(e) =>
+                                  actualizarItemWarmup(w.id, { reps: e.target.value })
+                                }
+                                className="sem-tabular min-h-[32px] w-full rounded border border-line bg-surface px-1.5 text-center text-xs font-semibold text-ink focus:border-accent focus:outline-none sm:order-3"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </TarjetaWashi>
 
               {/* Tabla táctil de ejercicios */}
@@ -2076,10 +2506,10 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                   </span>
                 </div>
 
-                <div className="-mx-1 overflow-x-auto px-1 pb-1">
-                  <div className="min-w-[650px] space-y-2">
+                <div className="sm:-mx-1 sm:overflow-x-auto sm:px-1 pb-1">
+                  <div className="space-y-2 sm:min-w-[650px]">
                     <div
-                      className="rx-table-grid grid items-center gap-2.5 px-3 text-[11px] font-bold tracking-wider text-muted uppercase"
+                      className="rx-table-grid hidden sm:grid items-center gap-2.5 px-3 text-[11px] font-bold tracking-wider text-muted uppercase"
                       style={{
                         gridTemplateColumns:
                           'minmax(190px, 1.6fr) 68px 72px 76px 76px 84px',
@@ -2102,11 +2532,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                           setModoCatalogo('ejercicio');
                           setModalCatalogoAbierto(true);
                         }}
-                        className="rx-row active rx-table-grid grid w-full cursor-pointer items-center gap-2.5 rounded-xl border border-line border-l-4 border-l-accent bg-surface px-4 py-4 text-left"
-                        style={{
-                          gridTemplateColumns:
-                            'minmax(190px, 1.6fr) 68px 72px 76px 76px 84px',
-                        }}
+                        className="rx-row active rx-table-grid flex flex-col gap-2 w-full cursor-pointer rounded-xl border border-line border-l-4 border-l-accent bg-surface px-4 py-4 text-left sm:grid sm:grid-cols-[minmax(190px,1.6fr)_68px_72px_76px_76px_84px] sm:items-center sm:gap-2.5"
                       >
                         <div className="min-w-0 pr-1">
                           <div className="text-sm font-bold text-accent">
@@ -2116,19 +2542,19 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                             Toca aquí para añadir tu primer ejercicio o pulsa ✦ Generar arriba.
                           </div>
                         </div>
-                        <div className="cell-pill rounded-lg border border-line bg-paper py-1.5 text-center text-xs text-muted">
+                        <div className="hidden sm:block cell-pill rounded-lg border border-line bg-paper py-1.5 text-center text-xs text-muted">
                           —
                         </div>
-                        <div className="cell-pill rounded-lg border border-line bg-paper py-1.5 text-center text-xs text-muted">
+                        <div className="hidden sm:block cell-pill rounded-lg border border-line bg-paper py-1.5 text-center text-xs text-muted">
                           —
                         </div>
-                        <div className="cell-pill rounded-lg border border-line bg-paper py-1.5 text-center text-xs text-muted">
+                        <div className="hidden sm:block cell-pill rounded-lg border border-line bg-paper py-1.5 text-center text-xs text-muted">
                           —
                         </div>
-                        <div className="cell-pill rounded-lg border border-line bg-paper py-1.5 text-center text-xs text-muted">
+                        <div className="hidden sm:block cell-pill rounded-lg border border-line bg-paper py-1.5 text-center text-xs text-muted">
                           —
                         </div>
-                        <div className="text-center text-xs text-muted">—</div>
+                        <div className="hidden sm:block text-center text-xs text-muted">—</div>
                       </button>
                     ) : (
                       itemsDia.map((item, idx) => {
@@ -2137,185 +2563,199 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                           <div
                             key={item.id}
                             onClick={() => setFilaActivaIdx(idx)}
-                            className={`rx-row rx-table-grid grid items-center gap-2.5 rounded-xl border px-3 py-2.5 transition-colors ${
+                            className={`rx-row rx-table-grid flex flex-col gap-2 rounded-xl border px-3 py-2.5 transition-colors sm:grid sm:grid-cols-[minmax(190px,1.6fr)_68px_72px_76px_76px_84px] sm:items-center sm:gap-2.5 ${
                               esActiva
                                 ? 'active border-line border-l-4 border-l-accent bg-paper shadow-[0_6px_18px_rgba(37,37,32,0.06)]'
-                                : 'border-transparent bg-paper/50 hover:bg-paper'
+                                : 'border-line/60 bg-paper/50 hover:bg-paper sm:border-transparent'
                             }`}
-                            style={{
-                              gridTemplateColumns:
-                                'minmax(190px, 1.6fr) 68px 72px 76px 76px 84px',
-                            }}
                           >
-                            <div className="min-w-0 pr-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
+                            {/* Sub-fila superior en móvil: nombre completo + candado + ✕ */}
+                            <div className="flex items-start justify-between gap-2 sm:contents">
+                              <div className="min-w-0 flex-1 pr-1 sm:order-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setFilaActivaIdx(idx);
+                                    }}
+                                    className={`cursor-pointer text-left text-sm leading-snug ${
+                                      esActiva ? 'font-bold text-ink' : 'font-medium text-ink/85'
+                                    }`}
+                                  >
+                                    {item.nameEs}
+                                  </button>
+                                  {item.isPrivate ? (
+                                    <SelloHanko tono="neutro">
+                                      <IconoCandadoWabiSabi bloqueado className="w-3 h-3" />
+                                      <span>Solo para ti</span>
+                                    </SelloHanko>
+                                  ) : null}
+                                </div>
+                              </div>
+
+                              <div className="flex shrink-0 items-center justify-center gap-1 sm:order-6 sm:gap-1.5">
                                 <button
                                   type="button"
+                                  aria-pressed={item.isLocked}
+                                  aria-label={
+                                    item.isLocked
+                                      ? `Bloqueado para IA: ${item.nameEs}`
+                                      : `Editable por IA: ${item.nameEs}`
+                                  }
+                                  title={
+                                    item.isLocked
+                                      ? 'Quitar candado de protección IA'
+                                      : 'Activar candado de protección IA'
+                                  }
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    alternarCandado(item.id);
+                                  }}
+                                  className={`inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 transition-colors ${
+                                    item.isLocked
+                                      ? 'bg-accent/12 text-accent border border-accent/40'
+                                      : 'text-muted border border-line bg-surface hover:border-ink hover:text-ink'
+                                  }`}
+                                >
+                                  <IconoCandadoWabiSabi bloqueado={item.isLocked} className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Eliminar ${item.nameEs}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    eliminarItem(item.id);
+                                  }}
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-transparent text-xs text-muted transition-colors hover:border-accent/25 hover:bg-accent/10 hover:text-accent"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Sub-fila inferior en móvil: grid 4 columnas Serie, Kg, Repes, Desc. */}
+                            <div className="grid grid-cols-4 gap-1.5 sm:contents">
+                              <div className="sm:order-2">
+                                <span className="mb-0.5 block text-center text-[10px] font-bold uppercase tracking-wider text-muted sm:hidden">
+                                  Serie
+                                </span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={20}
+                                  value={item.sets}
+                                  aria-label={`Serie ${item.nameEs}`}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setFilaActivaIdx(idx);
                                   }}
-                                  className={`cursor-pointer text-left text-sm leading-snug ${
-                                    esActiva ? 'font-bold text-ink' : 'font-medium text-ink/85'
-                                  }`}
-                                >
-                                  {item.nameEs}
-                                </button>
-                                {item.isPrivate ? (
-                                  <SelloHanko tono="neutro">
-                                    <IconoCandadoWabiSabi bloqueado className="w-3 h-3" />
-                                    <span>Solo para ti</span>
-                                  </SelloHanko>
-                                ) : null}
+                                  onFocus={() => registrarFocusCelda(item.id, 'sets', item.sets)}
+                                  onChange={(e) =>
+                                    actualizarItem(item.id, { sets: Number(e.target.value) || 1 })
+                                  }
+                                  onBlur={(e) => manejarBlurCelda(item, 'sets', e.target.value)}
+                                  className="cell-pill sem-tabular w-full rounded-lg border border-line bg-surface px-1 py-1.5 text-center text-sm font-bold text-ink focus:border-accent focus:outline-none"
+                                />
                               </div>
-                            </div>
 
-                            <div>
-                              <input
-                                type="number"
-                                min={1}
-                                max={20}
-                                value={item.sets}
-                                aria-label={`Serie ${item.nameEs}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setFilaActivaIdx(idx);
-                                }}
-                                onFocus={() => registrarFocusCelda(item.id, 'sets', item.sets)}
-                                onChange={(e) =>
-                                  actualizarItem(item.id, { sets: Number(e.target.value) || 1 })
-                                }
-                                onBlur={(e) => manejarBlurCelda(item, 'sets', e.target.value)}
-                                className="cell-pill sem-tabular w-full rounded-lg border border-line bg-surface px-1 py-1.5 text-center text-sm font-bold text-ink focus:border-accent focus:outline-none"
-                              />
-                            </div>
+                              <div className="sm:order-3">
+                                <span className="mb-0.5 block text-center text-[10px] font-bold uppercase tracking-wider text-muted sm:hidden">
+                                  Kg
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={400}
+                                  step="0.5"
+                                  value={item.targetWeightKg ?? ''}
+                                  aria-label={`Kg ${item.nameEs}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setFilaActivaIdx(idx);
+                                  }}
+                                  onFocus={() =>
+                                    registrarFocusCelda(
+                                      item.id,
+                                      'targetWeightKg',
+                                      item.targetWeightKg ?? '',
+                                    )
+                                  }
+                                  onChange={(e) => {
+                                    const val = e.target.value === '' ? '' : Number(e.target.value);
+                                    actualizarItem(item.id, { targetWeightKg: val, weightKg: val });
+                                  }}
+                                  onBlur={(e) =>
+                                    manejarBlurCelda(item, 'targetWeightKg', e.target.value)
+                                  }
+                                  className="cell-pill sem-tabular w-full rounded-lg border border-line bg-surface px-1 py-1.5 text-center text-sm font-bold text-ink focus:border-accent focus:outline-none"
+                                />
+                              </div>
 
-                            <div>
-                              <input
-                                type="number"
-                                min={0}
-                                max={400}
-                                step="0.5"
-                                value={item.targetWeightKg ?? ''}
-                                aria-label={`Kg ${item.nameEs}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setFilaActivaIdx(idx);
-                                }}
-                                onFocus={() =>
-                                  registrarFocusCelda(
-                                    item.id,
-                                    'targetWeightKg',
-                                    item.targetWeightKg ?? '',
-                                  )
-                                }
-                                onChange={(e) => {
-                                  const val = e.target.value === '' ? '' : Number(e.target.value);
-                                  actualizarItem(item.id, { targetWeightKg: val, weightKg: val });
-                                }}
-                                onBlur={(e) =>
-                                  manejarBlurCelda(item, 'targetWeightKg', e.target.value)
-                                }
-                                className="cell-pill sem-tabular w-full rounded-lg border border-line bg-surface px-1 py-1.5 text-center text-sm font-bold text-ink focus:border-accent focus:outline-none"
-                              />
-                            </div>
+                              <div className="sm:order-4">
+                                <span className="mb-0.5 block text-center text-[10px] font-bold uppercase tracking-wider text-muted sm:hidden">
+                                  Repes
+                                </span>
+                                <input
+                                  type="text"
+                                  value={item.targetReps}
+                                  aria-label={`Repes ${item.nameEs}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setFilaActivaIdx(idx);
+                                  }}
+                                  onFocus={() =>
+                                    registrarFocusCelda(item.id, 'targetReps', item.targetReps)
+                                  }
+                                  onChange={(e) =>
+                                    actualizarItem(item.id, { targetReps: e.target.value })
+                                  }
+                                  onBlur={(e) =>
+                                    manejarBlurCelda(item, 'targetReps', e.target.value)
+                                  }
+                                  className="cell-pill sem-tabular w-full rounded-lg border border-line bg-surface px-1 py-1.5 text-center text-sm font-bold text-ink focus:border-accent focus:outline-none"
+                                />
+                              </div>
 
-                            <div>
-                              <input
-                                type="text"
-                                value={item.targetReps}
-                                aria-label={`Repes ${item.nameEs}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setFilaActivaIdx(idx);
-                                }}
-                                onFocus={() =>
-                                  registrarFocusCelda(item.id, 'targetReps', item.targetReps)
-                                }
-                                onChange={(e) =>
-                                  actualizarItem(item.id, { targetReps: e.target.value })
-                                }
-                                onBlur={(e) =>
-                                  manejarBlurCelda(item, 'targetReps', e.target.value)
-                                }
-                                className="cell-pill sem-tabular w-full rounded-lg border border-line bg-surface px-1 py-1.5 text-center text-sm font-bold text-ink focus:border-accent focus:outline-none"
-                              />
-                            </div>
-
-                            <div>
-                              <input
-                                type="text"
-                                value={
-                                  item.restDisplay !== undefined
-                                    ? item.restDisplay
-                                    : `${item.restSeconds ?? 90}s`
-                                }
-                                aria-label={`Descanso ${item.nameEs}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setFilaActivaIdx(idx);
-                                }}
-                                onFocus={() =>
-                                  registrarFocusCelda(
-                                    item.id,
-                                    'restDisplay',
-                                    item.restDisplay ?? `${item.restSeconds ?? 90}s`,
-                                  )
-                                }
-                                onChange={(e) => {
-                                  const raw = e.target.value;
-                                  const parsed = parseInt(raw, 10);
-                                  actualizarItem(item.id, {
-                                    restDisplay: raw,
-                                    restSeconds: Number.isFinite(parsed)
-                                      ? parsed
-                                      : item.restSeconds,
-                                  });
-                                }}
-                                onBlur={(e) =>
-                                  manejarBlurCelda(item, 'restDisplay', e.target.value)
-                                }
-                                className="cell-pill sem-tabular w-full rounded-lg border border-line bg-surface px-1 py-1.5 text-center text-xs font-bold text-ink focus:border-accent focus:outline-none"
-                              />
-                            </div>
-
-                            <div className="flex shrink-0 items-center justify-center gap-1.5">
-                              <button
-                                type="button"
-                                aria-pressed={item.isLocked}
-                                aria-label={
-                                  item.isLocked
-                                    ? `Bloqueado para IA: ${item.nameEs}`
-                                    : `Editable por IA: ${item.nameEs}`
-                                }
-                                title={
-                                  item.isLocked
-                                    ? 'Quitar candado de protección IA'
-                                    : 'Activar candado de protección IA'
-                                }
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  alternarCandado(item.id);
-                                }}
-                                className={`inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 transition-colors ${
-                                  item.isLocked
-                                    ? 'bg-accent/12 text-accent border border-accent/40'
-                                    : 'text-muted border border-line bg-surface hover:border-ink hover:text-ink'
-                                }`}
-                              >
-                                <IconoCandadoWabiSabi bloqueado={item.isLocked} className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Eliminar ${item.nameEs}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  eliminarItem(item.id);
-                                }}
-                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-transparent text-xs text-muted transition-colors hover:border-accent/25 hover:bg-accent/10 hover:text-accent"
-                              >
-                                ✕
-                              </button>
+                              <div className="sm:order-5">
+                                <span className="mb-0.5 block text-center text-[10px] font-bold uppercase tracking-wider text-muted sm:hidden">
+                                  Desc.
+                                </span>
+                                <input
+                                  type="text"
+                                  value={
+                                    item.restDisplay !== undefined
+                                      ? item.restDisplay
+                                      : `${item.restSeconds ?? 90}s`
+                                  }
+                                  aria-label={`Descanso ${item.nameEs}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setFilaActivaIdx(idx);
+                                  }}
+                                  onFocus={() =>
+                                    registrarFocusCelda(
+                                      item.id,
+                                      'restDisplay',
+                                      item.restDisplay ?? `${item.restSeconds ?? 90}s`,
+                                    )
+                                  }
+                                  onChange={(e) => {
+                                    const raw = e.target.value;
+                                    const parsed = parseInt(raw, 10);
+                                    actualizarItem(item.id, {
+                                      restDisplay: raw,
+                                      restSeconds: Number.isFinite(parsed)
+                                        ? parsed
+                                        : item.restSeconds,
+                                    });
+                                  }}
+                                  onBlur={(e) =>
+                                    manejarBlurCelda(item, 'restDisplay', e.target.value)
+                                  }
+                                  className="cell-pill sem-tabular w-full rounded-lg border border-line bg-surface px-1 py-1.5 text-center text-xs font-bold text-ink focus:border-accent focus:outline-none"
+                                />
+                              </div>
                             </div>
                           </div>
                         );
@@ -2340,113 +2780,172 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                 </button>
               </TarjetaWashi>
 
-              {/* Inspector Biomecánico de la fila activa */}
+              {/* Inspector Biomecánico de la fila activa (colapsable por defecto en móvil < 768px) */}
               <TarjetaWashi>
-                {!filaActiva ? (
-                  <p className="text-xs text-muted">
-                    Selecciona o añade un ejercicio arriba para ver su grupo muscular, alternativa
-                    en máquina ocupada y explicación para tu cliente.
-                  </p>
-                ) : (
-                  <div className="flex flex-col items-start gap-4 sm:flex-row">
-                    <MediaAnatomicaMini
-                      gifUrl={filaActiva.gifUrl}
-                      alt={filaActiva.nameEs}
-                      musculo={filaActiva.primaryMuscle}
-                      resetKey={filaActiva.id}
-                      imgClassName="w-28 h-28 rounded-xl object-cover border border-line bg-paper shrink-0"
-                    />
-                    <div className="min-w-0 flex-1 space-y-2.5 text-xs">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="meta-label text-[10px] font-semibold tracking-wider text-muted uppercase">
-                              Ejercicio seleccionado · {filaActiva.primaryMuscle || 'General'}
-                            </span>
-                            {filaActiva.isPrivate ? (
-                              <span className="stamp-terracotta inline-flex items-center gap-1 rounded border border-accent/60 bg-accent/5 px-2 py-0.5 text-[10px] font-bold text-accent uppercase">
-                                <IconoCandadoWabiSabi bloqueado className="w-3 h-3" />
-                                <span>Propio · Sin animación oficial</span>
+                <button
+                  type="button"
+                  aria-expanded={inspectorMovilAbierto}
+                  onClick={() => setInspectorMovilAbierto((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 text-left md:hidden"
+                >
+                  <span className="text-xs font-semibold text-ink">
+                    {filaActiva ? `Inspector · ${filaActiva.nameEs}` : 'Inspector biomecánico'}
+                  </span>
+                  <svg
+                    aria-hidden="true"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`shrink-0 text-muted transition-transform duration-200 ${
+                      inspectorMovilAbierto ? 'rotate-180 text-ink' : ''
+                    }`}
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+                <div className={inspectorMovilAbierto ? 'mt-3 block md:mt-0' : 'hidden md:block'}>
+                  {!filaActiva ? (
+                    <p className="text-xs text-muted">
+                      Selecciona o añade un ejercicio arriba para ver su grupo muscular, alternativa
+                      en máquina ocupada y explicación para tu cliente.
+                    </p>
+                  ) : (
+                    <div className="flex flex-col items-start gap-4 sm:flex-row">
+                      <MediaAnatomicaMini
+                        gifUrl={filaActiva.gifUrl}
+                        alt={filaActiva.nameEs}
+                        musculo={filaActiva.primaryMuscle}
+                        resetKey={filaActiva.id}
+                        imgClassName="w-28 h-28 rounded-xl object-cover border border-line bg-paper shrink-0"
+                      />
+                      <div className="min-w-0 w-full flex-1 space-y-2.5 text-xs">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="meta-label text-[10px] font-semibold tracking-wider text-muted uppercase">
+                                Ejercicio seleccionado · {filaActiva.primaryMuscle || 'General'}
                               </span>
-                            ) : null}
+                              {filaActiva.isPrivate ? (
+                                <span className="stamp-terracotta inline-flex items-center gap-1 rounded border border-accent/60 bg-accent/5 px-2 py-0.5 text-[10px] font-bold text-accent uppercase">
+                                  <IconoCandadoWabiSabi bloqueado className="w-3 h-3" />
+                                  <span>Propio · Sin animación oficial</span>
+                                </span>
+                              ) : null}
+                            </div>
+                            <h3 className="sem-serif mt-0.5 text-lg text-ink">
+                              Inspector · {filaActiva.nameEs}
+                            </h3>
                           </div>
-                          <h3 className="sem-serif mt-0.5 text-lg text-ink">
-                            Inspector · {filaActiva.nameEs}
-                          </h3>
+
+                          <span className="sem-tabular text-[11px] text-muted">
+                            RIR <strong className="text-ink">{filaActiva.rir || '2'}</strong> · Tempo{' '}
+                            <strong className="font-mono text-ink">{filaActiva.tempo || '3010'}</strong>{' '}
+                            · Descanso{' '}
+                            <strong className="text-ink">{filaActiva.restSeconds ?? 90}s</strong>
+                          </span>
                         </div>
 
-                        <span className="sem-tabular text-[11px] text-muted">
-                          RIR <strong className="text-ink">{filaActiva.rir || '2'}</strong> · Tempo{' '}
-                          <strong className="font-mono text-ink">{filaActiva.tempo || '3010'}</strong>{' '}
-                          · Descanso{' '}
-                          <strong className="text-ink">{filaActiva.restSeconds ?? 90}s</strong>
-                        </span>
-                      </div>
+                        <div className="border-l-2 border-l-accent pl-3">
+                          <label
+                            htmlFor={`inspector-why-${filaActiva.id}`}
+                            className="block font-semibold text-ink"
+                          >
+                            ¿Por qué este ejercicio?
+                          </label>
+                          <textarea
+                            id={`inspector-why-${filaActiva.id}`}
+                            rows={2}
+                            value={filaActiva.whyNote || ''}
+                            onChange={(e) => {
+                              e.target.style.height = 'auto';
+                              e.target.style.height = `${e.target.scrollHeight}px`;
+                              actualizarItem(filaActiva.id, {
+                                whyNote: e.target.value,
+                                why: e.target.value,
+                              });
+                            }}
+                            placeholder="Explica al cliente el beneficio biomecánico de este ejercicio…"
+                            className="mt-1 min-h-[56px] w-full resize-none rounded-lg border border-line bg-paper px-3 py-2 text-xs leading-relaxed text-ink focus:border-accent focus:outline-none"
+                          />
+                        </div>
 
-                      <div className="border-l-2 border-l-accent pl-3">
-                        <label
-                          htmlFor={`inspector-why-${filaActiva.id}`}
-                          className="block font-semibold text-ink"
-                        >
-                          ¿Por qué este ejercicio?
-                        </label>
-                        <input
-                          id={`inspector-why-${filaActiva.id}`}
-                          type="text"
-                          value={filaActiva.whyNote || ''}
-                          onChange={(e) =>
-                            actualizarItem(filaActiva.id, {
-                              whyNote: e.target.value,
-                              why: e.target.value,
-                            })
-                          }
-                          placeholder="Explica al cliente el beneficio biomecánico de este ejercicio…"
-                          className="mt-1 min-h-[38px] w-full rounded-lg border border-line bg-paper px-3 text-xs text-ink focus:border-accent focus:outline-none"
-                        />
-                      </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                          <span className="text-muted">
+                            Alternativa si la máquina está ocupada:{' '}
+                            <strong className="text-ink">
+                              {filaActiva.alt || 'Variante equivalente en polea'}
+                            </strong>
+                          </span>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                        <span className="text-muted">
-                          Alternativa si la máquina está ocupada:{' '}
-                          <strong className="text-ink">
-                            {filaActiva.alt || 'Variante equivalente en polea'}
-                          </strong>
-                        </span>
-
-                        {filaActiva.isPrivate ? (
-                          filaActiva.animRequested ? (
-                            <span className="stamp-olive inline-flex items-center rounded border border-olive/60 bg-olive/10 px-2.5 py-1 text-[10px] font-bold text-olive uppercase">
-                              ✓ Solicitud enviada a SEM
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={solicitandoAnimIdx === indiceActivoSeguro}
-                              onClick={solicitarAnimacionFilaActiva}
-                              className="sword-terracotta cursor-pointer rounded-lg border border-accent bg-accent px-3 py-1 text-[11px] font-semibold text-surface disabled:opacity-60"
-                            >
-                              {solicitandoAnimIdx === indiceActivoSeguro
-                                ? 'Enviando...'
-                                : '✦ Solicitar animación a SEM'}
-                            </button>
-                          )
-                        ) : null}
+                          {filaActiva.isPrivate ? (
+                            filaActiva.animRequested ? (
+                              <span className="stamp-olive inline-flex items-center rounded border border-olive/60 bg-olive/10 px-2.5 py-1 text-[10px] font-bold text-olive uppercase">
+                                ✓ Solicitud enviada a SEM
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={solicitandoAnimIdx === indiceActivoSeguro}
+                                onClick={solicitarAnimacionFilaActiva}
+                                className="sword-terracotta cursor-pointer rounded-lg border border-accent bg-accent px-3 py-1 text-[11px] font-semibold text-surface disabled:opacity-60"
+                              >
+                                {solicitandoAnimIdx === indiceActivoSeguro
+                                  ? 'Enviando...'
+                                  : '✦ Solicitar animación a SEM'}
+                              </button>
+                            )
+                          ) : null}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </TarjetaWashi>
             </div>
 
-            {/* Derecha: Copiloto IA Reactivo Sticky */}
+            {/* Derecha: Copiloto IA Reactivo Sticky (colapsable por defecto en móvil < 768px) */}
             <div className="min-w-0 xl:col-span-4">
-              <CopilotoIaPanel
-                mesocycleId={mesociclo.id}
-                lockedExerciseIds={lockedExerciseIds}
-                mensajesChat={mensajesIa}
-                onAgregarMensajeChat={agregarMensajeChat}
-                onAplicarComandoIa={aplicarComandoCopiloto}
-              />
+              <div className="mb-2 md:hidden">
+                <button
+                  type="button"
+                  aria-expanded={copilotoMovilAbierto}
+                  onClick={() => setCopilotoMovilAbierto((v) => !v)}
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl border border-line bg-surface px-4 py-2.5 text-left text-xs font-semibold text-ink"
+                >
+                  <span>✦ Copiloto IA</span>
+                  <svg
+                    aria-hidden="true"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`shrink-0 text-muted transition-transform duration-200 ${
+                      copilotoMovilAbierto ? 'rotate-180 text-ink' : ''
+                    }`}
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+              </div>
+              <div className={copilotoMovilAbierto ? 'block' : 'hidden md:block'}>
+                <CopilotoIaPanel
+                  key={`${clienteActivoId}:${mesociclo?.id || 'none'}`}
+                  mesocycleId={mesociclo.id}
+                  lockedExerciseIds={lockedExerciseIds}
+                  mensajesChat={mensajesIa}
+                  onAgregarMensajeChat={agregarMensajeChat}
+                  onAplicarComandoIa={aplicarComandoCopiloto}
+                />
+              </div>
             </div>
           </div>
         </section>

@@ -121,6 +121,10 @@ dialog.sem-dialog::backdrop {
   backdrop-filter: blur(3px);
 }
 
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent-terracotta);
   outline-offset: 2px;

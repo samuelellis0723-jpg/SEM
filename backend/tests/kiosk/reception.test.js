@@ -83,6 +83,9 @@ describe('Fase 3 — Modo Recepción (PIN Lockout, Scope 403, Check-in QR/Cédul
       async findClientByUserId(_ctx, userId) {
         return userId === IDS.clientUserId ? clientFixture : null;
       },
+      async findClientByProfileId(_ctx, profileId) {
+        return profileId === IDS.clientProfileId ? clientFixture : null;
+      },
       async findClientByNationalId(_ctx, nationalId) {
         return nationalId === clientFixture.national_id ? clientFixture : null;
       },
@@ -426,5 +429,44 @@ describe('Fase 3 — Modo Recepción (PIN Lockout, Scope 403, Check-in QR/Cédul
       .send({ method: 'national_id', nationalId: '1-1455-0890' });
     expect(checkInViaCookie.status).toBe(200);
     expect(checkInViaCookie.body.dato.paymentSemaphore).toBe('green');
+  });
+
+  test('Check-in con method trainer_scanner registra ingreso para sesión de entrenador y rechaza token kiosco', async () => {
+    const trainerToken = signAccessToken({
+      sub: '60000000-6000-4000-8000-600000000006',
+      activeTenantId: IDS.tenantId,
+      activeBranchId: IDS.branchId,
+      role: 'trainer',
+    }).token;
+
+    const trainerScanRes = await request(app)
+      .post('/api/v1/reception/check-in')
+      .set('Authorization', `Bearer ${trainerToken}`)
+      .send({
+        method: 'trainer_scanner',
+        clientProfileId: IDS.clientProfileId,
+        branchId: IDS.branchId,
+      });
+
+    expect(trainerScanRes.status).toBe(200);
+    expect(trainerScanRes.body.dato.entryGranted).toBe(true);
+    expect(trainerScanRes.body.dato.checkInMethod).toBe('trainer_scanner');
+    expect(trainerScanRes.body.dato.memberSummary.clientProfileId).toBe(IDS.clientProfileId);
+    expect(attendanceInsertCount).toBe(1);
+
+    // Kiosco no puede usar trainer_scanner (403)
+    const unlockRes = await request(app)
+      .post('/api/v1/auth/kiosk/unlock')
+      .send({ branchId: IDS.branchId, pin: '4821' });
+    const kioskToken = unlockRes.body.dato.kioskToken;
+
+    const kioskForbidden = await request(app)
+      .post('/api/v1/reception/check-in')
+      .set('Authorization', `Bearer ${kioskToken}`)
+      .send({
+        method: 'trainer_scanner',
+        clientProfileId: IDS.clientProfileId,
+      });
+    expect(kioskForbidden.status).toBe(403);
   });
 });

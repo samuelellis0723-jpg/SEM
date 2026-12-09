@@ -80,12 +80,36 @@ export function listarEventosCliente(query = {}, opciones = {}) {
   return solicitarApi('/api/v1/client/events', { ...opciones, method: 'GET', query });
 }
 
+export function reservarCupoEventoCliente(eventId, reserved = true, opciones = {}) {
+  return solicitarApi(`/api/v1/client/events/${encodeURIComponent(eventId)}/rsvp`, {
+    ...opciones,
+    method: 'POST',
+    body: { reserved: Boolean(reserved) },
+  });
+}
+
 export function obtenerProgresoCliente(opciones = {}) {
   return solicitarApi('/api/v1/client/progress', { ...opciones, method: 'GET' });
 }
 
 export function reportarAusenciaCliente(payload, opciones = {}) {
   return solicitarApi('/api/v1/client/absences', { ...opciones, method: 'POST', body: payload });
+}
+
+export function actualizarConsentimientoPortabilidad(consent, opciones = {}) {
+  return solicitarApi('/api/v1/client/portability-consent', {
+    ...opciones,
+    method: 'PATCH',
+    body: { consent: Boolean(consent) },
+  });
+}
+
+export function sincronizarSesionOfflineCliente(payload, opciones = {}) {
+  return solicitarApi('/api/v1/client/sessions/sync', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
 }
 
 export function reportarMaquinaCliente(payload = {}, opciones = {}) {
@@ -313,7 +337,15 @@ export function descartarMesociclo(mesocycleId, payload = {}, opciones = {}) {
 }
 
 export function consultarCopilotoIa(mesocycleId, payload, opciones = {}) {
-  return solicitarApi(`/api/v1/ai/routines/${encodeURIComponent(mesocycleId)}/copilot/stream`, {
+  return solicitarApi('/api/v1/ai/copilot/chat', {
+    ...opciones,
+    method: 'POST',
+    body: { ...payload, mesocycleId },
+  });
+}
+
+export function generarRutinaInicialIa(payload, opciones = {}) {
+  return solicitarApi('/api/v1/ai/routines/generate', {
     ...opciones,
     method: 'POST',
     body: payload,
@@ -321,7 +353,39 @@ export function consultarCopilotoIa(mesocycleId, payload, opciones = {}) {
 }
 
 export function generarReadaptacionIa(payload, opciones = {}) {
-  return solicitarApi('/api/v1/ai/routines/generate', {
+  return solicitarApi('/api/v1/ai/routines/readapt', {
+    ...opciones,
+    method: 'POST',
+    body: { triggeredByTrainerClick: true, ...payload },
+  });
+}
+
+export function importarRutinaExcelIa(payload, opciones = {}) {
+  return solicitarApi('/api/v1/ai/routines/import-excel', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function extraerInBodyIa(rawText, opciones = {}) {
+  return solicitarApi('/api/v1/ai/inbody/extract', {
+    ...opciones,
+    method: 'POST',
+    body: { rawText },
+  });
+}
+
+export function consultarRagBiomecanico(payload, opciones = {}) {
+  return solicitarApi('/api/v1/ai/rag/biomechanics', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function obtenerResumenRetencionIa(payload = {}, opciones = {}) {
+  return solicitarApi('/api/v1/ai/analytics/retention-brief', {
     ...opciones,
     method: 'POST',
     body: payload,

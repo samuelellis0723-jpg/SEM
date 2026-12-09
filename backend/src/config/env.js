@@ -50,6 +50,9 @@ const rawEnvSchema = z.object({
   VAPID_PRIVATE_KEY: z.string().trim().optional().default(''),
   VAPID_SUBJECT: z.string().trim().default('mailto:soporte@sem.fit'),
   PRESENCE_TTL_MINUTES: z.coerce.number().int().min(30).max(480).default(180),
+  N8N_SERVICE_API_KEY: z.string().trim().optional().default(''),
+  N8N_WEBHOOK_SECRET: z.string().trim().optional().default(''),
+  N8N_CONCIERGE_WEBHOOK_URL: z.string().trim().optional().default(''),
 });
 
 const PRODUCTION_REQUIRED_KEYS = [

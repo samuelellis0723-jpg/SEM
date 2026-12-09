@@ -38,6 +38,11 @@ const DIAS_HABITO = {
   en: ['M', 'T', 'W', 'T', 'F', 'S'],
 };
 
+const DIAS_HABITO_NOMBRES = {
+  es: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
+  en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+};
+
 export function ClienteInicioPagina() {
   const { slug } = useParams();
   const { idioma, t } = useI18n();
@@ -96,13 +101,26 @@ export function ClienteInicioPagina() {
   const etiquetaHoyDia =
     datos?.todayPreview?.dayLabel ||
     `${idioma === 'en' ? 'Day' : 'Día'} ${datos?.todayPreview?.dayNumber || 1}`;
-  const tarjetaHoyTitulo =
-    datos?.todayPreview?.title ||
-    datos?.todayPreview?.dayLabel ||
-    tf('cliente.inicio.saludo');
-
   const faseCruda = datos?.phase || datos?.todayPreview?.phase || 'adaptation';
   const faseTraducida = traducirFaseCiclo(faseCruda, idioma);
+  const tituloDiaCrudo = String(datos?.todayPreview?.title || '').trim();
+  const enfoqueDia = String(datos?.todayPreview?.focusLabel || '').trim();
+  const dayLabelLimpio = String(etiquetaHoyDia || '').trim();
+  const tituloIgualADayLabel =
+    !tituloDiaCrudo ||
+    tituloDiaCrudo.toLowerCase() === dayLabelLimpio.toLowerCase();
+  const subtituloEnfoque = !tituloIgualADayLabel
+    ? tituloDiaCrudo
+    : enfoqueDia ||
+      (datos?.cycleGoal ? String(datos.cycleGoal).trim() : '') ||
+      faseTraducida ||
+      tf('cliente.inicio.saludo');
+  const tarjetaHoyTitulo = subtituloEnfoque
+    .toLowerCase()
+    .startsWith(dayLabelLimpio.toLowerCase())
+    ? subtituloEnfoque
+    : `${dayLabelLimpio} · ${subtituloEnfoque}`;
+
   const tituloCiclo = traducirFaseCiclo(
     datos?.mesocycleTitle ||
       datos?.phase ||
@@ -111,28 +129,43 @@ export function ClienteInicioPagina() {
     idioma,
   );
 
-  // Puntos dinámicos o base para gráfica SVG de Fuerza (4 semanas)
-  const puntosFuerza =
-    Array.isArray(datos?.strengthTrend) && datos.strengthTrend.length >= 4
-      ? datos.strengthTrend.slice(0, 4)
-      : [
-          { x: 36, y: 78 },
-          { x: 118, y: 66 },
-          { x: 202, y: 44 },
-          { x: 288, y: 26 },
-        ];
+  // Puntos dinámicos para gráfica SVG de Fuerza (4 semanas); si hay 0 o 1 sesión y sin serie real, no inventar curva
+  const tieneSerieFuerzaReal =
+    Array.isArray(datos?.strengthTrend) && datos.strengthTrend.length >= 2;
+  const mostrarEstadoVacioFuerza = !tieneSerieFuerzaReal && sesionesCompletadas <= 1;
+  const puntosFuerza = tieneSerieFuerzaReal
+    ? datos.strengthTrend.slice(0, 4)
+    : [
+        { x: 36, y: 78 },
+        { x: 118, y: 66 },
+        { x: 202, y: 44 },
+        { x: 288, y: 26 },
+      ];
 
   const pathFuerza = puntosFuerza.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`).join(' ');
   const areaFuerza = `${pathFuerza} L${puntosFuerza[puntosFuerza.length - 1].x} 88 L${puntosFuerza[0].x} 88 Z`;
 
-  // Datos dinámicos o derivados para gráfica SVG de Sesiones
+  // Datos dinámicos o derivados para gráfica SVG de Sesiones sincronizados con sesiones reales
   const metaSemanal = Math.max(1, Number(datos?.weeklySessionsTarget ?? 4));
-  const barrasSesiones =
+  const historialCrudo =
     Array.isArray(datos?.weeklyHistory) && datos.weeklyHistory.length >= 4
-      ? datos.weeklyHistory.slice(0, 4)
+      ? datos.weeklyHistory.slice(-4).map((v) => Math.max(0, Number(v) || 0))
       : [0, 0, 0, 0];
+  const sumaPrevias = historialCrudo[0] + historialCrudo[1] + historialCrudo[2];
+  const sesionesSemanaActual = Math.max(
+    historialCrudo[3],
+    Number(datos?.weeklySessionsDone ?? 0),
+    sumaPrevias === 0 ? sesionesCompletadas : 0,
+  );
+  const barrasSesiones = [
+    historialCrudo[0],
+    historialCrudo[1],
+    historialCrudo[2],
+    sesionesSemanaActual,
+  ];
 
   const diasSemana = DIAS_HABITO[idioma === 'en' ? 'en' : 'es'];
+  const nombresDiasSemana = DIAS_HABITO_NOMBRES[idioma === 'en' ? 'en' : 'es'];
 
   async function manejarEnviarAusencia(evento) {
     evento.preventDefault();
@@ -248,13 +281,13 @@ export function ClienteInicioPagina() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-accent">
-                  {idioma === 'en' ? 'TODAY' : 'HOY'} · {etiquetaHoyDia}
+                  {idioma === 'en' ? 'TODAY' : 'HOY'}
                 </span>
                 {datos?.rampModeActive ? (
                   <SelloHanko tono="ambar">{tf('cliente.inicio.modoRampa')}</SelloHanko>
                 ) : null}
               </div>
-              <p className="sem-serif mt-0.5 truncate text-base font-semibold leading-snug text-ink">
+              <p className="sem-serif mt-0.5 line-clamp-2 text-base font-semibold leading-snug text-ink">
                 {tarjetaHoyTitulo}
               </p>
             </div>
@@ -300,7 +333,7 @@ export function ClienteInicioPagina() {
                 <span className="block text-xs text-muted">
                   {idioma === 'en' ? 'Your trainer' : 'Tu entrenador'}
                 </span>
-                <strong className="block truncate text-sm font-semibold text-ink">
+                <strong className="mt-0.5 line-clamp-2 break-words text-[13px] font-semibold leading-snug text-ink">
                   {entrenadorNombre}
                 </strong>
               </div>
@@ -320,13 +353,13 @@ export function ClienteInicioPagina() {
                 <span className="truncate text-xs font-bold uppercase tracking-wider text-muted">
                   {idioma === 'en' ? 'CONSISTENCY' : 'CONSTANCIA'}
                 </span>
-                <span className="sem-tabular shrink-0 whitespace-nowrap text-xs font-bold text-olive">
-                  {adherenciaPct} %
+                <span className="font-sans sem-tabular shrink-0 whitespace-nowrap text-xs font-bold text-olive">
+                  {adherenciaPct}%
                 </span>
               </div>
 
               <div className="flex flex-wrap items-baseline gap-1.5">
-                <span className="sem-serif sem-tabular text-3xl font-semibold text-ink">
+                <span className="font-sans sem-tabular text-3xl font-bold leading-none tracking-tight text-ink">
                   {rachaDias}
                 </span>
                 <span className="text-xs font-medium text-muted">
@@ -334,25 +367,63 @@ export function ClienteInicioPagina() {
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-1 pt-1" aria-hidden="true">
-                {diasSemana.map((letra, idx) => {
-                  const completado = idx < rachaDias;
-                  const esHoy = idx === rachaDias && idx < diasSemana.length;
-                  return (
+              <div className="space-y-1.5 pt-0.5">
+                <ul
+                  className="flex items-center justify-between gap-1"
+                  aria-label={
+                    idioma === 'en'
+                      ? 'Weekly habit progress Monday to Saturday'
+                      : 'Progreso semanal de lunes a sábado'
+                  }
+                >
+                  {diasSemana.map((letra, idx) => {
+                    const completado = idx < rachaDias;
+                    const esHoy = idx === rachaDias && idx < diasSemana.length;
+                    const nombreDia = nombresDiasSemana[idx] || letra;
+                    const estadoDia = completado
+                      ? idioma === 'en'
+                        ? 'Completed'
+                        : 'Completado'
+                      : esHoy
+                        ? idioma === 'en'
+                          ? 'Next / Today'
+                          : 'Siguiente / Hoy'
+                        : idioma === 'en'
+                          ? 'Pending'
+                          : 'Pendiente';
+                    return (
+                      <li
+                        key={`dia-${letra}-${idx}`}
+                        title={`${nombreDia}: ${estadoDia}`}
+                        className={`flex h-6 w-6 items-center justify-center rounded-md font-sans text-xs font-bold ${
+                          completado
+                            ? 'bg-olive text-paper'
+                            : esHoy
+                              ? 'border border-accent bg-accent/15 text-accent'
+                              : 'border border-line bg-paper text-muted'
+                        }`}
+                      >
+                        <span aria-hidden="true">{letra}</span>
+                        <span className="sr-only">
+                          {nombreDia}: {estadoDia}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="flex items-center justify-between gap-1 text-[10px] text-muted">
+                  <span className="inline-flex items-center gap-1">
+                    <span aria-hidden="true" className="h-2 w-2 rounded-xs bg-olive" />
+                    <span>{idioma === 'en' ? 'Done' : 'Hecho'}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
                     <span
-                      key={`dia-${letra}-${idx}`}
-                      className={`flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold ${
-                        completado
-                          ? 'bg-olive text-paper'
-                          : esHoy
-                            ? 'border border-accent bg-accent/15 text-accent'
-                            : 'border border-line bg-paper text-muted'
-                      }`}
-                    >
-                      {letra}
-                    </span>
-                  );
-                })}
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-xs border border-accent bg-accent/20"
+                    />
+                    <span>{idioma === 'en' ? 'Next' : 'Siguiente'}</span>
+                  </span>
+                </div>
               </div>
             </article>
           </section>
@@ -394,22 +465,71 @@ export function ClienteInicioPagina() {
             </div>
 
             {vistaGrafica === 'fuerza' ? (
-              <div className="mt-3">
-                <p className="mb-1 text-xs text-muted">
-                  {idioma === 'en'
-                    ? 'Controlled avg. load progression'
-                    : 'Carga promedio controlada'}
-                </p>
-                <svg
-                  viewBox="0 0 320 112"
-                  className="h-28 w-full"
-                  role="img"
-                  aria-label={
-                    idioma === 'en'
-                      ? 'Controlled strength progress chart'
-                      : 'Gráfica de progreso de fuerza controlada'
-                  }
+              mostrarEstadoVacioFuerza ? (
+                <div
+                  data-testid="fuerza-estado-vacio"
+                  className="mt-3 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-paper/70 px-4 py-5 text-center"
                 >
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="text-muted"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 3v18h18" />
+                    <path d="M7 15h4M13 15h5" strokeDasharray="2 2" />
+                  </svg>
+                  <p className="text-xs font-semibold text-ink">
+                    {sesionesCompletadas === 1
+                      ? idioma === 'en'
+                        ? '1 session logged'
+                        : '1 sesión registrada'
+                      : idioma === 'en'
+                        ? 'No load records yet'
+                        : 'Aún sin registros de carga'}
+                  </p>
+                  <p className="max-w-[240px] text-[11px] leading-relaxed text-muted">
+                    {sesionesCompletadas === 1
+                      ? idioma === 'en'
+                        ? 'Complete one more session to plot your real strength progression.'
+                        : 'Completa una sesión más para graficar tu evolución real de fuerza.'
+                      : idioma === 'en'
+                        ? 'Complete your first workout session to see your real load progression here.'
+                        : 'Completa tu primera sesión de entreno para ver aquí tu evolución real de fuerza.'}
+                  </p>
+                  <Link
+                    to={rutaEntreno}
+                    className="mt-0.5 inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition hover:border-ink/40"
+                  >
+                    <span>
+                      {idioma === 'en' ? 'Start first session' : 'Completar primera sesión'}
+                    </span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              ) : (
+                <div className="mt-3">
+                  <p className="mb-1 text-xs text-muted">
+                    {idioma === 'en'
+                      ? 'Controlled avg. load progression'
+                      : 'Carga promedio controlada'}
+                  </p>
+                  <svg
+                    viewBox="0 0 320 112"
+                    className="h-28 w-full"
+                    role="img"
+                    aria-label={
+                      idioma === 'en'
+                        ? 'Controlled strength progress chart'
+                        : 'Gráfica de progreso de fuerza controlada'
+                    }
+                  >
                   <line
                     x1="24"
                     y1="20"
@@ -473,6 +593,7 @@ export function ClienteInicioPagina() {
                   </text>
                 </svg>
               </div>
+              )
             ) : (
               <div className="mt-3">
                 <div className="mb-1 flex items-baseline justify-between gap-2">
@@ -497,8 +618,9 @@ export function ClienteInicioPagina() {
                 >
                   <line x1="20" y1="88" x2="308" y2="88" stroke="#DEDDD3" strokeWidth="1" />
                   {barrasSesiones.map((val, idx) => {
+                    const valor = Number(val) || 0;
                     const maxVal = Math.max(metaSemanal, ...barrasSesiones, 1);
-                    const alto = Math.max(12, Math.round((Number(val) / maxVal) * 64));
+                    const alto = valor === 0 ? 4 : Math.max(12, Math.round((valor / maxVal) * 64));
                     const x = 40 + idx * 68;
                     const y = 88 - alto;
                     const esActual = idx === 3;
@@ -510,9 +632,9 @@ export function ClienteInicioPagina() {
                           y={y}
                           width="38"
                           height={alto}
-                          rx="6"
+                          rx={valor === 0 ? '2' : '6'}
                           fill={esActual ? '#A52D23' : '#45624A'}
-                          opacity={opacidades[idx]}
+                          opacity={valor === 0 ? 0.25 : opacidades[idx]}
                         />
                         <text
                           x={x + 19}
@@ -522,8 +644,7 @@ export function ClienteInicioPagina() {
                           fontWeight="700"
                           fill={esActual ? '#A52D23' : '#252520'}
                         >
-                          {val}
-                          {esActual ? '*' : ''}
+                          {valor}
                         </text>
                         <text
                           x={x + 19}
@@ -547,7 +668,7 @@ export function ClienteInicioPagina() {
             )}
 
             {/* 3 mini-stats divididos por border-t border-line */}
-            <dl className="sem-tabular mt-2 grid grid-cols-3 gap-2 border-t border-line pt-2.5 text-center">
+            <dl className="font-sans sem-tabular mt-2 grid grid-cols-3 gap-2 border-t border-line pt-2.5 text-center">
               <div>
                 <dd className="text-sm font-bold text-ink">{sesionesCompletadas}</dd>
                 <dt className="text-xs text-muted">

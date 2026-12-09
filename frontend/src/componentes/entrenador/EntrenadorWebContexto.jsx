@@ -9,9 +9,15 @@ import {
 } from 'react';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { useSesionOpcional } from '../../contextos/SesionContexto.jsx';
-import { escanearQrEntrada } from '../../servicios/operacionServicio.js';
+import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
+import {
+  escanearQrEntrada,
+  registrarEntradaCedula,
+  registrarEntradaEscanerEntrenador,
+} from '../../servicios/operacionServicio.js';
 import {
   crearClienteEntrenador,
+  listarClientesEntrenador,
   registrarSelloLlamadoFifo,
 } from '../../servicios/rutinasServicio.js';
 import { EscanerQrCamara } from '../qr/EscanerQrCamara.jsx';
@@ -162,6 +168,11 @@ export function EntrenadorWebProveedor({
 
   const [workspaceTipo, setWorkspaceTipo] = useState(tipoInicial);
   const [estadoTurno, setEstadoTurno] = useState('on_shift');
+
+  useEffect(() => {
+    if (!sesion?.entornoActivo?.tenantId) return;
+    setWorkspaceTipo(tipoInicial);
+  }, [sesion?.entornoActivo?.tenantId, tipoInicial]);
   const [modalAbierto, setModalAbierto] = useState(null); // 'workspace' | 'add-client' | 'digest' | 'qr-pwa' | null
   const [conteos, setConteos] = useState({ queue: 0, inbox: 0, chat: 1 });
 
@@ -206,6 +217,8 @@ export function EntrenadorWebProveedor({
 
   // QR PWA modal data
   const [qrPwaCliente, setQrPwaCliente] = useState(null);
+  const [errorQrModal, setErrorQrModal] = useState(null);
+  const [procesandoQr, setProcesandoQr] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -287,6 +300,7 @@ export function EntrenadorWebProveedor({
   }, []);
 
   const abrirModalQrAsistencia = useCallback(() => {
+    setErrorQrModal(null);
     setModalAbierto('qr-attendance');
   }, []);
 
@@ -589,7 +603,7 @@ export function EntrenadorWebProveedor({
         </div>
       ) : null}
 
-      {/* Toast oscuro con borde izquierdo Oliva */}
+      {/* Toast oscuro con borde izquierdo Oliva (en parte superior z-[70] para no cubrir botones de modales) */}
       {toastMsg ? (
         <div
           id="toast"
@@ -597,8 +611,8 @@ export function EntrenadorWebProveedor({
           aria-live="polite"
           className={
             esModoPiso
-              ? 'fixed bottom-[76px] left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] max-w-[406px] bg-[#252520] text-[#FAF9F5] px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg border-l-4 border-l-[#45624A]'
-              : 'fixed bottom-6 right-6 z-50 bg-[#252520] text-[#FAF9F5] px-4 py-2.5 rounded text-xs font-medium shadow-md border-l-4 border-l-[#45624A]'
+              ? 'pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-1.5rem)] max-w-[406px] bg-[#252520] text-[#FAF9F5] px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg border-l-4 border-l-[#45624A]'
+              : 'pointer-events-none fixed top-4 right-4 z-[70] max-w-[380px] bg-[#252520] text-[#FAF9F5] px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg border-l-4 border-l-[#45624A]'
           }
         >
           <span>{toastMsg}</span>
@@ -631,8 +645,8 @@ export function EntrenadorWebProveedor({
         }
       >
         <div className="space-y-3">
-          {entornosReales.length > 1 ? (
-            <div className="space-y-2 pb-2 border-b border-line">
+          {entornosReales.length > 0 ? (
+            <div className="space-y-2">
               <p className="meta-label">Tus entornos vinculados</p>
               {entornosReales.map((ent) => {
                 const key = `${ent.tenantId || ''}::${ent.branchId || ''}`;
@@ -656,11 +670,12 @@ export function EntrenadorWebProveedor({
                   >
                     <div>
                       <div className="font-semibold text-sm text-ink">
-                        {ent.tenantName || 'Espacio SEM'}
+                        {ent.tenantName || ent.name || ent.slug || 'Espacio SEM'}
                       </div>
                       <div className="text-xs text-muted">
                         {ent.branchName ? `${ent.branchName} · ` : ''}
-                        {ent.role}
+                        {esInd ? 'Entrenador Individual' : 'Gimnasio Empresa'}
+                        {ent.slug ? ` · ${ent.slug}` : ''}
                       </div>
                     </div>
                     <span className={esInd ? 'stamp-terracotta shrink-0' : 'stamp-olive shrink-0'}>
@@ -670,55 +685,55 @@ export function EntrenadorWebProveedor({
                 );
               })}
             </div>
-          ) : null}
+          ) : (
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingEntornoId(null);
+                  setPendingWorkspaceTipo('personal');
+                }}
+                className={`w-full text-left p-4 rounded flex items-center justify-between gap-3 cursor-pointer ${
+                  pendingWorkspaceTipo === 'personal' && !pendingEntornoId
+                    ? 'border-2 border-ink bg-paper'
+                    : 'border border-line bg-surface hover:border-ink/50'
+                }`}
+              >
+                <div>
+                  <div className="font-semibold text-sm text-ink">
+                    Entrenador Individual (Base completa)
+                  </div>
+                  <div className="text-xs text-muted">
+                    Incluye + Agregar usuario, Pagos SINPE e Importación Excel
+                  </div>
+                </div>
+                <span className="stamp-terracotta shrink-0">Individual</span>
+              </button>
 
-          <div className="space-y-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setPendingEntornoId(null);
-                setPendingWorkspaceTipo('personal');
-              }}
-              className={`w-full text-left p-4 rounded flex items-center justify-between gap-3 cursor-pointer ${
-                pendingWorkspaceTipo === 'personal' && !pendingEntornoId
-                  ? 'border-2 border-ink bg-paper'
-                  : 'border border-line bg-surface hover:border-ink/50'
-              }`}
-            >
-              <div>
-                <div className="font-semibold text-sm text-ink">
-                  Entrenador Individual (Base completa)
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingEntornoId(null);
+                  setPendingWorkspaceTipo('gym');
+                }}
+                className={`w-full text-left p-4 rounded flex items-center justify-between gap-3 cursor-pointer ${
+                  pendingWorkspaceTipo === 'gym' && !pendingEntornoId
+                    ? 'border-2 border-ink bg-paper'
+                    : 'border border-line bg-surface hover:border-ink/50'
+                }`}
+              >
+                <div>
+                  <div className="font-semibold text-sm text-ink">
+                    SEM · Sede Central (Gimnasio Empresa)
+                  </div>
+                  <div className="text-xs text-muted">
+                    Oculta + Agregar usuario y Pagos; activa equipo en sala y QR
+                  </div>
                 </div>
-                <div className="text-xs text-muted">
-                  Incluye + Agregar usuario, Pagos SINPE e Importación Excel
-                </div>
-              </div>
-              <span className="stamp-terracotta shrink-0">Individual</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setPendingEntornoId(null);
-                setPendingWorkspaceTipo('gym');
-              }}
-              className={`w-full text-left p-4 rounded flex items-center justify-between gap-3 cursor-pointer ${
-                pendingWorkspaceTipo === 'gym' && !pendingEntornoId
-                  ? 'border-2 border-ink bg-paper'
-                  : 'border border-line bg-surface hover:border-ink/50'
-              }`}
-            >
-              <div>
-                <div className="font-semibold text-sm text-ink">
-                  SEM · Sede Central (Gimnasio Empresa)
-                </div>
-                <div className="text-xs text-muted">
-                  Oculta + Agregar usuario y Pagos; activa equipo en sala y QR
-                </div>
-              </div>
-              <span className="stamp-olive shrink-0">Empresa</span>
-            </button>
-          </div>
+                <span className="stamp-olive shrink-0">Empresa</span>
+              </button>
+            </div>
+          )}
 
           {esModoPiso && typeof onCambiarModo === 'function' ? (
             <div className="pt-3 border-t border-line flex items-center justify-between gap-3">
@@ -1156,7 +1171,10 @@ export function EntrenadorWebProveedor({
       {/* Modal 5: Escáner QR de Entrada / Asistencia en sala */}
       <ModalAccesible
         abierto={modalAbierto === 'qr-attendance'}
-        onCerrar={() => setModalAbierto(null)}
+        onCerrar={() => {
+          setErrorQrModal(null);
+          setModalAbierto(null);
+        }}
         titulo={esEn ? 'Floor Entry / Attendance QR' : 'QR de Entrada / Asistencia'}
         descripcion={
           esEn
@@ -1164,21 +1182,137 @@ export function EntrenadorWebProveedor({
             : 'Control de sala · Marca ingreso a sala ("Entrenando"). Distinto al QR de acceso a la PWA.'
         }
       >
+        {errorQrModal ? (
+          <div
+            role="alert"
+            className="mb-3 rounded-lg border border-accent/40 bg-accent/10 px-3.5 py-2.5 text-xs font-medium text-accent"
+          >
+            {errorQrModal}
+          </div>
+        ) : null}
         <EscanerQrCamara
           alEscanearCodigo={async (codigo) => {
-            await escanearQrEntrada({
-              qrToken: codigo,
-              branchId: sesion?.entornoActivo?.branchId,
-            }).catch(() => null);
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('sem:piso-actualizado', { detail: { codigo } }));
+            const valor = String(codigo || '').trim();
+            if (!valor || procesandoQr) return;
+
+            setErrorQrModal(null);
+            setProcesandoQr(true);
+            const branchIdValido = ES_UUID.test(String(sesion?.entornoActivo?.branchId || ''))
+              ? sesion.entornoActivo.branchId
+              : undefined;
+
+            const FALLBACK_SIMULACION_CEDULA = {
+              'SEM-IN-VERDE-001': '1-1000-0011',
+              'SEM-IN-AMBAR-002': '1-1000-0012',
+              'SEM-IN-TERRACOTA-003': '1-1000-0010',
+              'SEM-IN-ENTRENADOR-004': '1-1000-0011',
+            };
+
+            try {
+              let respuesta = null;
+              if (Object.prototype.hasOwnProperty.call(FALLBACK_SIMULACION_CEDULA, valor)) {
+                const clientesResp = await listarClientesEntrenador().catch(() => null);
+                const clientes = extraerListaRespuesta(clientesResp);
+                let elegido = null;
+
+                if (valor === 'SEM-IN-VERDE-001') {
+                  const esVigente = (c) => {
+                    const pago = String(c?.paymentStatus || '').toLowerCase();
+                    const sem = String(c?.paymentSemaphore || '').toLowerCase();
+                    return (
+                      pago === 'up_to_date' ||
+                      pago === 'paid' ||
+                      pago === 'current' ||
+                      sem === 'green'
+                    );
+                  };
+                  elegido =
+                    clientes.find((c) => c.nationalId === '1-1000-0011' && esVigente(c)) ||
+                    clientes.find(esVigente) ||
+                    clientes.find((c) => c.nationalId === '1-1000-0011') ||
+                    null;
+                } else if (valor === 'SEM-IN-AMBAR-002') {
+                  elegido =
+                    clientes.find(
+                      (c) =>
+                        c.nationalId === '1-1000-0012' ||
+                        c.paymentStatus === 'amber_grace' ||
+                        c.paymentStatus === 'in_grace' ||
+                        c.paymentSemaphore === 'amber_grace',
+                    ) || clientes[0];
+                } else if (valor === 'SEM-IN-TERRACOTA-003') {
+                  elegido =
+                    clientes.find(
+                      (c) =>
+                        c.paymentStatus === 'overdue' ||
+                        c.paymentSemaphore === 'terracotta_overdue' ||
+                        c.nationalId === '1-1000-0010',
+                    ) || clientes[0];
+                } else {
+                  elegido = clientes[0];
+                }
+
+                if (elegido && ES_UUID.test(String(elegido.id || ''))) {
+                  respuesta = await registrarEntradaEscanerEntrenador({
+                    clientProfileId: elegido.id,
+                    branchId: branchIdValido,
+                  });
+                } else {
+                  respuesta = await registrarEntradaCedula({
+                    cedula: elegido?.nationalId || FALLBACK_SIMULACION_CEDULA[valor],
+                    branchId: branchIdValido,
+                  });
+                }
+              } else if (/^[0-9]{1,2}-?[0-9]{3,5}-?[0-9]{3,5}$/.test(valor)) {
+                respuesta = await registrarEntradaCedula({
+                  cedula: valor,
+                  branchId: branchIdValido,
+                });
+              } else {
+                respuesta = await escanearQrEntrada({
+                  qrToken: valor,
+                  branchId: branchIdValido,
+                });
+              }
+
+              const dato = respuesta?.dato || respuesta || {};
+              if (dato.entryGranted === false) {
+                const msgRechazo =
+                  dato.message ||
+                  (esEn
+                    ? 'Membership overdue. Entry not granted.'
+                    : 'La membresía está vencida. Registra el pago o autoriza un pase por hoy.');
+                setErrorQrModal(msgRechazo);
+                mostrarToast(msgRechazo);
+                return;
+              }
+
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                  new CustomEvent('sem:piso-actualizado', {
+                    detail: { codigo: valor, attendance: dato },
+                  }),
+                );
+              }
+              setModalAbierto(null);
+              const nombreCliente = dato?.memberSummary?.fullName;
+              mostrarToast(
+                esEn
+                  ? `Attendance QR registered (${nombreCliente || valor}).`
+                  : `✓ Asistencia QR registrada (${nombreCliente || valor}).`,
+              );
+            } catch (err) {
+              const mensajeReal =
+                err?.mensaje ||
+                err?.message ||
+                (esEn
+                  ? 'Could not register QR attendance.'
+                  : 'No se pudo registrar la asistencia QR.');
+              setErrorQrModal(mensajeReal);
+              mostrarToast(mensajeReal);
+            } finally {
+              setProcesandoQr(false);
             }
-            setModalAbierto(null);
-            mostrarToast(
-              esEn
-                ? `Attendance QR scanned (${codigo}).`
-                : `✓ Asistencia QR registrada (${codigo}).`,
-            );
           }}
         />
       </ModalAccesible>

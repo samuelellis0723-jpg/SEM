@@ -122,40 +122,37 @@ export function EntrenadorClientesPagina() {
     { datosIniciales: [] },
   );
 
+  const cargarContextoOperativo = async (signal) => {
+    const [pisoResp, inboxResp] = await Promise.all([
+      obtenerPisoEnVivoEntrenador({}, signal ? { signal } : {}).catch(() => null),
+      listarBandejaIaEntrenador({}, signal ? { signal } : {}).catch(() => null),
+    ]);
+    if (signal?.aborted) return;
+
+    const presentes = extraerListaRespuesta(pisoResp, ['activeInFloor', 'items']);
+    const nuevoEnSala = new Set();
+    for (const p of presentes) {
+      if (p?.clientProfileId) nuevoEnSala.add(p.clientProfileId);
+      if (p?.userId) nuevoEnSala.add(p.userId);
+      if (p?.id && !p?.clientProfileId) nuevoEnSala.add(p.id);
+    }
+    setIdsEnSala(nuevoEnSala);
+
+    const alertasInbox = extraerListaRespuesta(inboxResp);
+    const nuevoPorAprobar = new Set();
+    for (const a of alertasInbox) {
+      if (a?.type === 'ai_proposal' || a?.status === 'ai_proposal') {
+        if (a?.clientProfileId) nuevoPorAprobar.add(a.clientProfileId);
+        if (a?.clientId) nuevoPorAprobar.add(a.clientId);
+      }
+    }
+    setIdsPorAprobar(nuevoPorAprobar);
+  };
+
   useEffect(() => {
     const controlador = new AbortController();
-    let activo = true;
-
-    async function cargarContextoOperativo() {
-      const [pisoResp, inboxResp] = await Promise.all([
-        obtenerPisoEnVivoEntrenador({}, { signal: controlador.signal }).catch(() => null),
-        listarBandejaIaEntrenador({}, { signal: controlador.signal }).catch(() => null),
-      ]);
-      if (!activo || controlador.signal.aborted) return;
-
-      const presentes = extraerListaRespuesta(pisoResp, ['activeInFloor', 'items']);
-      const nuevoEnSala = new Set();
-      for (const p of presentes) {
-        if (p?.clientProfileId) nuevoEnSala.add(p.clientProfileId);
-        if (p?.userId) nuevoEnSala.add(p.userId);
-        if (p?.id && !p?.clientProfileId) nuevoEnSala.add(p.id);
-      }
-      setIdsEnSala(nuevoEnSala);
-
-      const alertasInbox = extraerListaRespuesta(inboxResp);
-      const nuevoPorAprobar = new Set();
-      for (const a of alertasInbox) {
-        if (a?.type === 'ai_proposal' || a?.status === 'ai_proposal') {
-          if (a?.clientProfileId) nuevoPorAprobar.add(a.clientProfileId);
-          if (a?.clientId) nuevoPorAprobar.add(a.clientId);
-        }
-      }
-      setIdsPorAprobar(nuevoPorAprobar);
-    }
-
-    cargarContextoOperativo();
+    cargarContextoOperativo(controlador.signal);
     return () => {
-      activo = false;
       controlador.abort();
     };
   }, []);
@@ -171,7 +168,10 @@ export function EntrenadorClientesPagina() {
         return [creado, ...lista];
       });
     };
-    const alActualizarPiso = () => recargar();
+    const alActualizarPiso = () => {
+      recargar();
+      cargarContextoOperativo();
+    };
     window.addEventListener('sem:cliente-creado', alCrear);
     window.addEventListener('sem:piso-actualizado', alActualizarPiso);
     return () => {
@@ -210,10 +210,14 @@ export function EntrenadorClientesPagina() {
     });
   }, [clientes, busqueda, filtroEstado, filtroActivoPiso, esModoPiso, idsEnSala, idsPorAprobar]);
 
+  const esGimnasio = Boolean(entrenadorWeb?.enProveedor && entrenadorWeb?.workspaceTipo === 'gym');
+
   const eyebrowDinamico = useMemo(() => {
-    const tenant = sesion?.entornoActivo?.tenantName;
-    if (entrenadorWeb?.workspaceTipo === 'gym' && tenant) {
-      return esEn ? `Active roster · ${tenant}` : `Cartera activa · ${tenant}`;
+    const tenant = sesion?.entornoActivo?.tenantName || sesion?.entornoActivo?.name;
+    if (esGimnasio) {
+      return esEn
+        ? `Gym roster · ${tenant || 'Gym Enterprise'}`
+        : `Cartera de sede · ${tenant || 'Gimnasio Empresa'}`;
     }
     return tenant
       ? esEn
@@ -222,7 +226,7 @@ export function EntrenadorClientesPagina() {
       : esEn
         ? 'Private roster · Independent Coach'
         : 'Cartera privada · Entrenador Individual';
-  }, [entrenadorWeb?.workspaceTipo, sesion?.entornoActivo?.tenantName, esEn]);
+  }, [esGimnasio, sesion?.entornoActivo?.tenantName, sesion?.entornoActivo?.name, esEn]);
 
   function manejarClickAgregarUsuario() {
     if (entrenadorWeb?.enProveedor && typeof entrenadorWeb.abrirModalAgregarUsuario === 'function') {
@@ -294,13 +298,15 @@ export function EntrenadorClientesPagina() {
             <h1 className="font-serif text-[26px] leading-tight text-[#252520]">
               {esEn ? 'Clients' : 'Clientes'}
             </h1>
-            <button
-              type="button"
-              onClick={manejarClickAgregarUsuario}
-              className="min-h-[36px] shrink-0 cursor-pointer rounded-xl bg-[#A52D23] px-3 py-1.5 text-xs font-semibold text-[#FAF9F5] transition-colors hover:bg-[#252520]"
-            >
-              {esEn ? '+ Add' : '+ Agregar'}
-            </button>
+            {!esGimnasio ? (
+              <button
+                type="button"
+                onClick={manejarClickAgregarUsuario}
+                className="min-h-[36px] shrink-0 cursor-pointer rounded-xl bg-[#A52D23] px-3 py-1.5 text-xs font-semibold text-[#FAF9F5] transition-colors hover:bg-[#252520]"
+              >
+                {esEn ? '+ Add' : '+ Agregar'}
+              </button>
+            ) : null}
           </header>
 
           <div role="search" className="block space-y-3">
@@ -374,13 +380,19 @@ export function EntrenadorClientesPagina() {
                   className="min-h-[42px] w-full rounded-xl border border-line bg-surface px-4 py-2 text-sm text-ink focus:border-ink focus:outline-none"
                 />
               </div>
-              <button
-                type="button"
-                onClick={manejarClickAgregarUsuario}
-                className="sword-terracotta min-h-[42px] cursor-pointer rounded-xl border border-accent bg-accent px-4 py-2 text-xs font-semibold text-surface transition hover:border-ink hover:bg-ink"
-              >
-                {esEn ? '+ Add user' : '+ Agregar usuario'}
-              </button>
+              {!esGimnasio ? (
+                <button
+                  type="button"
+                  onClick={manejarClickAgregarUsuario}
+                  className="sword-terracotta min-h-[42px] cursor-pointer rounded-xl border border-accent bg-accent px-4 py-2 text-xs font-semibold text-surface transition hover:border-ink hover:bg-ink"
+                >
+                  {esEn ? '+ Add user' : '+ Agregar usuario'}
+                </button>
+              ) : (
+                <span className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium text-muted">
+                  {esEn ? 'Member onboarding managed by Gym' : 'Altas gestionadas por Sede'}
+                </span>
+              )}
             </div>
           </header>
 

@@ -52,7 +52,7 @@ function createAppointmentsRouter({ pushService } = {}) {
 
   router.post(
     '/',
-    requireRoles('trainer', 'client', 'company_admin', 'branch_manager'),
+    requireRoles('trainer', 'company_admin', 'branch_manager', 'receptionist'),
     validate({ body: createAppointmentSchema }),
     controller.createAppointment
   );

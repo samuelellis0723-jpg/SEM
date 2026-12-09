@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PanelRagCientifico } from '../../componentes/entrenador/PanelRagCientifico.jsx';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { useEntrenadorWebOpcional } from '../../componentes/entrenador/EntrenadorWebContexto.jsx';
 import { EstadoVista } from '../../componentes/ui/EstadoVista.jsx';
@@ -453,6 +454,9 @@ export function EntrenadorBandejaIaPagina() {
           </div>
         )}
       </EstadoVista>
+
+      {/* Agente 8: RAG Biomecánico y Evidencia Científica (informativo, con citas) */}
+      <PanelRagCientifico idioma={esEn ? 'en' : 'es'} />
     </div>
   );
 }

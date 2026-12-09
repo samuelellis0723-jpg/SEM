@@ -279,12 +279,21 @@ export function ClienteEntrenoPagina() {
   const clienteUi = useClienteUiOpcional();
   useWakeLock(true);
 
+  const [selectedDayId, setSelectedDayId] = useState(null);
+
   const { estado, datos, error, recargar } = useConsultaApi(
     async (signal) => {
-      const resp = await obtenerEntrenoHoyCliente({}, { signal });
+      const resp = await obtenerEntrenoHoyCliente(
+        selectedDayId ? { routineDayId: selectedDayId } : {},
+        { signal },
+      );
       return resp?.dato || null;
     },
-    { claveDependencia: 'client-workout-today' },
+    {
+      claveDependencia: selectedDayId
+        ? `client-workout-day-${selectedDayId}`
+        : 'client-workout-today',
+    },
   );
 
   // Flujo 2 sub-pantallas exclusivo: 'hub' | 'warmup' | 'workout'
@@ -485,6 +494,7 @@ export function ClienteEntrenoPagina() {
   }
 
   function completarCalentamiento() {
+    setTimerAbierto(false);
     setCalentamientoCompletado(true);
     setOpcionHub('workout');
     setMostrarPorque(false);
@@ -498,8 +508,28 @@ export function ClienteEntrenoPagina() {
 
   function alternarWarmupHecho(itemId) {
     setWarmupActivoId(itemId);
-    const siguiente = { ...warmupHechos, [itemId]: !warmupHechos[itemId] };
+    const marcadoAhora = !warmupHechos[itemId];
+    const siguiente = { ...warmupHechos, [itemId]: marcadoAhora };
     setWarmupHechos(siguiente);
+
+    const item = warmupItems.find((w) => w.id === itemId);
+    if (marcadoAhora && item) {
+      const enAlt = Boolean(usandoAlternativa[item.id] && item.alternativeExercise);
+      const ejMostrado = enAlt ? item.alternativeExercise : item.exercise;
+      const nombreEj =
+        (idioma === 'en' ? ejMostrado?.nameEn : ejMostrado?.nameEs) ||
+        ejMostrado?.nameEs ||
+        item.nameEs ||
+        (idioma === 'en' ? 'Warm-up' : 'Calentamiento');
+
+      setTimerSegundos(Number(item.restSeconds ?? 30) || 30);
+      setTimerEjercicioNombre(nombreEj);
+      setTimerAbierto(true);
+      setTimerTick((n) => n + 1);
+    } else if (!marcadoAhora) {
+      setTimerAbierto(false);
+    }
+
     const todosListos =
       warmupItems.length > 0 && warmupItems.every((w) => Boolean(siguiente[w.id]));
     if (todosListos) {
@@ -691,8 +721,40 @@ export function ClienteEntrenoPagina() {
       })
     : [];
 
+  const diasMesociclo = Array.isArray(datos?.days) ? datos.days : [];
+  const diaActivoId = datos?.routineDayId || selectedDayId || diasMesociclo[0]?.id || null;
+  const diaSugeridoId =
+    datos?.suggestedDayId || diasMesociclo.find((d) => d.isSuggestedToday)?.id || null;
+  const diaSeleccionadoMeta = diasMesociclo.find((d) => d.id === diaActivoId) || null;
+
+  function manejarSeleccionDia(diaId) {
+    if (!diaId || diaId === diaActivoId) return;
+    setSelectedDayId(diaId);
+    setTimerAbierto(false);
+    setItemsOrdenados(null);
+    setActivoId(null);
+    setWarmupActivoId(null);
+    setWarmupHechos({});
+    setCalentamientoCompletado(false);
+    setEntrenoFinalizado(false);
+    setSeriesRegistradas({});
+    setPesosConfirmados({});
+    setUsandoAlternativa({});
+    setMensajeGuardado(null);
+    setMostrarPorque(false);
+  }
+
   const etiquetaDia =
     datos?.day?.label ||
+    (diaSeleccionadoMeta
+      ? `${diaSeleccionadoMeta.label}${
+          diaSeleccionadoMeta.title &&
+          diaSeleccionadoMeta.title.toLowerCase() !== diaSeleccionadoMeta.label.toLowerCase()
+            ? ` · ${diaSeleccionadoMeta.title}`
+            : ''
+        }`
+      : null) ||
+    datos?.dayTitle ||
     datos?.routine?.title ||
     datos?.routine?.name ||
     datos?.mesocycle?.title ||
@@ -710,6 +772,13 @@ export function ClienteEntrenoPagina() {
     idioma === 'en' ? 'exercises' : 'ejercicios'
   }`;
 
+  const tieneRepesLargas = listaActiva.some(
+    (it) => String(it?.targetReps ?? '').trim().length > 5,
+  );
+  const anchoColPeso = esWarmup ? '46px' : '50px';
+  const anchoColRepes = tieneRepesLargas ? '74px' : '50px';
+  const gridColsTabla = `minmax(0, 1fr) 36px ${anchoColPeso} ${anchoColRepes} 34px`;
+
   const textoBotonContinuar =
     opcionHub === 'warmup'
       ? calentamientoCompletado
@@ -725,7 +794,58 @@ export function ClienteEntrenoPagina() {
 
   return (
     <EstadoVista estado={estado} mensajeError={error?.mensaje} onReintentar={recargar}>
-      <div className="flex min-h-full flex-col gap-3 pb-6">
+      <div
+        data-testid="entreno-contenedor"
+        className={`flex min-h-full flex-col gap-3 transition-[padding] duration-200 ${
+          timerAbierto ? 'pb-52 scroll-pb-52' : 'pb-6'
+        }`}
+      >
+        {diasMesociclo.length > 0 ? (
+          <nav
+            aria-label={idioma === 'en' ? 'Mesocycle days' : 'Días del mesociclo'}
+            className="-mx-1 px-1"
+          >
+            <div
+              role="tablist"
+              aria-label={idioma === 'en' ? 'Select workout day' : 'Seleccionar día de entreno'}
+              className="flex items-center gap-1.5 overflow-x-auto pb-1"
+            >
+              {diasMesociclo.map((dia, idx) => {
+                const esSeleccionado = dia.id === diaActivoId;
+                const esHoy = Boolean(dia.isSuggestedToday || (diaSugeridoId && dia.id === diaSugeridoId));
+                const etiqueta =
+                  dia.label || `${idioma === 'en' ? 'Day' : 'Día'} ${dia.dayIndex || idx + 1}`;
+                return (
+                  <button
+                    key={dia.id || `day-${idx}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={esSeleccionado}
+                    onClick={() => manejarSeleccionDia(dia.id)}
+                    className={`flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                      esSeleccionado
+                        ? 'border-ink bg-ink text-paper'
+                        : 'border-line bg-surface text-ink hover:border-ink/40'
+                    }`}
+                  >
+                    <span>{etiqueta}</span>
+                    {esHoy ? (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                          esSeleccionado
+                            ? 'bg-accent text-paper'
+                            : 'bg-accent/12 text-accent'
+                        }`}
+                      >
+                        {idioma === 'en' ? 'Today' : 'Toca hoy'}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        ) : null}
         {vistaEntreno === 'hub' ? (
           /* SUB-PANTALLA 1: HUB PREVIO (EXCLUSIVO — SIN VISOR NI TABLA DEBAJO) */
           <section
@@ -842,6 +962,11 @@ export function ClienteEntrenoPagina() {
                     {idioma === 'en' ? 'Start workout?' : '¿Empezar entrenamiento?'}
                   </span>
                   <p className="mt-1 text-xs text-muted">{etiquetaWorkoutSub}</p>
+                  {items.length === 0 ? (
+                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-amber/40 bg-amber/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#7C4D12]">
+                      {idioma === 'en' ? 'Pending assignment' : 'Pendiente de asignación'}
+                    </span>
+                  ) : null}
                   {entrenoFinalizado ? (
                     <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-olive/18 px-2.5 py-0.5 text-xs font-semibold text-olive">
                       {idioma === 'en' ? '✓ Workout logged today' : '✓ Entreno registrado hoy'}
@@ -888,7 +1013,10 @@ export function ClienteEntrenoPagina() {
               <button
                 type="button"
                 id="btnBackToHub"
-                onClick={() => setVistaEntreno('hub')}
+                onClick={() => {
+                  setTimerAbierto(false);
+                  setVistaEntreno('hub');
+                }}
                 className="flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink transition hover:border-ink/40"
               >
                 {idioma === 'en' ? '← Back' : '← Volver'}
@@ -915,10 +1043,39 @@ export function ClienteEntrenoPagina() {
             ) : null}
 
             {!esWarmup && items.length === 0 ? (
-              <div className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted">
-                {idioma === 'en'
-                  ? 'No exercises scheduled for this session yet.'
-                  : 'No hay ejercicios programados para esta sesión todavía.'}
+              <div
+                data-testid="entreno-vacio-card"
+                className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-full border border-amber/40 bg-amber/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#7C4D12]">
+                    {idioma === 'en' ? 'Pending assignment' : 'Pendiente de asignación'}
+                  </span>
+                </div>
+                <h1 className="sem-serif text-lg font-semibold text-ink">
+                  {idioma === 'en'
+                    ? 'Your routine is being prepared'
+                    : 'Tu rutina principal está en preparación'}
+                </h1>
+                <p className="text-xs leading-relaxed text-muted">
+                  {idioma === 'en'
+                    ? 'No exercises are assigned to this block yet. You can return to the selector or call your floor trainer.'
+                    : 'Aún no hay ejercicios programados para este bloque. Puedes volver al selector o llamar a tu entrenador en sala.'}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setVistaEntreno('hub')}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-line bg-paper px-3.5 py-2 text-xs font-semibold text-ink transition hover:border-ink/40"
+                  >
+                    {idioma === 'en' ? '← Back to selector' : '← Volver al selector'}
+                  </button>
+                  <BotonLlamarEntrenador
+                    compacto
+                    sessionId={sessionId}
+                    contextLabel={etiquetaDia}
+                  />
+                </div>
               </div>
             ) : (
               <>
@@ -972,44 +1129,55 @@ export function ClienteEntrenoPagina() {
                         contextLabel={nombreActivo}
                       />
 
-                      <button
-                        type="button"
-                        disabled={!itemActivo.alternativeExercise}
-                        onClick={() => alternarVariante(itemActivo.id)}
-                        aria-label={
-                          enAlternativaActiva
-                            ? tf('cliente.entreno.volverPrincipal')
-                            : tf('cliente.entreno.usarAlternativa')
-                        }
-                        className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-full border border-line bg-surface px-2.5 py-2 text-xs font-semibold whitespace-nowrap text-ink transition hover:border-ink/40 disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <svg
-                          className="shrink-0"
-                          width="12"
-                          height="12"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
+                      {!esWarmup || itemActivo.alternativeExercise ? (
+                        <button
+                          type="button"
+                          disabled={!itemActivo.alternativeExercise}
+                          onClick={() => alternarVariante(itemActivo.id)}
+                          aria-label={
+                            enAlternativaActiva
+                              ? tf('cliente.entreno.volverPrincipal')
+                              : tf('cliente.entreno.usarAlternativa')
+                          }
+                          className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-full border border-line bg-surface px-2.5 py-2 text-xs font-semibold whitespace-nowrap text-ink transition hover:border-ink/40 disabled:cursor-not-allowed disabled:opacity-45"
                         >
-                          <path d="M17 2l4 4-4 4" />
-                          <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
-                          <path d="M7 22l-4-4 4-4" />
-                          <path d="M21 13v1a4 4 0 0 1-4 4H3" />
-                        </svg>
-                        <span className="truncate">
-                          {enAlternativaActiva
-                            ? idioma === 'en'
-                              ? 'Restore'
-                              : 'Restaurar'
-                            : idioma === 'en'
-                              ? 'Replace'
-                              : 'Reemplazar'}
+                          <svg
+                            className="shrink-0"
+                            width="12"
+                            height="12"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M17 2l4 4-4 4" />
+                            <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                            <path d="M7 22l-4-4 4-4" />
+                            <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+                          </svg>
+                          <span className="truncate">
+                            {enAlternativaActiva
+                              ? idioma === 'en'
+                                ? 'Restore'
+                                : 'Restaurar'
+                              : idioma === 'en'
+                                ? 'Replace'
+                                : 'Reemplazar'}
+                          </span>
+                        </button>
+                      ) : (
+                        <span
+                          data-testid="warmup-sin-alternativa"
+                          className="inline-flex min-h-[36px] flex-1 items-center justify-center rounded-full border border-dashed border-line bg-paper/75 px-2.5 py-1.5 text-center text-[11px] font-medium text-muted"
+                        >
+                          {idioma === 'en'
+                            ? 'Base mobility · No swap'
+                            : 'Movilidad base · Sin reemplazo'}
                         </span>
-                      </button>
+                      )}
 
                       <button
                         type="button"
@@ -1052,8 +1220,8 @@ export function ClienteEntrenoPagina() {
                 {/* Tabla interactiva de ejercicios */}
                 <div className="pt-1">
                   <div
-                    className="grid items-center gap-1.5 px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"
-                    style={{ gridTemplateColumns: '1fr 42px 58px 52px 34px' }}
+                    className="grid items-center gap-1 px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"
+                    style={{ gridTemplateColumns: gridColsTabla }}
                   >
                     <span>{idioma === 'en' ? 'Exercise' : 'Ejercicio'}</span>
                     <span className="text-center">{idioma === 'en' ? 'Sets' : 'Serie'}</span>
@@ -1082,25 +1250,27 @@ export function ClienteEntrenoPagina() {
                       const seriesHechas = seriesRegistradas[item.id] || 0;
                       const warmupMarcado = Boolean(warmupHechos[item.id]);
                       const marcado = esWarmup ? warmupMarcado : seriesHechas > 0;
+                      const textoRepes = String(item.targetReps ?? '—');
+                      const esRepesLargo = textoRepes.trim().length > 5;
 
                       return (
                         <div
                           key={item.id}
-                          className={`ex-table-row grid items-center gap-1.5 rounded-xl border py-2 pr-2 pl-2.5 transition ${
+                          className={`ex-table-row grid items-center gap-1 rounded-xl border py-2 pr-1.5 pl-2 transition ${
                             esActivo
                               ? 'is-selected border-line border-l-[3.5px] border-l-accent bg-surface shadow-[0_3px_10px_rgba(37,37,32,0.06)]'
                               : 'border-transparent border-l-[3.5px] border-l-transparent hover:bg-surface/60'
                           }`}
-                          style={{ gridTemplateColumns: '1fr 42px 58px 52px 34px' }}
+                          style={{ gridTemplateColumns: gridColsTabla }}
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 pr-0.5">
                             <button
                               type="button"
                               onClick={() =>
                                 esWarmup ? setWarmupActivoId(item.id) : setActivoId(item.id)
                               }
                               aria-pressed={esActivo}
-                              className={`block w-full cursor-pointer truncate text-left text-xs leading-tight ${
+                              className={`line-clamp-2 w-full cursor-pointer break-words text-left text-[13px] leading-snug ${
                                 esActivo
                                   ? 'font-bold text-ink'
                                   : 'font-medium text-muted hover:text-ink'
@@ -1137,10 +1307,8 @@ export function ClienteEntrenoPagina() {
                           </div>
 
                           <div
-                            className={`ex-cell-box sem-tabular flex h-8 items-center justify-center rounded-lg border text-xs font-semibold ${
-                              esActivo
-                                ? 'border-[#CFCDBB] bg-[#ECEAE0] text-ink'
-                                : 'border-line bg-paper text-ink'
+                            className={`ex-cell-box ex-cell-readonly sem-tabular flex h-8 items-center justify-center rounded-md px-1 text-xs font-medium ${
+                              esActivo ? 'bg-[#ECEAE0]/75 text-ink/85' : 'bg-paper/65 text-muted'
                             }`}
                           >
                             {item.sets}
@@ -1148,10 +1316,8 @@ export function ClienteEntrenoPagina() {
 
                           {esWarmup ? (
                             <div
-                              className={`ex-cell-box sem-tabular flex h-8 items-center justify-center rounded-lg border text-xs font-semibold ${
-                                esActivo
-                                  ? 'border-[#CFCDBB] bg-[#ECEAE0] text-ink'
-                                  : 'border-line bg-paper text-ink'
+                              className={`ex-cell-box ex-cell-readonly flex h-8 items-center justify-center rounded-md px-1 text-[11px] font-medium whitespace-nowrap ${
+                                esActivo ? 'bg-[#ECEAE0]/75 text-ink/85' : 'bg-paper/65 text-muted'
                               }`}
                             >
                               {idioma === 'en' ? 'Bodywt' : 'Libre'}
@@ -1164,10 +1330,10 @@ export function ClienteEntrenoPagina() {
                                 setPesoTemporal(pesoMostrado);
                               }}
                               aria-label={`${tf('cliente.entreno.pesoConfirmado')} #${indice + 1}: ${pesoMostrado} kg`}
-                              className={`ex-cell-box sem-tabular flex h-8 cursor-pointer items-center justify-center rounded-lg border text-xs font-semibold transition hover:border-ink/50 ${
+                              className={`ex-cell-box ex-cell-editable sem-tabular flex h-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] px-1 text-xs font-bold underline decoration-accent/55 decoration-dotted underline-offset-2 shadow-[0_1px_2px_rgba(37,37,32,0.08)] transition hover:border-accent ${
                                 esActivo
-                                  ? 'border-[#CFCDBB] bg-[#ECEAE0] text-ink'
-                                  : 'border-line bg-paper text-ink'
+                                  ? 'border-accent/55 bg-paper text-ink'
+                                  : 'border-ink/25 bg-surface text-ink'
                               }`}
                             >
                               {pesoMostrado > 0
@@ -1179,13 +1345,13 @@ export function ClienteEntrenoPagina() {
                           )}
 
                           <div
-                            className={`ex-cell-box sem-tabular flex h-8 items-center justify-center rounded-lg border text-xs font-semibold ${
-                              esActivo
-                                ? 'border-[#CFCDBB] bg-[#ECEAE0] text-ink'
-                                : 'border-line bg-paper text-ink'
+                            className={`ex-cell-box ex-cell-readonly sem-tabular flex h-8 items-center justify-center rounded-md px-1.5 font-medium whitespace-nowrap ${
+                              esRepesLargo ? 'text-[11px]' : 'text-xs'
+                            } ${
+                              esActivo ? 'bg-[#ECEAE0]/75 text-ink/85' : 'bg-paper/65 text-muted'
                             }`}
                           >
-                            {item.targetReps}
+                            {textoRepes}
                           </div>
 
                           <button

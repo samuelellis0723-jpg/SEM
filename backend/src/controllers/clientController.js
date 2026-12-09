@@ -28,13 +28,31 @@ function createClientController(
       }
     },
 
+    async rsvpEvent(req, res, next) {
+      try {
+        const result = await routineService.rsvpClientEvent({
+          auth: req.auth,
+          eventId: req.params.eventId,
+          reserved: req.body?.reserved ?? true,
+        });
+        res.status(200).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     async getTodayWorkout(req, res, next) {
       try {
         const daysAbsentOverride =
           req.query.daysAbsent !== undefined ? Number(req.query.daysAbsent) : undefined;
+        const routineDayId =
+          typeof req.query.routineDayId === 'string' && req.query.routineDayId.trim()
+            ? req.query.routineDayId.trim()
+            : undefined;
         const result = await routineService.getClientTodayWorkout({
           auth: req.auth,
           daysAbsentOverride,
+          routineDayId,
         });
         res.status(200).json({ dato: result });
       } catch (err) {

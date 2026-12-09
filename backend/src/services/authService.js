@@ -9,6 +9,9 @@ const {
   signAccessToken,
   signKioskToken,
   revokeKioskJti,
+  revokeAccessJti,
+  ACCESS_TOKEN_TTL_SECONDS,
+  KIOSK_TOKEN_TTL_SECONDS,
   KIOSK_SCOPE,
   KIOSK_ROLE,
   getTenantDbContext,
@@ -69,7 +72,8 @@ function createPgAuthRepository() {
       const pool = getPool();
       const { rows } = await pool.query(
         `SELECT id, email, password_hash, full_name, national_id, preferred_locale,
-                is_platform_super_admin, is_verified_trainer, is_active
+                is_platform_super_admin, is_verified_trainer, is_active,
+                COALESCE(token_version, 1) AS token_version
            FROM public.users
           WHERE email_normalized = lower(trim($1)) AND deleted_at IS NULL
           LIMIT 1`,
@@ -82,7 +86,8 @@ function createPgAuthRepository() {
       const pool = getPool();
       const { rows } = await pool.query(
         `SELECT id, email, password_hash, full_name, national_id, preferred_locale,
-                is_platform_super_admin, is_verified_trainer, is_active
+                is_platform_super_admin, is_verified_trainer, is_active,
+                COALESCE(token_version, 1) AS token_version
            FROM public.users
           WHERE id = $1 AND deleted_at IS NULL
           LIMIT 1`,
@@ -165,6 +170,161 @@ function createPgAuthRepository() {
           WHERE user_id = $1`,
         [userId]
       );
+    },
+
+    async insertRevokedToken({ jti, scope, userId = null, tenantId = null, expiresAt }) {
+      const pool = getPool();
+      await pool.query(
+        `INSERT INTO public.revoked_tokens (jti, scope, user_id, tenant_id, expires_at)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (jti) DO NOTHING`,
+        [jti, scope, userId, tenantId, expiresAt]
+      );
+    },
+
+    async bumpUserTokenVersion(userId) {
+      const pool = getPool();
+      await pool.query(
+        `UPDATE public.users SET token_version = COALESCE(token_version, 1) + 1 WHERE id = $1`,
+        [userId]
+      );
+    },
+
+    async insertPasswordResetToken({ userId, tokenHash, expiresAt, ipAddress, userAgent }) {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `INSERT INTO public.password_reset_tokens
+           (user_id, token_hash, expires_at, ip_address, user_agent)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, user_id, expires_at`,
+        [userId, tokenHash, expiresAt, ipAddress || null, userAgent || null]
+      );
+      return rows[0];
+    },
+
+    async consumePasswordResetToken({ tokenHash, newPasswordHash }) {
+      const pool = getPool();
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows: tokens } = await client.query(
+          `UPDATE public.password_reset_tokens
+              SET consumed_at = now()
+            WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > now()
+            RETURNING id, user_id`,
+          [tokenHash]
+        );
+        if (tokens.length === 0) {
+          await client.query('ROLLBACK');
+          return null;
+        }
+        const userId = tokens[0].user_id;
+        await client.query(
+          `UPDATE public.users
+              SET password_hash = $2,
+                  token_version = COALESCE(token_version, 1) + 1
+            WHERE id = $1 AND deleted_at IS NULL`,
+          [userId, newPasswordHash]
+        );
+        await client.query(
+          `UPDATE public.auth_refresh_tokens
+              SET revoked_at = COALESCE(revoked_at, now())
+            WHERE user_id = $1`,
+          [userId]
+        );
+        await client.query('COMMIT');
+        return { userId };
+      } catch (err) {
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          // ignore
+        }
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async recordLegalAcceptance({ userId, tenantId, documentType, documentVersion = '1.0', ipAddress, userAgent }) {
+      const pool = getPool();
+      await pool.query(
+        `INSERT INTO public.legal_acceptances
+           (user_id, tenant_id, document_type, document_version, ip_address, user_agent)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [userId, tenantId || null, documentType, documentVersion, ipAddress || null, userAgent || null]
+      );
+    },
+
+    async anonymizeAndDeleteAccount({ userId, tenantId, emailHash, reason, legalRetentionNote }) {
+      const pool = getPool();
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const anonEmail = `anon_${userId.slice(0, 8)}_${Date.now()}@deleted.sem.local`;
+        await client.query(
+          `UPDATE public.users
+              SET email = $2,
+                  full_name = 'Usuario Anonimizado',
+                  national_id = NULL,
+                  phone = NULL,
+                  avatar_storage_path = NULL,
+                  is_active = false,
+                  token_version = COALESCE(token_version, 1) + 1,
+                  deleted_at = now()
+            WHERE id = $1`,
+          [userId, anonEmail]
+        );
+        await client.query(
+          `UPDATE public.tenant_memberships SET status = 'removed' WHERE user_id = $1`,
+          [userId]
+        );
+        await client.query(
+          `UPDATE public.client_profiles
+              SET national_id = NULL,
+                  biometric_template_ref = NULL,
+                  primary_goal = NULL,
+                  deleted_at = now()
+            WHERE user_id = $1`,
+          [userId]
+        );
+        await client.query(
+          `UPDATE public.auth_refresh_tokens
+              SET revoked_at = COALESCE(revoked_at, now())
+            WHERE user_id = $1`,
+          [userId]
+        );
+        const { rows } = await client.query(
+          `INSERT INTO public.data_deletion_requests
+             (user_id, tenant_id, email_hash, status, reason, legal_retention_note, notification_sent, processed_at)
+           VALUES ($1, $2, $3, 'completed', $4, $5, true, now())
+           RETURNING id, status, legal_retention_note, requested_at, processed_at`,
+          [userId, tenantId || null, emailHash, reason || null, legalRetentionNote]
+        );
+        await client.query('COMMIT');
+        return rows[0];
+      } catch (err) {
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          // ignore
+        }
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async updateUserPreferences(userId, { preferredLocale }) {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `UPDATE public.users
+            SET preferred_locale = COALESCE($2, preferred_locale)
+          WHERE id = $1 AND deleted_at IS NULL
+          RETURNING id, preferred_locale`,
+        [userId, preferredLocale || null]
+      );
+      return rows[0] || null;
     },
 
     async createInviteToken(ctx, { tenantId, branchId, targetUserId, createdByUserId, targetEmail, targetRole, tokenHash, expiresAt }) {
@@ -328,6 +488,7 @@ function createAuthService({
         role,
         workspaceType: activeWorkspace ? activeWorkspace.tenantType : isSuperAdmin ? 'platform' : null,
         scope: 'user',
+        tokenVersion: Number(user.token_version ?? 1),
         isSuperAdmin: Boolean(user.is_platform_super_admin) && role === 'platform_super_admin',
       },
       { config }
@@ -499,6 +660,9 @@ function createAuthService({
   async function logout({ refreshToken, auth, allDevices = false }) {
     if (allDevices && auth?.userId) {
       await repo.revokeAllUserRefreshTokens(auth.userId);
+      if (typeof repo.bumpUserTokenVersion === 'function') {
+        await repo.bumpUserTokenVersion(auth.userId);
+      }
     }
     if (refreshToken) {
       const stored = await repo.findRefreshTokenByHash(hashOpaqueToken(refreshToken));
@@ -506,8 +670,22 @@ function createAuthService({
         await repo.revokeRefreshFamily(stored.family_id);
       }
     }
-    if (auth?.scope === KIOSK_SCOPE && auth?.jti) {
-      revokeKioskJti(auth.jti);
+    if (auth?.jti) {
+      if (auth.scope === KIOSK_SCOPE) {
+        revokeKioskJti(auth.jti);
+      } else {
+        revokeAccessJti(auth.jti);
+      }
+      if (typeof repo.insertRevokedToken === 'function') {
+        const ttlSec = auth.scope === KIOSK_SCOPE ? KIOSK_TOKEN_TTL_SECONDS : ACCESS_TOKEN_TTL_SECONDS;
+        await repo.insertRevokedToken({
+          jti: auth.jti,
+          scope: auth.scope === KIOSK_SCOPE ? KIOSK_SCOPE : 'user',
+          userId: auth.scope === KIOSK_SCOPE ? null : auth.userId || null,
+          tenantId: auth.tenantId || null,
+          expiresAt: new Date(Date.now() + ttlSec * 1000).toISOString(),
+        });
+      }
     }
     return { loggedOut: true };
   }
@@ -636,7 +814,7 @@ function createAuthService({
     });
 
     const baseFrontend = (config.FRONTEND_ORIGINS && config.FRONTEND_ORIGINS[0]) || 'http://localhost:5173';
-    const activationUrl = `${baseFrontend.replace(/\/$/, '')}/activate/${inviteToken.token}`;
+    const activationUrl = `${baseFrontend.replace(/\/$/, '')}/activar/${inviteToken.token}`;
     const whatsappShareText = buildWhatsappShareText({
       fullName,
       tenantName: tenant.name,
@@ -663,7 +841,62 @@ function createAuthService({
     };
   }
 
-  async function activateInvite({ token, password, fullName, ipAddress, userAgent }) {
+  async function getInviteDetails({ token }) {
+    const formatCheck = qrTokens.verifyPwaInviteTokenFormat(token);
+    if (!formatCheck.valid) {
+      throw new ErrorAplicacion({
+        statusCode: 422,
+        codigo:
+          formatCheck.code === qrTokens.QR_ERROR_CODES.QR_TYPE_MISMATCH
+            ? qrTokens.QR_ERROR_CODES.QR_TYPE_MISMATCH
+            : ERROR_CODES.QR_EXPIRADO_O_INVALIDO,
+        mensaje: formatCheck.reason,
+      });
+    }
+
+    const invite = await repo.findInviteByHash(formatCheck.tokenHash);
+    if (!invite) {
+      throw new ErrorAplicacion({
+        statusCode: 404,
+        codigo: ERROR_CODES.NO_ENCONTRADO,
+        mensaje: 'Invitación de acceso a la PWA no encontrada.',
+      });
+    }
+
+    if (invite.consumed_at) {
+      throw new ErrorAplicacion({
+        statusCode: 409,
+        codigo: ERROR_CODES.CONFLICTO_ESTADO,
+        mensaje: 'Este enlace de activación ya fue utilizado.',
+      });
+    }
+
+    if (new Date(invite.expires_at).getTime() <= Date.now()) {
+      throw new ErrorAplicacion({
+        statusCode: 422,
+        codigo: ERROR_CODES.QR_EXPIRADO_O_INVALIDO,
+        mensaje: 'El QR de Acceso a la PWA ha expirado (TTL 48 h).',
+      });
+    }
+
+    return {
+      tenantName: invite.tenant_name || 'SEM',
+      tenantSlug: invite.tenant_slug || null,
+      targetRole: invite.target_role,
+      expiresAt: invite.expires_at,
+      existingAccountMerge: false,
+    };
+  }
+
+  async function activateInvite({
+    token,
+    password,
+    fullName,
+    acceptTerms = false,
+    acceptPrivacy = false,
+    ipAddress,
+    userAgent,
+  }) {
     const formatCheck = qrTokens.verifyPwaInviteTokenFormat(token);
     if (!formatCheck.valid) {
       throw new ErrorAplicacion({
@@ -718,6 +951,29 @@ function createAuthService({
         codigo: ERROR_CODES.CONFLICTO_ESTADO,
         mensaje: 'El token de invitación ya fue consumido o expiró.',
       });
+    }
+
+    if (typeof repo.recordLegalAcceptance === 'function' && (acceptTerms || acceptPrivacy)) {
+      if (acceptTerms) {
+        await repo.recordLegalAcceptance({
+          userId: activatedUser.id,
+          tenantId: invite.tenant_id,
+          documentType: 'terms_of_service',
+          documentVersion: '1.0',
+          ipAddress,
+          userAgent,
+        });
+      }
+      if (acceptPrivacy || acceptTerms) {
+        await repo.recordLegalAcceptance({
+          userId: activatedUser.id,
+          tenantId: invite.tenant_id,
+          documentType: 'privacy_policy',
+          documentVersion: '1.0',
+          ipAddress,
+          userAgent,
+        });
+      }
     }
 
     const rawWorkspaces = await repo.listUserWorkspaces(activatedUser.id);
@@ -871,9 +1127,179 @@ function createAuthService({
 
   async function lockKiosk({ auth }) {
     revokeKioskJti(auth.jti);
+    if (auth?.jti && typeof repo.insertRevokedToken === 'function') {
+      await repo.insertRevokedToken({
+        jti: auth.jti,
+        scope: KIOSK_SCOPE,
+        userId: null,
+        tenantId: auth.tenantId || null,
+        expiresAt: new Date(Date.now() + KIOSK_TOKEN_TTL_SECONDS * 1000).toISOString(),
+      });
+    }
     return {
       locked: true,
       branchId: auth.branchId,
+    };
+  }
+
+  async function requestPasswordReset({ email, ipAddress, userAgent }) {
+    const normalized = String(email || '').trim().toLowerCase();
+    const user = await repo.findUserByEmail(normalized);
+
+    // Respuesta neutra: jamás revelar si un correo existe en el sistema.
+    if (!user || !user.is_active) {
+      return {
+        requested: true,
+        mensaje: 'Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña.',
+      };
+    }
+
+    const rawToken = `sem_pr_${crypto.randomBytes(32).toString('base64url')}`;
+    const tokenHash = hashOpaqueToken(rawToken);
+    const expiresMinutes = 30;
+    const expiresAt = new Date(Date.now() + expiresMinutes * 60 * 1000).toISOString();
+
+    if (typeof repo.insertPasswordResetToken === 'function') {
+      await repo.insertPasswordResetToken({
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+        ipAddress,
+        userAgent,
+      });
+    }
+
+    const baseFrontend = (config.FRONTEND_ORIGINS && config.FRONTEND_ORIGINS[0]) || 'http://localhost:5173';
+    const resetUrl = `${baseFrontend.replace(/\/$/, '')}/restablecer-contrasena/${rawToken}`;
+
+    await emailService.sendPasswordResetEmail({
+      to: user.email,
+      fullName: user.full_name,
+      resetUrl,
+      expiresMinutes,
+      locale: user.preferred_locale || 'es',
+    });
+
+    return {
+      requested: true,
+      mensaje: 'Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña.',
+    };
+  }
+
+  async function resetPassword({ token, newPassword }) {
+    const tokenHash = hashOpaqueToken(token);
+    const newPasswordHash = await bcrypt.hash(newPassword, bcryptRounds);
+
+    if (typeof repo.consumePasswordResetToken !== 'function') {
+      throw new ErrorAplicacion({
+        statusCode: 500,
+        codigo: ERROR_CODES.ERROR_INTERNO,
+        mensaje: 'Repositorio de recuperación no disponible.',
+      });
+    }
+
+    const consumed = await repo.consumePasswordResetToken({ tokenHash, newPasswordHash });
+    if (!consumed) {
+      throw new ErrorAplicacion({
+        statusCode: 422,
+        codigo: ERROR_CODES.TOKEN_EXPIRADO,
+        mensaje: 'El enlace de recuperación es inválido o ha expirado.',
+      });
+    }
+
+    return { reset: true };
+  }
+
+  async function deleteAccount({ auth, password, reason }) {
+    if (!auth?.userId || auth.scope === KIOSK_SCOPE) {
+      throw new ErrorAplicacion({
+        statusCode: 403,
+        codigo: ERROR_CODES.SIN_PERMISO,
+        mensaje: 'Solo un usuario autenticado puede solicitar la baja de su cuenta.',
+      });
+    }
+
+    const user = await repo.findUserById(auth.userId);
+    if (!user || !user.is_active) {
+      throw new ErrorAplicacion({
+        statusCode: 404,
+        codigo: ERROR_CODES.NO_ENCONTRADO,
+        mensaje: 'Cuenta no encontrada o ya dada de baja.',
+      });
+    }
+
+    const passwordMatches = await bcrypt.compare(String(password || ''), user.password_hash);
+    if (!passwordMatches) {
+      throw new ErrorAplicacion({
+        statusCode: 401,
+        codigo: ERROR_CODES.NO_AUTENTICADO,
+        mensaje: 'Contraseña incorrecta. Confirma tu identidad para proceder con la baja.',
+      });
+    }
+
+    const legalRetentionNote =
+      'Se conservan únicamente los registros de pagos emitidos (memberships_payments) sin datos personales identificativos por obligación contable y tributaria vigente en Costa Rica (Ley N.° 8968 y Código de Normas y Procedimientos Tributarios).';
+
+    const emailHash = hashOpaqueToken(user.email);
+    const record =
+      typeof repo.anonymizeAndDeleteAccount === 'function'
+        ? await repo.anonymizeAndDeleteAccount({
+            userId: user.id,
+            tenantId: auth.tenantId || null,
+            emailHash,
+            reason: reason || null,
+            legalRetentionNote,
+          })
+        : {
+            id: crypto.randomUUID(),
+            status: 'completed',
+            legal_retention_note: legalRetentionNote,
+            processed_at: new Date().toISOString(),
+          };
+
+    if (auth.jti) {
+      revokeAccessJti(auth.jti);
+      if (typeof repo.insertRevokedToken === 'function') {
+        await repo.insertRevokedToken({
+          jti: auth.jti,
+          scope: 'user',
+          userId: user.id,
+          tenantId: auth.tenantId || null,
+          expiresAt: new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000).toISOString(),
+        });
+      }
+    }
+
+    const emailDispatch = await emailService.sendAccountDeletionEmail({
+      to: user.email,
+      fullName: user.full_name,
+      legalRetentionNote,
+      locale: user.preferred_locale || 'es',
+    });
+
+    return {
+      deleted: true,
+      requestId: record.id,
+      status: record.status || 'completed',
+      legalRetentionNote,
+      emailDispatch,
+    };
+  }
+
+  async function updatePreferences({ auth, preferredLocale }) {
+    if (!auth?.userId || auth.scope === KIOSK_SCOPE) {
+      throw new ErrorAplicacion({
+        statusCode: 403,
+        codigo: ERROR_CODES.SIN_PERMISO,
+        mensaje: 'No permitido para sesiones de kiosco.',
+      });
+    }
+    if (typeof repo.updateUserPreferences !== 'function') {
+      return { preferredLocale: preferredLocale || 'es' };
+    }
+    const updated = await repo.updateUserPreferences(auth.userId, { preferredLocale });
+    return {
+      preferredLocale: updated?.preferred_locale || preferredLocale || 'es',
     };
   }
 
@@ -884,9 +1310,14 @@ function createAuthService({
     getMe,
     switchWorkspace,
     createInvite,
+    getInviteDetails,
     activateInvite,
     unlockKiosk,
     lockKiosk,
+    requestPasswordReset,
+    resetPassword,
+    deleteAccount,
+    updatePreferences,
     kioskPinLimiter,
   };
 }

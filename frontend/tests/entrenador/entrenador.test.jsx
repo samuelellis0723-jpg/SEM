@@ -4,6 +4,7 @@ import { axe, toHaveNoViolations } from 'jest-axe';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { I18nProveedor } from '../../src/contextos/I18nContexto.jsx';
 import { OfflineProveedor } from '../../src/contextos/OfflineContexto.jsx';
+import { SesionProveedor } from '../../src/contextos/SesionContexto.jsx';
 import {
   ModalQrPwaCliente,
   generarCredencialesPwaCliente,
@@ -202,7 +203,7 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
 
     // Accionar Voy yo / Hecho / Micro-Seal sobre el llamado simulado NO dispara HTTP (evita 422)
     await user.click(screen.getAllByRole('button', { name: /Voy yo/i })[1]);
-    expect(screen.getByText('claimed')).toBeInTheDocument();
+    expect(screen.getByText('● En camino')).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: /^Hecho$/i })[1]);
     expect(await screen.findByText(/Consulta cerrada ·/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /✓ Técnica dominada/i }));
@@ -210,14 +211,14 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
       global.fetch.mock.calls.some(([u]) => String(u).includes('/sim-')),
     ).toBe(false);
 
-    // Voy yo -> claimed, luego Hecho -> Micro-Seal sobre UUID real sí llama al backend
+    // Voy yo -> ● En camino, luego Hecho -> Micro-Seal sobre UUID real sí llama al backend
     await user.click(screen.getAllByRole('button', { name: /Voy yo/i })[0]);
     await waitFor(() => {
       expect(
         global.fetch.mock.calls.some(([u, o]) => String(u).includes(`/${callUuid}/claim`) && o?.method === 'POST'),
       ).toBe(true);
     });
-    expect(screen.getByText('claimed')).toBeInTheDocument();
+    expect(screen.getByText('● En camino')).toBeInTheDocument();
 
     await user.click(screen.getAllByRole('button', { name: /^Hecho$/i })[0]);
     expect(await screen.findByText(/Consulta cerrada ·/i)).toBeInTheDocument();
@@ -241,7 +242,7 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
   test('Prescripción de Ejercicios inicia por defecto sin switcher superior, abre Estudio Táctil al tocar mesociclo, Copiloto IA respeta candado 🔒, PATCH, aprobar y ← Volver', async () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation((url, opciones) => {
-      if (String(url).includes('/copilot/stream') && opciones?.method === 'POST') {
+      if (String(url).includes('/api/v1/ai/copilot/chat') && opciones?.method === 'POST') {
         return crearRespuestaJson({
           dato: { summary: 'Ajuste sugerido respetando ex-prensa-45 bloqueado.' },
         });
@@ -342,7 +343,7 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
 
     await waitFor(() => {
       const llamadaCopiloto = global.fetch.mock.calls.find(([u]) =>
-        String(u).includes('/copilot/stream'),
+        String(u).includes('/api/v1/ai/copilot/chat'),
       );
       expect(llamadaCopiloto).toBeTruthy();
       const cuerpo = JSON.parse(llamadaCopiloto[1].body);
@@ -487,7 +488,7 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
           ],
         });
       }
-      if (String(url).includes('/api/v1/ai/routines/generate') && opciones.method === 'POST') {
+      if (String(url).includes('/api/v1/ai/routines/readapt') && opciones.method === 'POST') {
         return crearRespuestaJson(
           {
             dato: {
@@ -550,7 +551,10 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
     expect(await screen.findByText(/Pago manual registrado correctamente/i)).toBeInTheDocument();
     await user.selectOptions(selectClientePago, 'cli-ind-2');
     await user.click(screen.getByRole('button', { name: /Registrar pago manual/i }));
-    expect(global.fetch.mock.calls.length).toBe(callsAntesPagos);
+    const llamadasDurantePagos = global.fetch.mock.calls
+      .slice(callsAntesPagos)
+      .filter(([u]) => !String(u).includes('/api/v1/public/exchange-rate'));
+    expect(llamadasDurantePagos).toHaveLength(0);
 
     const axePagos = await axe(pagosContainer);
     expect(axePagos).toHaveNoViolations();
@@ -1362,5 +1366,536 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
 
     const enlaceLogin = screen.getByRole('link', { name: credsLogin.inviteUrl });
     expect(enlaceLogin).toHaveAttribute('href', credsLogin.inviteUrl);
+  });
+
+  test('Estudio de Rutina inserta UUID real al crear ejercicio propio (+ Crear propio) y resuelve UUIDs de BD en + Generar antes de PATCH', async () => {
+    const user = userEvent.setup();
+    const clienteUuid = '11111111-1111-4111-8111-111111111111';
+    const mesoUuid = '22222222-2222-4222-8222-222222222222';
+    const semanaUuid = '33333333-3333-4333-8333-333333333333';
+    const diaUuid = '44444444-4444-4444-8444-444444444444';
+    const privadoUuid = '77777777-7777-4777-8777-777777777777';
+    const catGobletUuid = '88888888-8888-4888-8888-888888888881';
+    const catSquatUuid = '88888888-8888-4888-8888-888888888882';
+    const catPressUuid = '88888888-8888-4888-8888-888888888883';
+    const catRemoUuid = '88888888-8888-4888-8888-888888888884';
+    const catFaceUuid = '88888888-8888-4888-8888-888888888885';
+
+    global.fetch.mockImplementation((url, opciones = {}) => {
+      const u = String(url);
+      if (u.includes('/api/v1/trainer/clients/') && u.includes('/profile')) {
+        return crearRespuestaJson({
+          dato: {
+            client: { id: clienteUuid, fullName: 'Laura Méndez' },
+            mesocycles: [{ id: mesoUuid, title: 'Mesociclo Real', status: 'draft' }],
+          },
+        });
+      }
+      if (u.includes(`/api/v1/trainer/mesocycles/${mesoUuid}/days/${diaUuid}`) && opciones.method === 'PATCH') {
+        return crearRespuestaJson({ dato: { ok: true } });
+      }
+      if (u.includes(`/api/v1/trainer/mesocycles/${mesoUuid}`)) {
+        return crearRespuestaJson({
+          dato: {
+            id: mesoUuid,
+            title: 'Mesociclo Real',
+            approvalStatus: 'draft',
+            weeks: [
+              {
+                id: semanaUuid,
+                weekNumber: 1,
+                days: [{ id: diaUuid, dayIndex: 1, title: 'Día 1 · Prueba UUID', exercises: [] }],
+              },
+            ],
+          },
+        });
+      }
+      if (u.includes('/api/v1/exercises')) {
+        return crearRespuestaJson({
+          datos: [
+            { id: catSquatUuid, slug: 'barbell-back-squat', nameEs: 'Sentadilla trasera con barra', primaryMuscleGroup: 'quadriceps' },
+            { id: catGobletUuid, slug: 'goblet-squat-heel-elevated', nameEs: 'Sentadilla Goblet con talones elevados', primaryMuscleGroup: 'quadriceps' },
+            { id: catPressUuid, slug: 'dumbbell-incline-bench-press', nameEs: 'Press inclinado con mancuernas', primaryMuscleGroup: 'chest' },
+            { id: catRemoUuid, slug: 'chest-supported-row-machine', nameEs: 'Remo con pecho apoyado en máquina', primaryMuscleGroup: 'back' },
+            { id: catFaceUuid, slug: 'cable-face-pull', nameEs: 'Jalón a la cara en polea (Face Pull)', primaryMuscleGroup: 'shoulders' },
+          ],
+        });
+      }
+      if (u.includes('/api/v1/trainer/exercises/private') && opciones.method === 'POST') {
+        return crearRespuestaJson(
+          {
+            dato: {
+              exercise: {
+                id: privadoUuid,
+                scope: 'trainer_private',
+                name_es: 'Remo Landmine Unilateral',
+                primary_muscle_group: 'Dorsal',
+              },
+              visibility: 'private_only',
+            },
+          },
+          201,
+        );
+      }
+      if (u.includes('/api/v1/trainer/clients')) {
+        return crearRespuestaJson({ dato: { items: [{ id: clienteUuid, fullName: 'Laura Méndez' }] } });
+      }
+      return crearRespuestaJson({ dato: {} });
+    });
+
+    render(
+      <I18nProveedor idiomaInicial="es">
+        <MemoryRouter initialEntries={[`/entrenador/estudio-rutina/${clienteUuid}?vista=estudio`]}>
+          <Routes>
+            <Route path="/entrenador/estudio-rutina/:clienteId" element={<EntrenadorEstudioRutinaPagina />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nProveedor>,
+    );
+
+    expect(await screen.findByRole('heading', { level: 2, name: /Día 1 · Prueba UUID/i })).toBeInTheDocument();
+
+    // 1. + Generar resuelve UUIDs reales del catálogo en BD
+    await user.click(screen.getByRole('button', { name: /\+ Generar/i }));
+    expect(await screen.findByText(/Press inclinado con mancuernas/i)).toBeInTheDocument();
+
+    // 2. + Crear propio inserta el UUID devuelto en dato.exercise.id
+    await user.click(screen.getByRole('button', { name: /\+ Añadir ejercicio/i }));
+    await user.click(screen.getByRole('button', { name: /\+ Crear propio/i }));
+    await user.type(screen.getByLabelText(/Nombre del ejercicio/i), 'Remo Landmine Unilateral');
+    await user.click(screen.getByRole('button', { name: /✓ Crear para mí y añadir/i }));
+
+    expect(await screen.findByText('Remo Landmine Unilateral')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Guardar cambios del día/i }));
+
+    await waitFor(() => {
+      const patchCall = global.fetch.mock.calls.find(
+        ([u, opts]) => String(u).includes(`/days/${diaUuid}`) && opts?.method === 'PATCH',
+      );
+      expect(patchCall).toBeTruthy();
+      const body = JSON.parse(patchCall[1].body);
+      expect(body.exercises.length).toBe(5);
+      for (const ex of body.exercises) {
+        expect(ex.exerciseId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+      }
+      expect(body.exercises.some((ex) => ex.exerciseId === privadoUuid)).toBe(true);
+      expect(body.exercises.some((ex) => ex.exerciseId === catPressUuid)).toBe(true);
+    });
+  }, 15000);
+
+  test('Estudio de Rutina bloquea PATCH preventivamente si algún ejercicio carece de UUID válido', async () => {
+    const user = userEvent.setup();
+    const clienteUuid = '11111111-1111-4111-8111-111111111111';
+    const mesoUuid = '22222222-2222-4222-8222-222222222222';
+    const semanaUuid = '33333333-3333-4333-8333-333333333333';
+    const diaUuid = '44444444-4444-4444-8444-444444444444';
+
+    global.fetch.mockImplementation((url) => {
+      const u = String(url);
+      if (u.includes('/api/v1/trainer/clients/') && u.includes('/profile')) {
+        return crearRespuestaJson({
+          dato: {
+            client: { id: clienteUuid, fullName: 'Laura Méndez' },
+            mesocycles: [{ id: mesoUuid, title: 'Mesociclo Sin Catalogo', status: 'draft' }],
+          },
+        });
+      }
+      if (u.includes(`/api/v1/trainer/mesocycles/${mesoUuid}`)) {
+        return crearRespuestaJson({
+          dato: {
+            id: mesoUuid,
+            title: 'Mesociclo Sin Catalogo',
+            approvalStatus: 'draft',
+            weeks: [
+              {
+                id: semanaUuid,
+                weekNumber: 1,
+                days: [{ id: diaUuid, dayIndex: 1, title: 'Día 1 · Validación', exercises: [] }],
+              },
+            ],
+          },
+        });
+      }
+      if (u.includes('/api/v1/exercises')) {
+        return crearRespuestaJson({ datos: [] });
+      }
+      if (u.includes('/api/v1/trainer/clients')) {
+        return crearRespuestaJson({ dato: { items: [{ id: clienteUuid, fullName: 'Laura Méndez' }] } });
+      }
+      return crearRespuestaJson({ dato: {} });
+    });
+
+    render(
+      <I18nProveedor idiomaInicial="es">
+        <MemoryRouter initialEntries={[`/entrenador/estudio-rutina/${clienteUuid}?vista=estudio`]}>
+          <Routes>
+            <Route path="/entrenador/estudio-rutina/:clienteId" element={<EntrenadorEstudioRutinaPagina />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nProveedor>,
+    );
+
+    expect(await screen.findByRole('heading', { level: 2, name: /Día 1 · Validación/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /\+ Generar/i }));
+    await user.click(screen.getByRole('button', { name: /Guardar cambios del día/i }));
+
+    expect(await screen.findByText(/no tiene un UUID válido del catálogo/i)).toBeInTheDocument();
+    expect(
+      global.fetch.mock.calls.some(([u, opts]) => String(u).includes('/days/') && opts?.method === 'PATCH'),
+    ).toBe(false);
+  });
+
+  test('Modal Escanear QR de cliente registra check-in válido con Simular QR Verde y NO muestra toast de éxito si API responde 422', async () => {
+    const user = userEvent.setup();
+    const clienteUuid = '11111111-1111-4111-8111-111111111111';
+    const branchUuid = '22222222-2222-4222-8222-222222222222';
+    let enSala = [];
+
+    global.fetch.mockImplementation((url, opciones = {}) => {
+      const u = String(url);
+      if (u.includes('/api/v1/trainer/queue')) {
+        return crearRespuestaJson({ dato: { items: [] } });
+      }
+      if (u.includes('/api/v1/trainer/appointments')) {
+        return crearRespuestaJson({ dato: { items: [] } });
+      }
+      if (u.includes('/api/v1/trainer/floor/live')) {
+        return crearRespuestaJson({ dato: { activeInFloor: enSala } });
+      }
+      if (u.includes('/api/v1/trainer/clients')) {
+        return crearRespuestaJson({
+          dato: {
+            items: [
+              {
+                id: clienteUuid,
+                fullName: 'Cliente Activo Demo',
+                nationalId: '1-1000-0011',
+                paymentStatus: 'paid',
+                appState: 'active',
+              },
+            ],
+          },
+        });
+      }
+      if (u.includes('/api/v1/reception/check-in') && opciones.method === 'POST') {
+        const body = JSON.parse(opciones.body);
+        if (body.method === 'qr_hmac' && body.qrToken === 'QR-INVALIDO-999') {
+          return crearRespuestaJson(
+            { error: { codigo: 'QR_EXPIRADO_O_INVALIDO', mensaje: 'Formato de QR de entrada inválido.' } },
+            422,
+          );
+        }
+        enSala = [
+          {
+            id: 'att-1',
+            clientProfileId: clienteUuid,
+            clientName: 'Cliente Activo Demo',
+            checkedInAt: new Date().toISOString(),
+          },
+        ];
+        return crearRespuestaJson({
+          dato: {
+            attendanceId: 'att-1',
+            entryGranted: true,
+            checkInMethod: body.method,
+            memberSummary: { clientProfileId: clienteUuid, fullName: 'Cliente Activo Demo' },
+            paymentSemaphore: 'green',
+          },
+        });
+      }
+      return crearRespuestaJson({ dato: { ok: true } });
+    });
+
+    render(
+      <I18nProveedor idiomaInicial="es">
+        <OfflineProveedor>
+          <MemoryRouter initialEntries={['/entrenador/hoy']}>
+            <Routes>
+              <Route path="/entrenador" element={<EntrenadorLayout modoInicial="piso" />}>
+                <Route path="hoy" element={<EntrenadorHoyPagina />} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </OfflineProveedor>
+      </I18nProveedor>,
+    );
+
+    // 1. Error 422 en QR manual: NO muestra toast de éxito y sí el mensaje real de la API
+    await user.click(screen.getByRole('button', { name: /Escanear QR de cliente/i }));
+    await user.type(
+      screen.getByRole('textbox', { name: /Código QR de entrada manual/i }),
+      'QR-INVALIDO-999',
+    );
+    await user.click(screen.getByRole('button', { name: /Validar QR/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Formato de QR de entrada inválido.');
+    expect(screen.queryByText(/Asistencia QR registrada/i)).not.toBeInTheDocument();
+
+    // 2. Simular QR Verde: envía check-in válido y agrega cliente a lista Entrenando
+    await user.click(screen.getByRole('button', { name: /Simular QR Verde/i }));
+
+    await waitFor(() => {
+      const checkInCall = global.fetch.mock.calls.find(
+        ([u, opts]) =>
+          String(u).includes('/api/v1/reception/check-in') &&
+          opts?.method === 'POST' &&
+          JSON.parse(opts.body).method === 'trainer_scanner',
+      );
+      expect(checkInCall).toBeTruthy();
+      expect(JSON.parse(checkInCall[1].body)).toEqual({
+        method: 'trainer_scanner',
+        clientProfileId: clienteUuid,
+      });
+    });
+
+    expect(await screen.findByText('Cliente Activo Demo')).toBeInTheDocument();
+  });
+
+  test('Estudio de Rutina muestra skeleton sin flashear mock mientras carga y limpia error, estado sucio y Copiloto IA al cambiar de cliente', async () => {
+    const user = userEvent.setup();
+    const cli1Uuid = '11111111-1111-4111-8111-111111111111';
+    const cli2Uuid = '22222222-2222-4222-8222-222222222222';
+    const meso1Uuid = '33333333-3333-4333-8333-333333333333';
+    const meso2Uuid = '44444444-4444-4444-8444-444444444444';
+    const day1Uuid = '55555555-5555-4555-8555-555555555555';
+    const day2Uuid = '66666666-6666-4666-8666-666666666666';
+
+    let resolverClientes;
+    const promesaClientes = new Promise((resolve) => {
+      resolverClientes = resolve;
+    });
+
+    global.fetch.mockImplementation((url, opciones = {}) => {
+      const u = String(url);
+      if (u.includes('/api/v1/trainer/clients') && !u.includes('/profile')) {
+        return promesaClientes;
+      }
+      if (u.includes(`/clients/${cli1Uuid}/profile`)) {
+        return crearRespuestaJson({
+          dato: {
+            client: { id: cli1Uuid, fullName: 'Ana Herrera', primaryGoal: 'Fuerza' },
+            mesocycles: [{ id: meso1Uuid, title: 'Meso Real Ana', phase: 'strength' }],
+          },
+        });
+      }
+      if (u.includes(`/clients/${cli2Uuid}/profile`)) {
+        return crearRespuestaJson({
+          dato: {
+            client: { id: cli2Uuid, fullName: 'Bruno Rojas', primaryGoal: 'Movilidad' },
+            mesocycles: [{ id: meso2Uuid, title: 'Meso Real Bruno', phase: 'adaptation' }],
+          },
+        });
+      }
+      if (u.includes('/days/') && opciones.method === 'PATCH') {
+        return crearRespuestaJson({ error: { mensaje: 'Revisa los campos enviados.' } }, 422);
+      }
+      if (u.includes(`/mesocycles/${meso1Uuid}`)) {
+        return crearRespuestaJson({
+          dato: {
+            id: meso1Uuid,
+            title: 'Meso Real Ana',
+            phase: 'strength',
+            weeks: [
+              {
+                id: 'w-1',
+                weekNumber: 1,
+                days: [
+                  {
+                    id: day1Uuid,
+                    label: 'Día 1',
+                    exercises: [
+                      {
+                        id: 're-a',
+                        exerciseId: '77777777-7777-4777-8777-777777777777',
+                        nameEs: 'Sentadilla frontal real',
+                        sets: 4,
+                        reps: '6',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        });
+      }
+      if (u.includes(`/mesocycles/${meso2Uuid}`)) {
+        return crearRespuestaJson({
+          dato: {
+            id: meso2Uuid,
+            title: 'Meso Real Bruno',
+            phase: 'adaptation',
+            weeks: [
+              {
+                id: 'w-2',
+                weekNumber: 1,
+                days: [
+                  {
+                    id: day2Uuid,
+                    label: 'Día 1',
+                    exercises: [
+                      {
+                        id: 're-b',
+                        exerciseId: '88888888-8888-4888-8888-888888888888',
+                        nameEs: 'Remo en máquina real',
+                        sets: 3,
+                        reps: '12',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        });
+      }
+      if (u.includes('/api/v1/exercises')) {
+        return crearRespuestaJson({
+          datos: [
+            { id: '99999999-9999-4999-8999-999999999901', nameEs: 'Press militar con mancuernas', primaryMuscle: 'Hombro' },
+            { id: '99999999-9999-4999-8999-999999999902', nameEs: 'Press inclinado con mancuernas', primaryMuscle: 'Pectoral' },
+            { id: '99999999-9999-4999-8999-999999999903', nameEs: 'Fondos en paralelas asistidos', primaryMuscle: 'Pectoral' },
+            { id: '99999999-9999-4999-8999-999999999904', nameEs: 'Elevaciones laterales en polea', primaryMuscle: 'Hombro' },
+            { id: '99999999-9999-4999-8999-999999999905', nameEs: 'Extensión de tríceps en polea', primaryMuscle: 'Tríceps' },
+            { id: '99999999-9999-4999-8999-999999999906', nameEs: 'Press de pecho en máquina', primaryMuscle: 'Pectoral' },
+          ],
+        });
+      }
+      return crearRespuestaJson({ dato: { ok: true } });
+    });
+
+    render(
+      <I18nProveedor idiomaInicial="es">
+        <MemoryRouter initialEntries={[`/entrenador/estudio-rutina/${cli1Uuid}?vista=estudio`]}>
+          <Routes>
+            <Route
+              path="/entrenador/estudio-rutina/:clienteId"
+              element={<EntrenadorEstudioRutinaPagina />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </I18nProveedor>,
+    );
+
+    // Mientras carga, renderiza skeleton limpio sin mostrar textos mock
+    expect(screen.getByTestId('estudio-rutina-skeleton')).toBeInTheDocument();
+    expect(screen.queryByText(/MESOCICLO 1 — Hipertrofia Controlada/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Prensa inclinada 45°/i)).not.toBeInTheDocument();
+
+    resolverClientes({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: () =>
+        Promise.resolve({
+          dato: {
+            items: [
+              { id: cli1Uuid, fullName: 'Ana Herrera' },
+              { id: cli2Uuid, fullName: 'Bruno Rojas' },
+            ],
+          },
+        }),
+    });
+
+    expect(await screen.findByText('Sentadilla frontal real')).toBeInTheDocument();
+
+    // Generar estado sucio, consulta al Copiloto IA y error 422 en PATCH
+    await user.click(screen.getByRole('button', { name: /Subir a 6 ejercicios y bajar a 8 repes/i }));
+    expect(screen.getByTestId('estudio-dia-sucio')).toBeInTheDocument();
+    const logCopiloto = screen.getByRole('log', { name: /Historial del Copiloto IA/i });
+    expect(within(logCopiloto).getByText(/Subir a 6 ejercicios y bajar a 8 repes/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Guardar cambios del día/i }));
+    expect(await screen.findByText('Revisa los campos enviados.')).toBeInTheDocument();
+
+    // Cambiar de cliente limpia banner de error, estado sucio y chat del Copiloto IA inmediatamente
+    await user.selectOptions(screen.getByLabelText(/Cliente seleccionado/i), cli2Uuid);
+    expect(await screen.findByText('Remo en máquina real')).toBeInTheDocument();
+    expect(screen.queryByText('Revisa los campos enviados.')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('estudio-dia-sucio')).not.toBeInTheDocument();
+    const logCopilotoNuevo = screen.getByRole('log', { name: /Historial del Copiloto IA/i });
+    expect(within(logCopilotoNuevo).queryByText(/Subir a 6 ejercicios y bajar a 8 repes/i)).not.toBeInTheDocument();
+  });
+
+  test('Entorno B2B oculta + Agregar usuario en /clientes, muestra nombres reales en modal y persiste Modo Estudio Desktop en sessionStorage', async () => {
+    window.innerWidth = 1280;
+    window.sessionStorage.clear();
+    const user = userEvent.setup();
+    global.fetch.mockImplementation((url) => {
+      const u = String(url);
+      if (u.includes('/api/v1/trainer/clients')) {
+        return crearRespuestaJson({
+          dato: { items: [{ id: '11111111-1111-4111-8111-111111111111', fullName: 'Cliente Demo B2B' }] },
+        });
+      }
+      return crearRespuestaJson({ dato: { items: [] } });
+    });
+
+    render(
+      <I18nProveedor idiomaInicial="es">
+        <SesionProveedor
+          sesionInicial={{
+            usuario: { id: 'tr-1', fullName: 'Entrenador Mixto Demo', role: 'TRAINER' },
+            entornoActivo: {
+              tenantId: 'ten-b2b',
+              slug: 'demo-b2b',
+              name: 'Gimnasio Demo SEM B2B',
+              tenantType: 'gym_b2b',
+              role: 'trainer',
+            },
+            entornos: [
+              {
+                tenantId: 'ten-b2b',
+                slug: 'demo-b2b',
+                name: 'Gimnasio Demo SEM B2B',
+                tenantType: 'gym_b2b',
+                role: 'trainer',
+                branchName: 'Sede Demo Norte',
+              },
+              {
+                tenantId: 'ten-ind',
+                slug: 'espacio-entrenador-demo',
+                name: 'Espacio Personal Entrenador Demo',
+                tenantType: 'independent',
+                role: 'trainer',
+              },
+            ],
+          }}
+        >
+          <OfflineProveedor>
+            <MemoryRouter initialEntries={['/entrenador/clientes']}>
+              <Routes>
+                <Route path="/entrenador" element={<EntrenadorLayout />}>
+                  <Route path="clientes" element={<EntrenadorClientesPagina />} />
+                </Route>
+              </Routes>
+            </MemoryRouter>
+          </OfflineProveedor>
+        </SesionProveedor>
+      </I18nProveedor>,
+    );
+
+    expect(await screen.findByText('Cliente Demo B2B')).toBeInTheDocument();
+    // En entorno B2B se oculta + Agregar usuario y se muestra Cartera de sede · Gimnasio Demo SEM B2B
+    expect(screen.queryByRole('button', { name: /\+ Agregar usuario/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Cartera de sede · Gimnasio Demo SEM B2B/i)).toBeInTheDocument();
+    expect(screen.getByText(/Altas gestionadas por Sede/i)).toBeInTheDocument();
+
+    // Header tiene ancho ampliado para mostrar nombre del entorno sin truncar
+    const btnEntorno = screen.getByRole('button', { name: /Gimnasio Demo SEM B2B/i });
+    expect(btnEntorno.className).toContain('xl:max-w-[320px]');
+    await user.click(btnEntorno);
+
+    // Modal Cambiar entorno muestra los nombres reales distintos (no múltiples "Espacio SEM")
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Gimnasio Demo SEM B2B')).toBeInTheDocument();
+    expect(within(dialog).getByText('Espacio Personal Entrenador Demo')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Espacio SEM')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /Cancelar/i }));
+
+    // Cambiar manualmente a Modo Piso PWA persiste en sessionStorage
+    await user.click(screen.getByRole('button', { name: /Modo Piso PWA/i }));
+    expect(window.sessionStorage.getItem('sem_modo_entrenador')).toBe('piso');
   });
 });

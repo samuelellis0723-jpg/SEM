@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { TarjetaInsightRetencionIa } from '../../componentes/empresa/TarjetaInsightRetencionIa.jsx';
 import { useOutletContext } from 'react-router-dom';
 import { GraficaMembresiasDonut } from '../../componentes/empresa/GraficaMembresiasDonut.jsx';
 import { GraficaSaturacionSala } from '../../componentes/empresa/GraficaSaturacionSala.jsx';
@@ -833,6 +834,18 @@ export function EmpresaResumenPagina({
           </form>
         )}
       </ModalAccesible>
+
+      {/* Agente 9: Analista de Retención y Adherencia (agregados anónimos sin PII) */}
+      <TarjetaInsightRetencionIa
+        idioma={esEn ? 'en' : 'es'}
+        metrics={{
+          totalClients: metricas.totalMiembros || 0,
+          active7d: metricas.aforoActual || 0,
+          absent21dPlus: metricas.vencidos || 0,
+          graceMembers: metricas.enGracia || 0,
+          openMachineReports: metricas.maquinasReparacion || 0,
+        }}
+      />
     </div>
   );
 }

@@ -51,6 +51,27 @@ const createInviteSchema = z.object({
 const activateInviteBodySchema = z.object({
   password: z.string().min(8, 'La contraseña personal debe tener al menos 8 caracteres'),
   fullName: z.string().trim().min(2).max(150).optional(),
+  acceptTerms: z.boolean().optional(),
+  acceptPrivacy: z.boolean().optional(),
+});
+
+const forgotPasswordBodySchema = z.object({
+  email: z.string().trim().email('Correo electrónico inválido'),
+});
+
+const resetPasswordBodySchema = z.object({
+  token: z.string().trim().min(10, 'Token de recuperación inválido'),
+  newPassword: z.string().min(8, 'La nueva contraseña debe tener al menos 8 caracteres'),
+});
+
+const deleteAccountBodySchema = z.object({
+  password: z.string().min(6, 'Debes confirmar tu contraseña actual para dar de baja la cuenta.'),
+  reason: z.string().trim().max(500).optional(),
+});
+
+const updatePreferencesBodySchema = z.object({
+  preferredLocale: z.enum(['es', 'en']).optional(),
+  locale: z.enum(['es', 'en']).optional(),
 });
 
 const kioskUnlockBodySchema = z.object({
@@ -91,6 +112,37 @@ function createAuthRouter({ authService, config, rateLimiters = {} } = {}) {
   router.post('/refresh', refreshRateLimiter, validate({ body: refreshBodySchema }), controller.refresh);
   router.post('/logout', authenticate, validate({ body: logoutBodySchema }), controller.logout);
   router.get('/me', authenticate, controller.me);
+  router.patch(
+    '/me/preferences',
+    authenticate,
+    validate({ body: updatePreferencesBodySchema }),
+    controller.updatePreferences
+  );
+  router.post(
+    '/forgot-password',
+    activateRateLimiter,
+    validate({ body: forgotPasswordBodySchema }),
+    controller.forgotPassword
+  );
+  router.post(
+    '/reset-password',
+    activateRateLimiter,
+    validate({ body: resetPasswordBodySchema }),
+    controller.resetPassword
+  );
+  router.post(
+    '/account/delete',
+    authenticate,
+    validate({ body: deleteAccountBodySchema }),
+    controller.deleteAccount
+  );
+  router.get('/invitations/:token', controller.getInvite);
+  router.post(
+    '/invitations/:token/activate',
+    activateRateLimiter,
+    validate({ body: activateInviteBodySchema }),
+    controller.activateInvite
+  );
   router.post(
     '/switch-workspace',
     authenticate,

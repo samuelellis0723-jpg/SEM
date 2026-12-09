@@ -18,6 +18,15 @@ function createPgCronRepository() {
       return rows;
     },
 
+    async purgeExpiredRevokedTokens(nowIso) {
+      const pool = getPool();
+      const { rowCount } = await pool.query(
+        `DELETE FROM public.revoked_tokens WHERE expires_at <= $1`,
+        [nowIso]
+      );
+      return { purged: rowCount || 0 };
+    },
+
     async findClientsAbsent21Days(cutoffIso) {
       const pool = getPool();
       const { rows } = await pool.query(

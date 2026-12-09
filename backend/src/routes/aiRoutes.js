@@ -7,6 +7,11 @@ const { authenticate, requireRoles, requireSuperAdmin } = require('../middleware
 const { createRateLimiter } = require('../middlewares/rateLimit');
 const { createAiController } = require('../controllers/aiController');
 const { defaultRoutineService } = require('../services/routineService');
+const {
+  defaultScientificResearchAgent,
+  defaultBiomechanicalRagAgent,
+  defaultRetentionAnalystAgent,
+} = require('../services/agents');
 
 const uuidLike = z
   .string()
@@ -58,8 +63,32 @@ const extractBrandPdfSchema = z.object({
   brandName: z.string().trim().max(160).optional(),
 });
 
+const researchIngestSchema = z.object({
+  topic: z.string().trim().min(3).max(300).default('resistance training biomechanics'),
+  pathologyTags: z.array(z.string().trim()).optional().default([]),
+  muscleGroups: z.array(z.string().trim()).optional().default([]),
+  documents: z.array(z.record(z.string(), z.any())).optional().default([]),
+  persist: z.boolean().optional().default(true),
+});
+
+const ragBiomechanicsSchema = z.object({
+  question: z.string().trim().min(3, 'Escribe una pregunta biomecánica o clínica').max(2000),
+  clientContext: z.record(z.string(), z.any()).optional().default({}),
+});
+
+const retentionBriefSchema = z.object({
+  totalClients: z.coerce.number().int().min(0).optional(),
+  active7d: z.coerce.number().int().min(0).optional(),
+  absent21dPlus: z.coerce.number().int().min(0).optional(),
+  graceMembers: z.coerce.number().int().min(0).optional(),
+  openMachineReports: z.coerce.number().int().min(0).optional(),
+});
+
 function createAiRouter({
   routineService = defaultRoutineService,
+  scientificResearchAgent = defaultScientificResearchAgent,
+  biomechanicalRagAgent = defaultBiomechanicalRagAgent,
+  retentionAnalystAgent = defaultRetentionAnalystAgent,
   config = env,
   rateLimiters = {},
 } = {}) {
@@ -139,6 +168,61 @@ function createAiRouter({
     requireSuperAdmin,
     validate({ body: extractBrandPdfSchema }),
     controller.extractBrandPdf
+  );
+
+  // 7. Agente Investigador Científico Automatizado (PubMed, Europe PMC, OpenAlex, Semantic Scholar, BJSM)
+  router.post(
+    '/research/ingest',
+    requireSuperAdmin,
+    validate({ body: researchIngestSchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await scientificResearchAgent.ingestResearch({
+          ...req.body,
+          auth: req.auth,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  // 8. Agente RAG Biomecánico y Científico (citas verificables, solo informativo)
+  router.post(
+    '/rag/biomechanics',
+    requireRoles('trainer', 'client', 'company_admin'),
+    validate({ body: ragBiomechanicsSchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await biomechanicalRagAgent.answerQuestion({
+          question: req.body.question,
+          clientContext: req.body.clientContext,
+          auth: req.auth,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  // 9. Agente Analista de Retención y Adherencia (agregados anónimos sin PII)
+  router.post(
+    '/analytics/retention-brief',
+    requireRoles('company_admin', 'branch_manager'),
+    validate({ body: retentionBriefSchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await retentionAnalystAgent.generateRetentionBrief({
+          metrics: req.body,
+          auth: req.auth,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
   );
 
   return router;

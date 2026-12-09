@@ -320,27 +320,32 @@ function ClienteShellInterior({ children }) {
         {/* Barra de navegación inferior fija (h-[74px]) con indicador deslizante Terracota */}
         <nav
           aria-label="Navegación Cliente PWA"
-          className="sticky bottom-0 z-20 grid h-[74px] shrink-0 grid-cols-4 border-t border-line bg-surface px-2 pt-1.5 pb-2.5"
+          className="sticky bottom-0 z-20 grid h-[74px] shrink-0 grid-cols-4 border-t border-line bg-surface px-2 pt-2.5 pb-2.5"
           style={{ paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))' }}
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-2 flex h-[3px] justify-center transition-transform duration-300"
+            className="pointer-events-none absolute top-[3px] left-2 flex h-[3px] justify-center transition-transform duration-300"
             style={{
               width: 'calc((100% - 16px) / 4)',
               transform: `translateX(${indiceActivo * 100}%)`,
               transitionTimingFunction: 'var(--spring-ease)',
             }}
           >
-            <span className="h-[3px] w-[28px] rounded-b-[3px] bg-accent" />
+            <span className="h-[3px] w-[28px] rounded-full bg-accent" />
           </div>
 
           {tabs.map(({ id, ruta, clave }) => (
             <NavLink
               key={ruta}
               to={ruta}
+              onClick={(evento) => {
+                if (evento.detail > 0) {
+                  evento.currentTarget.blur();
+                }
+              }}
               className={({ isActive }) =>
-                `flex flex-col items-center justify-center gap-1 rounded-[10px] px-0.5 py-1 transition-colors ${
+                `flex flex-col items-center justify-center gap-1 rounded-[10px] px-0.5 py-1 transition-colors focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
                   isActive ? 'text-ink' : 'text-muted hover:text-ink'
                 }`
               }

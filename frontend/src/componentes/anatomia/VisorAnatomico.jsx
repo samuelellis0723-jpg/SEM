@@ -4,6 +4,8 @@ import { useTemaTenant } from '../../contextos/TemaTenantContexto.jsx';
 import { Boton } from '../ui/Boton.jsx';
 import { TarjetaRespaldoPrivado } from './TarjetaRespaldoPrivado.jsx';
 
+const URLS_IMAGEN_FALLIDAS = new Set();
+
 function detectarMovimientoReducido() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false;
@@ -80,12 +82,13 @@ function resolverZonaAnatomica(musculo) {
   return 'general';
 }
 
-function IlustracionAnatomicaWabiSabi({ zona, filterId, altTexto }) {
+function IlustracionAnatomicaWabiSabi({ zona, filterId, altTexto, decorativa = false }) {
   return (
     <svg
       viewBox="0 0 180 200"
-      role="img"
-      aria-label={altTexto}
+      role={decorativa ? undefined : 'img'}
+      aria-label={decorativa ? undefined : altTexto}
+      aria-hidden={decorativa ? 'true' : undefined}
       data-testid="visor-anatomico-svg"
       style={{ filter: `url(#${filterId})` }}
       className="h-44 w-40"
@@ -309,17 +312,27 @@ export function VisorAnatomico({
     ejercicio?.gifStoragePath ||
     null;
   const rawPosterUrl = ejercicio?.posterUrl || null;
+  const mediaUrlLimpia = esUrlImagenValida(rawMediaUrl) ? rawMediaUrl.trim() : null;
+  const posterUrlLimpia = esUrlImagenValida(rawPosterUrl) ? rawPosterUrl.trim() : null;
 
-  const [imagenFallida, setImagenFallida] = useState(false);
-  const [posterFallido, setPosterFallido] = useState(false);
+  const [imagenFallida, setImagenFallida] = useState(() =>
+    Boolean(mediaUrlLimpia && URLS_IMAGEN_FALLIDAS.has(mediaUrlLimpia)),
+  );
+  const [imagenCargada, setImagenCargada] = useState(false);
+  const [posterFallido, setPosterFallido] = useState(() =>
+    Boolean(posterUrlLimpia && URLS_IMAGEN_FALLIDAS.has(posterUrlLimpia)),
+  );
+  const [posterCargado, setPosterCargado] = useState(false);
 
   useEffect(() => {
-    setImagenFallida(false);
-  }, [rawMediaUrl]);
+    setImagenFallida(Boolean(mediaUrlLimpia && URLS_IMAGEN_FALLIDAS.has(mediaUrlLimpia)));
+    setImagenCargada(false);
+  }, [mediaUrlLimpia]);
 
   useEffect(() => {
-    setPosterFallido(false);
-  }, [rawPosterUrl]);
+    setPosterFallido(Boolean(posterUrlLimpia && URLS_IMAGEN_FALLIDAS.has(posterUrlLimpia)));
+    setPosterCargado(false);
+  }, [posterUrlLimpia]);
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined' || !contenedorRef.current) {
@@ -363,10 +376,8 @@ export function VisorAnatomico({
     );
   }
 
-  const animationUrl =
-    esUrlImagenValida(rawMediaUrl) && !imagenFallida ? rawMediaUrl.trim() : null;
-  const posterUrl =
-    esUrlImagenValida(rawPosterUrl) && !posterFallido ? rawPosterUrl.trim() : null;
+  const animationUrl = mediaUrlLimpia && !imagenFallida ? mediaUrlLimpia : null;
+  const posterUrl = posterUrlLimpia && !posterFallido ? posterUrlLimpia : null;
 
   const nombre =
     (idioma === 'en' ? ejercicio?.nameEn : ejercicio?.nameEs) ||
@@ -415,23 +426,99 @@ export function VisorAnatomico({
         </defs>
       </svg>
 
-      <div className="flex min-h-[180px] flex-col items-center justify-center rounded-xl bg-surface p-3">
+      <div className="relative flex min-h-[180px] flex-col items-center justify-center rounded-xl bg-surface p-3">
         {debeReproducir && animationUrl ? (
-          <img
-            src={animationUrl}
-            alt={altTexto}
-            loading="eager"
-            decoding="async"
-            onError={() => setImagenFallida(true)}
-            className="max-h-56 w-full rounded-xl object-contain"
-          />
+          <>
+            {!imagenCargada ? (
+              <div className="flex flex-col items-center gap-2">
+                <IlustracionAnatomicaWabiSabi
+                  zona={zonaAnatomica}
+                  filterId={filterId}
+                  altTexto={altTexto}
+                  decorativa
+                />
+                <span
+                  data-testid="visor-anatomico-etiqueta-musculo"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-0.5 text-[11px] font-medium text-ink"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: 'var(--accent-terracotta)' }}
+                  />
+                  {musculoPrimario}
+                </span>
+              </div>
+            ) : null}
+            <img
+              src={animationUrl}
+              alt={altTexto}
+              loading="eager"
+              decoding="async"
+              onLoad={(evento) => {
+                if (evento.currentTarget.naturalWidth === 0) {
+                  URLS_IMAGEN_FALLIDAS.add(animationUrl);
+                  setImagenFallida(true);
+                  return;
+                }
+                setImagenCargada(true);
+              }}
+              onError={() => {
+                URLS_IMAGEN_FALLIDAS.add(animationUrl);
+                setImagenFallida(true);
+              }}
+              className={
+                imagenCargada
+                  ? 'max-h-56 w-full rounded-xl object-contain'
+                  : 'pointer-events-none absolute h-0 w-0 opacity-0'
+              }
+            />
+          </>
         ) : posterUrl ? (
-          <img
-            src={posterUrl}
-            alt={altTexto}
-            onError={() => setPosterFallido(true)}
-            className="max-h-56 w-full rounded-xl object-contain opacity-85"
-          />
+          <>
+            {!posterCargado ? (
+              <div className="flex flex-col items-center gap-2">
+                <IlustracionAnatomicaWabiSabi
+                  zona={zonaAnatomica}
+                  filterId={filterId}
+                  altTexto={altTexto}
+                  decorativa
+                />
+                <span
+                  data-testid="visor-anatomico-etiqueta-musculo"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-0.5 text-[11px] font-medium text-ink"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: 'var(--accent-terracotta)' }}
+                  />
+                  {musculoPrimario}
+                </span>
+              </div>
+            ) : null}
+            <img
+              src={posterUrl}
+              alt={altTexto}
+              onLoad={(evento) => {
+                if (evento.currentTarget.naturalWidth === 0) {
+                  URLS_IMAGEN_FALLIDAS.add(posterUrl);
+                  setPosterFallido(true);
+                  return;
+                }
+                setPosterCargado(true);
+              }}
+              onError={() => {
+                URLS_IMAGEN_FALLIDAS.add(posterUrl);
+                setPosterFallido(true);
+              }}
+              className={
+                posterCargado
+                  ? 'max-h-56 w-full rounded-xl object-contain opacity-85'
+                  : 'pointer-events-none absolute h-0 w-0 opacity-0'
+              }
+            />
+          </>
         ) : (
           <div className="flex flex-col items-center gap-2">
             <IlustracionAnatomicaWabiSabi

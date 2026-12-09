@@ -103,6 +103,46 @@ function createEmailService({ config = env, resendClient = null } = {}) {
     });
   }
 
+  async function sendPasswordResetEmail({ to, fullName, resetUrl, expiresMinutes = 30, locale = 'es' }) {
+    if (!to) {
+      return { id: null, mocked: true, skipped: true, reason: 'no_recipient_email' };
+    }
+    const isEn = locale === 'en';
+    const subject = isEn
+      ? 'Reset your SEM password'
+      : 'Restablece tu contraseña en SEM';
+    const text = isEn
+      ? `Hello ${fullName || ''}, use this link to reset your SEM password (valid for ${expiresMinutes} minutes): ${resetUrl}`
+      : `Hola ${fullName || ''}, usa este enlace para restablecer tu contraseña en SEM (válido por ${expiresMinutes} minutos): ${resetUrl}`;
+    return sendEmail({
+      to,
+      subject,
+      text,
+      html: `<p>${text}</p>`,
+      metadata: { type: 'password_reset', expiresMinutes },
+    });
+  }
+
+  async function sendAccountDeletionEmail({ to, fullName, legalRetentionNote, locale = 'es' }) {
+    if (!to) {
+      return { id: null, mocked: true, skipped: true, reason: 'no_recipient_email' };
+    }
+    const isEn = locale === 'en';
+    const subject = isEn
+      ? 'Confirmation of account deletion and data anonymization — SEM'
+      : 'Confirmación de baja de cuenta y anonimización de datos — SEM';
+    const text = isEn
+      ? `Hello ${fullName || ''}, your SEM account has been closed and your personal data anonymized in accordance with Costa Rica Law 8968. ${legalRetentionNote}`
+      : `Hola ${fullName || ''}, tu cuenta en SEM fue dada de baja y tus datos personales fueron anonimizados conforme a la Ley N.° 8968. ${legalRetentionNote}`;
+    return sendEmail({
+      to,
+      subject,
+      text,
+      html: `<p>${text}</p>`,
+      metadata: { type: 'account_deletion' },
+    });
+  }
+
   function getMockOutbox() {
     return [...mockOutbox];
   }
@@ -115,6 +155,8 @@ function createEmailService({ config = env, resendClient = null } = {}) {
     sendEmail,
     sendPwaInviteEmail,
     sendTenantStatusEmail,
+    sendPasswordResetEmail,
+    sendAccountDeletionEmail,
     getMockOutbox,
     clearMockOutbox,
   };

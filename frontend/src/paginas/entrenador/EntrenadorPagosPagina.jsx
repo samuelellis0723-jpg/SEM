@@ -187,7 +187,7 @@ export function EntrenadorPagosPagina() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <SelectorMoneda valor={moneda} onChange={cambiarMoneda} />
+          <SelectorMoneda valor={moneda} onChange={cambiarMoneda} mostrarTipoCambio />
           <button
             type="submit"
             form="form-pago-manual"

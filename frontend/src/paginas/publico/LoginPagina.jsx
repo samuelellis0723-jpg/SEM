@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
 import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
@@ -7,17 +7,28 @@ import { SelectorIdioma } from '../../componentes/ui/SelectorIdioma.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { resolverRutaInicialSesion, useSesion } from '../../contextos/SesionContexto.jsx';
+import { consumirAvisoSesionExpirada } from '../../servicios/apiCliente.js';
 
 export function LoginPagina() {
-  const { t } = useI18n();
+  const { t, idioma } = useI18n();
+  const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { iniciarSesionCuenta } = useSesion();
+  const { iniciarSesionCuenta, avisoSesion: avisoContexto, limpiarAvisoSesion } = useSesion();
 
   const [identifier, setIdentifier] = useState(() => searchParams.get('correo') || '');
   const [password, setPassword] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
+  const [avisoSesion, setAvisoSesion] = useState(
+    () => location.state?.sesionAviso || avisoContexto || consumirAvisoSesionExpirada() || null,
+  );
+
+  useEffect(() => {
+    if (avisoContexto && !avisoSesion) {
+      setAvisoSesion(avisoContexto);
+    }
+  }, [avisoContexto, avisoSesion]);
 
   async function manejarSubmit(evento) {
     evento.preventDefault();
@@ -28,6 +39,8 @@ export function LoginPagina() {
 
     setEnviando(true);
     setError(null);
+    setAvisoSesion(null);
+    limpiarAvisoSesion?.();
     try {
       const dato = await iniciarSesionCuenta({
         identifier: identifier.trim(),
@@ -82,6 +95,16 @@ export function LoginPagina() {
             <p className="mt-2 text-sm leading-relaxed text-muted">{t('auth.login.subtitulo')}</p>
 
             <form onSubmit={manejarSubmit} noValidate className="mt-6 space-y-4">
+              {avisoSesion && !error ? (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-medium text-ink"
+                >
+                  {avisoSesion}
+                </p>
+              ) : null}
+
               {error ? (
                 <p
                   id="login-error"
@@ -131,8 +154,25 @@ export function LoginPagina() {
               </Boton>
             </form>
 
-            <div className="mt-6 border-t border-line pt-4 text-center">
-              <Link to="/" className="text-xs font-medium text-muted underline hover:text-ink">
+            <div className="mt-4 text-center">
+              <Link
+                to="/recuperar-contrasena"
+                className="text-xs font-medium text-muted underline hover:text-ink"
+              >
+                {idioma === 'en' ? 'Forgot your password?' : '¿Olvidaste tu contraseña?'}
+              </Link>
+            </div>
+
+            <div className="mt-5 space-y-2 border-t border-line pt-4 text-center">
+              <div className="flex justify-center gap-4 text-[11px] text-muted">
+                <Link to="/privacidad" className="underline hover:text-ink">
+                  {idioma === 'en' ? 'Privacy Policy' : 'Política de Privacidad'}
+                </Link>
+                <Link to="/terminos" className="underline hover:text-ink">
+                  {idioma === 'en' ? 'Terms & Conditions' : 'Términos y Condiciones'}
+                </Link>
+              </div>
+              <Link to="/" className="inline-block text-xs font-medium text-muted underline hover:text-ink">
                 {t('auth.login.volverLanding')}
               </Link>
             </div>

@@ -176,7 +176,16 @@ export function ActivarCuentaPagina() {
                     onChange={(e) => setAcceptTerms(e.target.checked)}
                     className="mt-0.5 h-5 w-5 accent-[var(--accent-terracotta)]"
                   />
-                  <span>{t('auth.activar.aceptarTerminos')}</span>
+                  <span>
+                    {t('auth.activar.aceptarTerminos')}{' '}
+                    <Link to="/terminos" target="_blank" className="font-semibold text-ink underline">
+                      Términos
+                    </Link>{' '}
+                    ·{' '}
+                    <Link to="/privacidad" target="_blank" className="font-semibold text-ink underline">
+                      Privacidad (Ley 8968)
+                    </Link>
+                  </span>
                 </label>
 
                 <Boton type="submit" tamano="lg" cargando={enviando} className="w-full">

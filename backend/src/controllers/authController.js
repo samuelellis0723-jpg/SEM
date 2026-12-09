@@ -149,12 +149,23 @@ function createAuthController(authService = defaultAuthService, config = env) {
       }
     },
 
+    async getInvite(req, res, next) {
+      try {
+        const result = await authService.getInviteDetails({ token: req.params.token });
+        res.status(200).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     async activateInvite(req, res, next) {
       try {
         const result = await authService.activateInvite({
           token: req.params.token,
           password: req.body.password,
           fullName: req.body.fullName,
+          acceptTerms: Boolean(req.body.acceptTerms),
+          acceptPrivacy: Boolean(req.body.acceptPrivacy ?? req.body.acceptTerms),
           ipAddress: req.ip,
           userAgent: req.get('user-agent'),
         });
@@ -197,6 +208,57 @@ function createAuthController(authService = defaultAuthService, config = env) {
       try {
         const result = await authService.lockKiosk({ auth: req.auth });
         clearAuthCookies(res, config);
+        res.status(200).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async forgotPassword(req, res, next) {
+      try {
+        const result = await authService.requestPasswordReset({
+          email: req.body.email,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        });
+        res.status(200).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async resetPassword(req, res, next) {
+      try {
+        const result = await authService.resetPassword({
+          token: req.body.token,
+          newPassword: req.body.newPassword,
+        });
+        res.status(200).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async deleteAccount(req, res, next) {
+      try {
+        const result = await authService.deleteAccount({
+          auth: req.auth,
+          password: req.body.password,
+          reason: req.body.reason,
+        });
+        clearAuthCookies(res, config);
+        res.status(200).json({ dato: result });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async updatePreferences(req, res, next) {
+      try {
+        const result = await authService.updatePreferences({
+          auth: req.auth,
+          preferredLocale: req.body.preferredLocale || req.body.locale,
+        });
         res.status(200).json({ dato: result });
       } catch (err) {
         next(err);

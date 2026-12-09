@@ -1107,6 +1107,32 @@ function createPgRoutineRepository() {
       });
     },
 
+    async listMesocycleDays(ctx, mesocycleId) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows } = await client.query(
+          `SELECT rd.id,
+                  rd.day_index,
+                  rd.title,
+                  rd.warmup_protocol_json,
+                  mw.week_number,
+                  (
+                    SELECT COUNT(*)::int
+                      FROM public.routine_exercises re
+                     WHERE re.tenant_id = $1
+                       AND re.routine_day_id = rd.id
+                       AND re.approval_state = 'approved_by_trainer'
+                  ) AS exercise_count
+             FROM public.microcycles_weeks mw
+             JOIN public.routine_days rd ON rd.microcycle_week_id = mw.id
+            WHERE mw.mesocycle_id = $2
+              AND mw.tenant_id = $1
+            ORDER BY mw.week_number ASC, rd.day_index ASC`,
+          [ctx.tenantId, mesocycleId]
+        );
+        return rows;
+      });
+    },
+
     async listDayExercises(ctx, routineDayId) {
       return withTenantTransaction(ctx, async (client) => {
         const { rows } = await client.query(
@@ -1211,6 +1237,19 @@ function createPgRoutineRepository() {
 
         const { rows: sessionStatsRows } = await client.query(
           `SELECT COUNT(*) FILTER (WHERE completed_at >= date_trunc('week', now()))::int AS weekly_sessions_done,
+                  COUNT(*)::int AS total_completed_sessions,
+                  COUNT(*) FILTER (
+                    WHERE completed_at >= date_trunc('week', now()) - interval '3 weeks'
+                      AND completed_at < date_trunc('week', now()) - interval '2 weeks'
+                  )::int AS w1_sessions,
+                  COUNT(*) FILTER (
+                    WHERE completed_at >= date_trunc('week', now()) - interval '2 weeks'
+                      AND completed_at < date_trunc('week', now()) - interval '1 week'
+                  )::int AS w2_sessions,
+                  COUNT(*) FILTER (
+                    WHERE completed_at >= date_trunc('week', now()) - interval '1 week'
+                      AND completed_at < date_trunc('week', now())
+                  )::int AS w3_sessions,
                   COALESCE(
                     ARRAY_AGG(DISTINCT (completed_at AT TIME ZONE 'UTC')::date::text)
                     FILTER (WHERE completed_at IS NOT NULL),
@@ -1238,11 +1277,19 @@ function createPgRoutineRepository() {
         const activityDates = Array.from(
           new Set([...(stats.session_dates || []), ...(attendanceRows[0]?.attendance_dates || [])])
         );
+        const currentWeekDone = Number(stats.weekly_sessions_done ?? 0);
 
         return {
           profile,
           assignedTrainer,
-          weeklySessionsDone: stats.weekly_sessions_done ?? 0,
+          weeklySessionsDone: currentWeekDone,
+          completedWorkouts: Number(stats.total_completed_sessions ?? currentWeekDone),
+          weeklyHistory: [
+            Number(stats.w1_sessions ?? 0),
+            Number(stats.w2_sessions ?? 0),
+            Number(stats.w3_sessions ?? 0),
+            currentWeekDone,
+          ],
           activityDates,
         };
       });
@@ -1251,27 +1298,95 @@ function createPgRoutineRepository() {
     async listPublishedEvents(ctx) {
       return withTenantTransaction(ctx, async (client) => {
         const { rows } = await client.query(
-          `SELECT id,
-                  tenant_id,
-                  branch_id,
-                  title,
-                  description,
-                  event_type,
-                  starts_at,
-                  ends_at,
-                  banner_storage_path,
-                  is_published,
-                  created_at
-             FROM public.gym_events
-            WHERE tenant_id = $1
-              AND deleted_at IS NULL
-              AND is_published = true
-              AND (ends_at IS NULL OR ends_at >= now())
-              AND ($2::uuid IS NULL OR branch_id IS NULL OR branch_id = $2::uuid)
-            ORDER BY starts_at ASC`,
+          `SELECT ge.id,
+                  ge.tenant_id,
+                  ge.branch_id,
+                  b.name AS branch_name,
+                  ge.title,
+                  ge.description,
+                  ge.event_type,
+                  ge.starts_at,
+                  ge.ends_at,
+                  ge.banner_storage_path,
+                  ge.is_published,
+                  ge.created_at
+             FROM public.gym_events ge
+             LEFT JOIN public.branches b
+               ON b.id = ge.branch_id AND b.tenant_id = ge.tenant_id
+            WHERE ge.tenant_id = $1
+              AND ge.deleted_at IS NULL
+              AND ge.is_published = true
+              AND (ge.ends_at IS NULL OR ge.ends_at >= now())
+              AND ($2::uuid IS NULL OR ge.branch_id IS NULL OR ge.branch_id = $2::uuid)
+            ORDER BY ge.starts_at ASC`,
           [ctx.tenantId, ctx.branchId || null]
         );
         return rows;
+      });
+    },
+
+    async findPublishedEventById(ctx, eventId) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows } = await client.query(
+          `SELECT id, tenant_id, branch_id, title, starts_at, ends_at
+             FROM public.gym_events
+            WHERE id = $1
+              AND tenant_id = $2
+              AND deleted_at IS NULL
+              AND is_published = true
+            LIMIT 1`,
+          [eventId, ctx.tenantId]
+        );
+        return rows[0] || null;
+      });
+    },
+
+    async listClientEventRsvps(ctx, clientProfileId) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows } = await client.query(
+          `SELECT rating_reasons_json->>'eventId' AS event_id,
+                  rating_reasons_json->>'status' AS status,
+                  created_at
+             FROM public.post_session_feedback
+            WHERE tenant_id = $1
+              AND client_profile_id = $2
+              AND feedback_type = 'session_checkin'
+              AND workout_session_id IS NULL
+              AND rating_reasons_json->>'kind' = 'event_rsvp'
+            ORDER BY created_at DESC`,
+          [ctx.tenantId, clientProfileId]
+        );
+        const map = new Map();
+        for (const r of rows) {
+          if (r.event_id && !map.has(r.event_id)) {
+            map.set(r.event_id, r.status === 'reserved');
+          }
+        }
+        return map;
+      });
+    },
+
+    async saveClientEventRsvp(ctx, { clientProfileId, eventId, reserved }) {
+      return withTenantTransaction(ctx, async (client) => {
+        const status = reserved ? 'reserved' : 'cancelled';
+        const { rows } = await client.query(
+          `INSERT INTO public.post_session_feedback
+             (tenant_id, client_profile_id, feedback_type, rating_reasons_json)
+           VALUES ($1, $2, 'session_checkin', $3::jsonb)
+           RETURNING id, created_at`,
+          [
+            ctx.tenantId,
+            clientProfileId,
+            JSON.stringify({ kind: 'event_rsvp', eventId, status }),
+          ]
+        );
+        return {
+          id: rows[0]?.id,
+          eventId,
+          reserved: Boolean(reserved),
+          status,
+          reservedAt: rows[0]?.created_at || new Date().toISOString(),
+        };
       });
     },
 
@@ -2206,6 +2321,8 @@ function createRoutineService({
     let profile = null;
     let assignedTrainer = null;
     let weeklySessionsDone = 0;
+    let completedWorkouts = 0;
+    let weeklyHistory = [0, 0, 0, 0];
     let activityDates = [];
 
     if (typeof repo.findClientHomeContext === 'function') {
@@ -2214,6 +2331,10 @@ function createRoutineService({
         profile = homeCtx.profile;
         assignedTrainer = homeCtx.assignedTrainer || null;
         weeklySessionsDone = Number(homeCtx.weeklySessionsDone || 0);
+        completedWorkouts = Number(homeCtx.completedWorkouts ?? weeklySessionsDone);
+        weeklyHistory = Array.isArray(homeCtx.weeklyHistory)
+          ? homeCtx.weeklyHistory
+          : [0, 0, 0, weeklySessionsDone];
         activityDates = homeCtx.activityDates || [];
       }
     } else {
@@ -2271,6 +2392,8 @@ function createRoutineService({
       cycleGoal: profile.primary_goal || (approved ? approved.title : null),
       todayPreview,
       weeklySessionsDone,
+      completedWorkouts,
+      weeklyHistory,
       weeklySessionsTarget,
       streakDays,
       adherencePct,
@@ -2281,22 +2404,71 @@ function createRoutineService({
     const ctx = getTenantDbContext(auth);
     const rows =
       typeof repo.listPublishedEvents === 'function' ? await repo.listPublishedEvents(ctx) : [];
-    return rows.map((row) => ({
-      id: row.id,
-      tenantId: row.tenant_id,
-      branchId: row.branch_id || null,
-      title: row.title,
-      description: row.description,
-      eventType: row.event_type,
-      startsAt: row.starts_at,
-      endsAt: row.ends_at || null,
-      bannerStoragePath: row.banner_storage_path || null,
-      isPublished: Boolean(row.is_published),
-      createdAt: row.created_at,
-    }));
+    let rsvpMap = new Map();
+    if (typeof repo.listClientEventRsvps === 'function') {
+      const profile = await repo.findClientProfileByUserId(ctx, auth.userId);
+      if (profile?.id) {
+        rsvpMap = await repo.listClientEventRsvps(ctx, profile.id);
+      }
+    }
+    return rows.map((row) => {
+      const reserved = Boolean(rsvpMap.get(row.id) ?? row.reserved ?? false);
+      return {
+        id: row.id,
+        tenantId: row.tenant_id,
+        branchId: row.branch_id || null,
+        branchName: row.branch_name || null,
+        location: row.location || row.branch_name || null,
+        title: row.title,
+        description: row.description,
+        eventType: row.event_type,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at || null,
+        bannerStoragePath: row.banner_storage_path || null,
+        isPublished: Boolean(row.is_published),
+        reserved,
+        isReserved: reserved,
+        createdAt: row.created_at,
+      };
+    });
   }
 
-  async function getClientTodayWorkout({ auth, daysAbsentOverride }) {
+  async function rsvpClientEvent({ auth, eventId, reserved = true }) {
+    const ctx = getTenantDbContext(auth);
+    const profile = await repo.findClientProfileByUserId(ctx, auth.userId);
+    if (!profile) {
+      throw new ErrorAplicacion({
+        statusCode: 404,
+        codigo: ERROR_CODES.NO_ENCONTRADO,
+        mensaje: 'Perfil de cliente no encontrado.',
+      });
+    }
+    if (typeof repo.findPublishedEventById === 'function') {
+      const ev = await repo.findPublishedEventById(ctx, eventId);
+      if (!ev) {
+        throw new ErrorAplicacion({
+          statusCode: 404,
+          codigo: ERROR_CODES.NO_ENCONTRADO,
+          mensaje: 'Evento no encontrado o no disponible.',
+        });
+      }
+    }
+    if (typeof repo.saveClientEventRsvp === 'function') {
+      return repo.saveClientEventRsvp(ctx, {
+        clientProfileId: profile.id,
+        eventId,
+        reserved: Boolean(reserved),
+      });
+    }
+    return {
+      eventId,
+      reserved: Boolean(reserved),
+      status: reserved ? 'reserved' : 'cancelled',
+      reservedAt: new Date().toISOString(),
+    };
+  }
+
+  async function getClientTodayWorkout({ auth, daysAbsentOverride, routineDayId }) {
     const ctx = getTenantDbContext(auth);
     const profile = await repo.findClientProfileByUserId(ctx, auth.userId);
     if (!profile) {
@@ -2312,6 +2484,8 @@ function createRoutineService({
       return {
         state: 'DAY_ZERO',
         routine: null,
+        days: [],
+        suggestedDayId: null,
         warmup: [],
         exercises: [],
         items: [],
@@ -2319,20 +2493,51 @@ function createRoutineService({
       };
     }
 
-    const rawWarmup = Array.isArray(approved.default_day_warmup_protocol_json)
-      ? approved.default_day_warmup_protocol_json
-      : Array.isArray(approved.warmup_protocol_json)
-        ? approved.warmup_protocol_json
-        : Array.isArray(approved.warmupProtocol)
-          ? approved.warmupProtocol
-          : Array.isArray(approved.weeks?.[0]?.days?.[0]?.warmup_protocol_json)
-            ? approved.weeks[0].days[0].warmup_protocol_json
-            : Array.isArray(approved.weeks?.[0]?.days?.[0]?.warmupProtocol)
-              ? approved.weeks[0].days[0].warmupProtocol
-              : [];
+    let rawDays =
+      typeof repo.listMesocycleDays === 'function'
+        ? await repo.listMesocycleDays(ctx, approved.id)
+        : [];
+    if (!Array.isArray(rawDays) || rawDays.length === 0) {
+      if (approved.default_day_id) {
+        rawDays = [
+          {
+            id: approved.default_day_id,
+            day_index: approved.default_day_index || 1,
+            week_number: 1,
+            title: approved.default_day_title || approved.title,
+            warmup_protocol_json: approved.default_day_warmup_protocol_json,
+            exercise_count: approved.default_day_exercise_count || 0,
+          },
+        ];
+      } else {
+        rawDays = [];
+      }
+    }
+
+    const suggestedDayId = approved.default_day_id || rawDays[0]?.id || null;
+    const selectedDay =
+      (routineDayId && rawDays.find((d) => d.id === routineDayId)) ||
+      rawDays.find((d) => d.id === suggestedDayId) ||
+      rawDays[0] ||
+      null;
+    const activeDayId = selectedDay?.id || approved.default_day_id || null;
+
+    const rawWarmup = Array.isArray(selectedDay?.warmup_protocol_json)
+      ? selectedDay.warmup_protocol_json
+      : Array.isArray(approved.default_day_warmup_protocol_json)
+        ? approved.default_day_warmup_protocol_json
+        : Array.isArray(approved.warmup_protocol_json)
+          ? approved.warmup_protocol_json
+          : Array.isArray(approved.warmupProtocol)
+            ? approved.warmupProtocol
+            : Array.isArray(approved.weeks?.[0]?.days?.[0]?.warmup_protocol_json)
+              ? approved.weeks[0].days[0].warmup_protocol_json
+              : Array.isArray(approved.weeks?.[0]?.days?.[0]?.warmupProtocol)
+                ? approved.weeks[0].days[0].warmupProtocol
+                : [];
     const warmup = normalizeWarmupProtocol(rawWarmup, { includeExerciseId: false });
 
-    const exercises = await repo.listDayExercises(ctx, approved.default_day_id || approved.id);
+    const exercises = await repo.listDayExercises(ctx, activeDayId || approved.id);
     let daysAbsent = 0;
     if (typeof daysAbsentOverride === 'number') {
       daysAbsent = daysAbsentOverride;
@@ -2353,33 +2558,48 @@ function createRoutineService({
     const formattedExercises = rampResult.exercises.map(formatTodayExercise);
 
     let activeSession = null;
-    if (typeof repo.findOrCreateActiveWorkoutSession === 'function' && approved.default_day_id) {
+    if (typeof repo.findOrCreateActiveWorkoutSession === 'function' && activeDayId) {
       const s = await repo.findOrCreateActiveWorkoutSession(ctx, {
         clientProfileId: profile.id,
-        routineDayId: approved.default_day_id,
+        routineDayId: activeDayId,
         branchId: auth.branchId || null,
       });
       if (s) {
         activeSession = {
           id: s.id,
           status: s.status || 'in_progress',
-          routineDayId: s.routine_day_id || approved.default_day_id || null,
+          routineDayId: s.routine_day_id || activeDayId || null,
         };
       }
     }
     if (!activeSession) {
       activeSession = {
-        id: approved.default_day_id || approved.id || 'ses-local',
+        id: activeDayId || approved.id || 'ses-local',
         status: 'in_progress',
-        routineDayId: approved.default_day_id || null,
+        routineDayId: activeDayId || null,
       };
     }
+
+    const days = rawDays.map((d, idx) => {
+      const dayNumber = Number(d.day_index || idx + 1);
+      return {
+        id: d.id,
+        dayIndex: dayNumber,
+        weekNumber: Number(d.week_number || 1),
+        title: d.title || `Día ${dayNumber}`,
+        label: `Día ${dayNumber}`,
+        exerciseCount: Number(d.exercise_count ?? 0),
+        isSuggestedToday: d.id === suggestedDayId,
+      };
+    });
 
     return {
       state: 'ACTIVE_PLAN',
       mesocycle: approved,
-      routineDayId: approved.default_day_id || null,
-      dayTitle: approved.default_day_title || approved.title,
+      routineDayId: activeDayId,
+      suggestedDayId,
+      days,
+      dayTitle: selectedDay?.title || approved.default_day_title || approved.title,
       sessionId: activeSession.id,
       activeSession,
       warmup,
@@ -2834,6 +3054,7 @@ function createRoutineService({
     getClientMesocycleById,
     getClientHome,
     listClientEvents,
+    rsvpClientEvent,
     getClientTodayWorkout,
     startClientWorkoutSession,
     recordClientSessionSets,

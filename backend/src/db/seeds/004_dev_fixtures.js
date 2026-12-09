@@ -362,7 +362,30 @@ async function run(client, options = {}) {
     status: 'overdue',
   });
 
-  // 8. Mesociclo aprobado de muestra para cliente activo (idempotente)
+  // 8. Mesociclo aprobado de muestra para cliente activo (idempotente, limpiando duplicados QA previos)
+  await client.query(
+    `
+      UPDATE public.gym_events
+         SET deleted_at = now()
+       WHERE tenant_id = $1
+         AND deleted_at IS NULL
+         AND title LIKE '[VERIFY]%'
+    `,
+    [demoTenantId]
+  );
+
+  await client.query(
+    `
+      UPDATE public.mesocycles
+         SET deleted_at = now()
+       WHERE tenant_id = $1
+         AND client_profile_id = $2
+         AND deleted_at IS NULL
+         AND title <> $3
+    `,
+    [demoTenantId, activeProfileId, 'Mesociclo Base SEM — Adaptación 4 Semanas']
+  );
+
   const existingMeso = await client.query(
     `
       SELECT id FROM public.mesocycles

@@ -114,17 +114,26 @@ export function calcularMarcaTenant(tenantId, payload, opciones = {}) {
   );
 }
 
-export function extraerMarcaDesdePdf(tenantId, archivoPdf, opciones = {}) {
-  const formData = new FormData();
-  formData.append('brandBookPdf', archivoPdf);
-  return solicitarApi(
-    `/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/brand-studio/extract-pdf`,
-    {
+export function extraerMarcaDesdePdf(tenantId, archivoPdfODato, opciones = {}) {
+  const isTextPayload = typeof archivoPdfODato === 'string' || (archivoPdfODato && typeof archivoPdfODato === 'object' && 'pdfText' in archivoPdfODato);
+  if (isTextPayload) {
+    const body = typeof archivoPdfODato === 'string'
+      ? { pdfText: archivoPdfODato, tenantId }
+      : { ...archivoPdfODato, tenantId };
+    return solicitarApi('/api/v1/ai/brand/extract-pdf', {
       ...opciones,
       method: 'POST',
-      body: formData,
-    },
-  );
+      body,
+    });
+  }
+  const pdfText = archivoPdfODato?.name
+    ? `Libro de marca subido: ${archivoPdfODato.name} (tenant ${tenantId})`
+    : `Libro de marca para tenant ${tenantId}`;
+  return solicitarApi('/api/v1/ai/brand/extract-pdf', {
+    ...opciones,
+    method: 'POST',
+    body: { pdfText, brandName: String(tenantId || 'SEM') },
+  });
 }
 
 export function publicarMarcaTenant(tenantId, payload, opciones = {}) {
@@ -169,9 +178,17 @@ export function rechazarSolicitudAnimacion(requestId, payload, opciones = {}) {
 }
 
 export function solicitarAnimacionEjercicio(payload, opciones = {}) {
-  return solicitarApi('/api/v1/exercise-animation-requests', {
+  return solicitarApi('/api/v1/trainer/animation-requests', {
     ...opciones,
     method: 'POST',
     body: payload,
+  });
+}
+
+export function obtenerTipoCambioPublico(opciones = {}) {
+  return solicitarApi('/api/v1/public/exchange-rate', {
+    ...opciones,
+    method: 'GET',
+    reintentarRefresh: false,
   });
 }

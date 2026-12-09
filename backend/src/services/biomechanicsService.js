@@ -581,6 +581,37 @@ function createBiomechanicsService({
     return fn;
   }
 
+  function sanitizeInBodyForClient(record) {
+    if (!record || typeof record !== 'object') return record;
+    const {
+      clinical_conditions_note: _clinicalNote,
+      clinicalConditionsNote: _clinicalNoteCamel,
+      ...rest
+    } = record;
+    return rest;
+  }
+
+  function sanitizeAnthropometryForClient(record) {
+    if (!record || typeof record !== 'object') return record;
+    const sanitized = {};
+    for (const [key, value] of Object.entries(record)) {
+      if (
+        key === 'asymmetry_notes' ||
+        key === 'asymmetryNotes' ||
+        key === 'measurements_cm' ||
+        key === 'measurementsCm' ||
+        key === 'derived_lever_tags' ||
+        key === 'derivedLeverTags' ||
+        key.startsWith('lever_') ||
+        /^lever[A-Z]/.test(key)
+      ) {
+        continue;
+      }
+      sanitized[key] = value;
+    }
+    return sanitized;
+  }
+
   // --- InBody (24 campos) ---
   async function listInBodyRecords({ auth, clientProfileId, expiresInSec = 180 }) {
     await assertOwnerClientOrAssignedTrainer(auth, clientProfileId);
@@ -590,10 +621,12 @@ function createBiomechanicsService({
     );
     const records = await repo.listInBodyRecords(getTenantDbContext(auth), { clientProfileId });
     const signFn = resolveSignedDownloadFn();
+    const isClientRequester = auth?.role === 'client';
 
     return Promise.all(
       records.map(async (record) => {
-        const { source_file_storage_path: rawPath, ...safeRecord } = record;
+        const { source_file_storage_path: rawPath, ...restRecord } = record;
+        const safeRecord = isClientRequester ? sanitizeInBodyForClient(restRecord) : restRecord;
         let signedUrl = null;
         let signedExpiresInSec = null;
 
@@ -816,7 +849,11 @@ function createBiomechanicsService({
   // --- Antropometría (rápida 3 palancas + 24 medidas opcionales) ---
   async function listAnthropometry({ auth, clientProfileId }) {
     await assertOwnerClientOrAssignedTrainer(auth, clientProfileId);
-    return repo.listAnthropometry(getTenantDbContext(auth), { clientProfileId });
+    const records = await repo.listAnthropometry(getTenantDbContext(auth), { clientProfileId });
+    if (auth?.role === 'client') {
+      return records.map(sanitizeAnthropometryForClient);
+    }
+    return records;
   }
 
   async function createAnthropometry({ auth, clientProfileId, payload }) {
@@ -870,18 +907,24 @@ function createBiomechanicsService({
     const [inbodyHistory, physicalTests, anthropometryHistory, photosResult] = await Promise.all([
       listInBodyRecords({ auth, clientProfileId: profile.id, expiresInSec: 180 }),
       repo.listPhysicalTests(ctx, { clientProfileId: profile.id }),
-      repo.listAnthropometry(ctx, { clientProfileId: profile.id }),
+      listAnthropometry({ auth, clientProfileId: profile.id }),
       listProgressPhotos({ auth, clientProfileId: profile.id, expiresInSec: 180 }),
     ]);
+
+    const isClientRequester = auth?.role === 'client';
 
     return {
       clientProfileId: profile.id,
       primaryGoal: profile.primary_goal || null,
       onboardingState: profile.onboarding_state,
       portabilityConsent: Boolean(profile.portability_consent),
-      inbodyHistory,
+      inbodyHistory: isClientRequester
+        ? inbodyHistory.map(sanitizeInBodyForClient)
+        : inbodyHistory,
       physicalTests,
-      anthropometryHistory,
+      anthropometryHistory: isClientRequester
+        ? anthropometryHistory.map(sanitizeAnthropometryForClient)
+        : anthropometryHistory,
       progressPhotos: photosResult.photos,
     };
   }

@@ -5,6 +5,7 @@ const { validate } = require('../middlewares/validate');
 const { authenticate, requireRoles } = require('../middlewares/auth');
 const { createTrainerController } = require('../controllers/trainerController');
 const { PHYSICAL_TEST_CATEGORIES } = require('../services/biomechanicsService');
+const { defaultExtendedOpsService } = require('../services/extendedOpsService');
 
 const uuidLike = z
   .string()
@@ -198,7 +199,7 @@ const animationRequestSchema = z.object({
   technicalNotes: z.string().trim().max(1500).optional(),
 });
 
-function createTrainerRouter({ biomechanicsService, routineService, trainerService } = {}) {
+function createTrainerRouter({ biomechanicsService, routineService, trainerService, extendedOpsService = defaultExtendedOpsService } = {}) {
   const router = Router();
   const controller = createTrainerController(biomechanicsService, routineService, trainerService);
 
@@ -377,6 +378,36 @@ function createTrainerRouter({ biomechanicsService, routineService, trainerServi
     requireRoles('trainer'),
     validate({ params: idParam }),
     controller.approveMesocycle
+  );
+
+  // Pagos manuales de entrenador independiente (SIN IA)
+  router.post(
+    '/clients/:clientId/payments',
+    requireRoles('trainer'),
+    validate({
+      params: clientIdParam,
+      body: z.object({
+        amount: z.coerce.number().min(0),
+        currency: z.enum(['CRC', 'USD']).optional().default('CRC'),
+        paymentMethod: z.enum(['sinpe', 'transfer', 'cash', 'card', 'other']).optional().default('sinpe'),
+        periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        referenceCode: z.string().trim().max(100).optional(),
+        notes: z.string().trim().max(1000).optional(),
+      }),
+    }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.createIndependentTrainerPayment({
+          auth: req.auth,
+          clientProfileId: req.params.clientId,
+          ...req.body,
+        });
+        res.status(201).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
   );
 
   return router;

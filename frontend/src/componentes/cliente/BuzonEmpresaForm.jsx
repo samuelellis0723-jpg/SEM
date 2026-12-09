@@ -60,15 +60,15 @@ export function BuzonEmpresaForm() {
 
   return (
     <form onSubmit={manejarEnvio} className="space-y-3">
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-2 items-stretch gap-1.5">
         <button
           type="button"
           aria-pressed={tipo === 'machine'}
           onClick={() => setTipo('machine')}
-          className={`min-h-[44px] cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+          className={`flex h-11 min-h-[44px] w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-lg border px-2 text-center text-xs font-semibold transition ${
             tipo === 'machine'
-              ? 'bg-ink text-paper'
-              : 'border border-line bg-paper text-ink hover:border-ink/40'
+              ? 'border-ink bg-ink text-paper'
+              : 'border-line bg-paper text-ink hover:border-ink/40'
           }`}
         >
           {tf('cliente.perfil.tipoMaquina')}
@@ -77,10 +77,10 @@ export function BuzonEmpresaForm() {
           type="button"
           aria-pressed={tipo === 'anonymous_conduct'}
           onClick={() => setTipo('anonymous_conduct')}
-          className={`min-h-[44px] cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+          className={`flex h-11 min-h-[44px] w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-lg border px-2 text-center text-xs font-semibold transition ${
             tipo === 'anonymous_conduct'
-              ? 'bg-ink text-paper'
-              : 'border border-line bg-paper text-ink hover:border-ink/40'
+              ? 'border-ink bg-ink text-paper'
+              : 'border-line bg-paper text-ink hover:border-ink/40'
           }`}
         >
           {tf('cliente.perfil.tipoDenuncia')}
