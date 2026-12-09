@@ -1,0 +1,339 @@
+/* ================================================================
+   SEM DESIGN SYSTEM · ESTUDIO DEL ENTRENADOR (WABI-SABI DIGITAL)
+   Estilos editoriales portados desde interfaces/entrenador-web/index.html.
+   Nota: Las cards utilizan TarjetaWashi (rounded-2xl border-line bg-surface).
+   ================================================================ */
+
+.font-editorial {
+  font-family: var(--sem-font-serif, Georgia, 'Times New Roman', serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.h1-editorial {
+  font-family: var(--sem-font-serif, Georgia, 'Times New Roman', serif);
+  font-weight: 400;
+  font-size: clamp(1.7rem, 1.35rem + 1.3vw, 2.35rem);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.h2-editorial {
+  font-family: var(--sem-font-serif, Georgia, 'Times New Roman', serif);
+  font-weight: 400;
+  font-size: clamp(1.2rem, 1.05rem + 0.5vw, 1.5rem);
+  line-height: 1.25;
+}
+
+.meta-label {
+  font-size: 0.69rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* Tactile Exercise Row */
+.rx-row {
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.rx-row.active {
+  background-color: var(--bg-surface);
+  border-color: var(--border-line);
+  border-left: 4px solid var(--accent-terracotta);
+  box-shadow: 0 6px 18px rgba(37, 37, 32, 0.06);
+}
+
+.rx-row:not(.active):hover {
+  background-color: rgba(250, 249, 245, 0.65);
+}
+
+.cell-pill {
+  width: 100%;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--ink-primary);
+  background-color: #eceae0;
+  border: 1px solid #d8d6c9;
+  border-radius: 10px;
+  padding: 0.45rem 0.25rem;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.rx-row:not(.active) .cell-pill {
+  background-color: var(--bg-surface);
+  border-color: var(--border-line);
+}
+
+.cell-pill:focus {
+  outline: none;
+  border-color: var(--accent-terracotta);
+  background-color: #ffffff;
+}
+
+/* Routine table scroll hint & non-crushing columns */
+.rx-table-grid {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.6fr) 68px 72px 76px 76px 84px;
+  gap: 0.625rem;
+  align-items: center;
+}
+
+/* Container Queries */
+.profile-container,
+.rx-container {
+  container-type: inline-size;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.meso-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.fitt-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@container (max-width: 720px) {
+  .fitt-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 600px) {
+  .stat-grid,
+  .meso-grid {
+    grid-template-columns: 1fr;
+  }
+  .fitt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .fitt-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .stat-grid,
+  .meso-grid {
+    grid-template-columns: 1fr;
+  }
+  .fitt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sem-entrenador-piso,
+  .sem-entrenador-piso main {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+}
+
+/* Hanko Stamps */
+.stamp-terracotta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1.5px solid var(--accent-terracotta);
+  color: var(--accent-terracotta);
+  background-color: rgba(165, 45, 35, 0.05);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+
+.stamp-olive {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1.5px solid var(--status-olive);
+  color: var(--status-olive);
+  background-color: rgba(69, 98, 74, 0.07);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+
+/* Corte de Espada buttons */
+.sword-ink,
+.sword-terracotta,
+.sword-olive {
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+  cursor: pointer;
+  transition: color 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms ease;
+}
+
+.sword-ink {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  border: 1px solid var(--ink-primary);
+}
+
+.sword-ink::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--ink-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  z-index: -1;
+}
+
+.sword-ink:hover::before {
+  transform: scaleX(1);
+}
+
+.sword-ink:hover {
+  color: var(--bg-surface);
+}
+
+.sword-terracotta {
+  background-color: var(--accent-terracotta);
+  color: var(--bg-surface);
+  border: 1px solid var(--accent-terracotta);
+}
+
+.sword-terracotta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--ink-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  z-index: -1;
+}
+
+.sword-terracotta:hover::before {
+  transform: scaleX(1);
+}
+
+.sword-olive {
+  background-color: var(--status-olive);
+  color: var(--bg-surface);
+  border: 1px solid var(--status-olive);
+}
+
+.sword-olive::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--ink-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  z-index: -1;
+}
+
+.sword-olive:hover::before {
+  transform: scaleX(1);
+}
+
+/* Accessible Tabs */
+.sem-tablist {
+  display: flex;
+  overflow-x: auto;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border-line);
+  scroll-snap-type: inline proximity;
+  scrollbar-width: none;
+}
+
+.sem-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.sem-tablist [role='tab'] {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  padding: 0.65rem 1.05rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.sem-tablist [role='tab']:hover {
+  color: var(--ink-primary);
+}
+
+.sem-tablist [role='tab'][aria-selected='true'] {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.sem-tablist [role='tab'][aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2.5px solid var(--accent-terracotta);
+}
+
+@keyframes inkReveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.view-fade {
+  animation: inkReveal 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.sem-entrenador-estudio {
+  scroll-padding-top: 4.5rem;
+}
+
+.sem-entrenador-piso {
+  scroll-padding-top: calc(3.75rem + env(safe-area-inset-top, 0px));
+  scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+.sem-nav-strip {
+  scrollbar-width: none;
+}
+
+.sem-nav-strip::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sword-ink::before,
+  .sword-terracotta::before,
+  .sword-olive::before {
+    transition: none;
+  }
+  .view-fade {
+    animation: none;
+  }
+}
