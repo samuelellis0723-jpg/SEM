@@ -39,6 +39,8 @@ const copilotChatSchema = z.object({
   mode: z.enum(['quick_feedback', 'restructure_block']).optional().default('quick_feedback'),
   stream: z.boolean().optional().default(false),
   previousExercises: z.array(z.record(z.string(), z.any())).optional().default([]),
+  clientProfileId: uuidLike.optional(),
+  mesocycleId: z.string().optional(),
   trainerPrivateNotes: z.any().optional(),
 });
 
@@ -55,8 +57,18 @@ const importExcelSchema = z.object({
 });
 
 const extractInBodySchema = z.object({
-  rawText: z.string().trim().min(5).max(20000),
-});
+  rawText: z.string().trim().min(5).max(20000).optional(),
+  imageBase64: z
+    .string()
+    .min(16)
+    .max(1_800_000)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'La imagen InBody debe estar codificada en Base64.')
+    .optional(),
+  imageMediaType: z.enum(['image/jpeg', 'image/png', 'image/webp']).optional(),
+}).refine(
+  (data) => Boolean(data.rawText || (data.imageBase64 && data.imageMediaType)),
+  { message: 'Envía texto o una imagen InBody válida.' }
+);
 
 const extractBrandPdfSchema = z.object({
   pdfText: z.string().trim().min(5).max(50000),

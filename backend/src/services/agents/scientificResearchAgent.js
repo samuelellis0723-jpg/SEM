@@ -125,7 +125,36 @@ function createScientificResearchAgent({
       errors.push({ source: 'europe_pmc', message: err.message });
     }
 
-    // 2. OpenAlex API (abierta, sin llave)
+    // 2. NCBI PubMed E-utilities (esearch + esummary)
+    try {
+      const search = await fetchFn(
+        `${SCIENTIFIC_SOURCES.pubmed}?db=pubmed&term=${encoded}&retmode=json&retmax=${limit}`
+      );
+      const ids = search?.esearchresult?.idlist || [];
+      if (ids.length > 0) {
+        const summary = await fetchFn(
+          `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id=${ids.join(',')}&retmode=json`
+        );
+        const uids = summary?.result?.uids || [];
+        for (const uid of uids.slice(0, limit)) {
+          const item = summary?.result?.[uid];
+          if (!item) continue;
+          results.push({
+            externalRef: `pmid-${uid}`,
+            sourceApi: 'pubmed',
+            title: item.title || topic,
+            journal: item.fulljournalname || item.source || 'PubMed',
+            publishedAt: item.pubdate ? String(item.pubdate).slice(0, 10) : null,
+            citationUrl: `https://pubmed.ncbi.nlm.nih.gov/${uid}/`,
+            abstract: '',
+          });
+        }
+      }
+    } catch (err) {
+      errors.push({ source: 'pubmed', message: err.message });
+    }
+
+    // 3. OpenAlex API (abierta, sin llave)
     try {
       const data = await fetchFn(
         `${SCIENTIFIC_SOURCES.openalex}?search=${encoded}&per-page=${limit}`
@@ -144,6 +173,62 @@ function createScientificResearchAgent({
       }
     } catch (err) {
       errors.push({ source: 'openalex', message: err.message });
+    }
+
+    // 4. Semantic Scholar Graph API
+    try {
+      const data = await fetchFn(
+        `${SCIENTIFIC_SOURCES.semantic_scholar}?query=${encoded}&limit=${limit}&fields=title,year,journal,url,externalIds`
+      );
+      const papers = data?.data || [];
+      for (const p of papers.slice(0, limit)) {
+        results.push({
+          externalRef: p.externalIds?.PubMed
+            ? `pmid-${p.externalIds.PubMed}`
+            : `s2-${p.paperId || Date.now()}`,
+          sourceApi: 'semantic_scholar',
+          title: p.title || topic,
+          journal: p.journal?.name || 'Semantic Scholar',
+          publishedAt: p.year ? `${p.year}-01-01` : null,
+          citationUrl: p.url || null,
+          abstract: '',
+        });
+      }
+    } catch (err) {
+      errors.push({ source: 'semantic_scholar', message: err.message });
+    }
+
+    // 5. British Journal of Sports Medicine (BJSM RSS)
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), RESEARCH_TIMEOUT_MS);
+      const resp = await fetch(SCIENTIFIC_SOURCES.bjsm_rss, {
+        headers: { Accept: 'application/rss+xml, application/xml, text/xml', 'User-Agent': 'SEM-Research-Agent/1.0' },
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (resp.ok) {
+        const xml = await resp.text();
+        const itemMatches = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0, limit);
+        for (const match of itemMatches) {
+          const block = match[1];
+          const title = (block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i) || [])[1]?.trim();
+          const link = (block.match(/<link>([\s\S]*?)<\/link>/i) || [])[1]?.trim();
+          if (title) {
+            results.push({
+              externalRef: `bjsm-${Buffer.from(link || title).toString('base64url').slice(0, 16)}`,
+              sourceApi: 'bjsm_rss',
+              title,
+              journal: 'British Journal of Sports Medicine',
+              publishedAt: new Date().toISOString().slice(0, 10),
+              citationUrl: link || 'https://bjsm.bmj.com/',
+              abstract: '',
+            });
+          }
+        }
+      }
+    } catch (err) {
+      errors.push({ source: 'bjsm_rss', message: err.message });
     }
 
     return { results, errors };

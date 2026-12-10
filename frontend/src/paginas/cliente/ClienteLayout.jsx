@@ -159,9 +159,9 @@ function ClienteShellInterior({ children }) {
   const etiquetaQrSala = idioma === 'en' ? 'Floor QR' : 'QR Sala';
 
   return (
-    <div className="flex min-h-[100dvh] w-full justify-center bg-paper text-ink sm:py-4 md:py-6">
+    <div className="flex min-h-[100dvh] w-full justify-center bg-paper text-ink sm:py-4 md:py-6 lg:py-0">
       <div
-        className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-paper sm:h-[min(860px,calc(100dvh-3rem))] sm:min-h-0 sm:max-w-[430px] sm:rounded-[36px] sm:border sm:border-line sm:shadow-[0_24px_60px_rgba(37,37,32,0.14)]"
+        className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-paper sm:h-[min(860px,calc(100dvh-3rem))] sm:min-h-0 sm:max-w-[430px] sm:rounded-[36px] sm:border sm:border-line sm:shadow-[0_24px_60px_rgba(37,37,32,0.14)] lg:h-[100dvh] lg:max-w-none lg:rounded-none lg:border-0 lg:shadow-none"
         style={{
           backgroundImage: 'radial-gradient(rgba(37, 37, 32, 0.03) 1px, transparent 0)',
           backgroundSize: '20px 20px',
@@ -301,10 +301,41 @@ function ClienteShellInterior({ children }) {
           ) : null}
         </header>
 
-        {/* Área de contenido desplazable */}
-        <main id="cliente-contenido" className="flex-1 overflow-y-auto px-4 py-4 pb-24">
-          {children || <Outlet />}
-        </main>
+        <div className="flex min-h-0 flex-1">
+          <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
+            <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-muted">
+              {idioma === 'en' ? 'Client space' : 'Espacio del cliente'}
+            </p>
+            <nav
+              aria-label={idioma === 'en' ? 'Main navigation' : 'Navegación principal'}
+              className="flex flex-col gap-1"
+            >
+              {tabs.map(({ id, ruta, clave }) => (
+                <NavLink
+                  key={ruta}
+                  to={ruta}
+                  aria-current={location.pathname.includes(`/${id}`) ? 'page' : undefined}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${
+                      isActive ? 'bg-ink font-semibold text-paper' : 'text-ink hover:bg-paper'
+                    }`
+                  }
+                >
+                  <IconoNav tipo={id} />
+                  <span>{tf(clave)}</span>
+                </NavLink>
+              ))}
+            </nav>
+          </aside>
+
+          {/* Área de contenido desplazable */}
+          <main
+            id="cliente-contenido"
+            className="min-w-0 flex-1 overflow-y-auto px-4 py-4 pb-24 lg:px-8 lg:py-8 lg:pb-8"
+          >
+            {children || <Outlet />}
+          </main>
+        </div>
 
         {/* Toast flotante sobre el bottom nav */}
         {clienteUi?.toastMensaje ? (
@@ -320,7 +351,7 @@ function ClienteShellInterior({ children }) {
         {/* Barra de navegación inferior fija (h-[74px]) con indicador deslizante Terracota */}
         <nav
           aria-label="Navegación Cliente PWA"
-          className="sticky bottom-0 z-20 grid h-[74px] shrink-0 grid-cols-4 border-t border-line bg-surface px-2 pt-2.5 pb-2.5"
+          className="sticky bottom-0 z-20 grid h-[74px] shrink-0 grid-cols-4 border-t border-line bg-surface px-2 pt-2.5 pb-2.5 lg:hidden"
           style={{ paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))' }}
         >
           <div

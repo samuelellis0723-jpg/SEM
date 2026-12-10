@@ -115,20 +115,22 @@ const CATALOGO_CALENTAMIENTO_BASE = [
 
 const ES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const MAPA_GRUPOS_MUSCULARES = Object.freeze({
+  pierna: ['pierna', 'quadriceps', 'hamstrings', 'glutes', 'calves', 'hips', 'cuadriceps', 'cuádriceps', 'isquio', 'gluteo', 'glúteo', 'pantorrilla'],
+  pectoral: ['pectoral', 'chest', 'pecho'],
+  hombro: ['hombro', 'shoulders', 'deltoid'],
+  dorsal: ['dorsal', 'back', 'thoracic_spine', 'espalda', 'biceps', 'triceps'],
+  core: ['core', 'abs', 'abdominal'],
+  cuello: ['cuello', 'neck', 'cervical'],
+});
+
 function coincideGrupoMuscular(musculoItem, chipActivo) {
   if (chipActivo === 'Todos' || chipActivo === 'Mis ejercicios') return true;
   const norm = String(musculoItem || '').toLowerCase();
   const chip = chipActivo.toLowerCase();
-  if (chip === 'pierna') {
-    return (
-      norm.includes('pierna') ||
-      norm.includes('cuádriceps') ||
-      norm.includes('cuadriceps') ||
-      norm.includes('isquio') ||
-      norm.includes('glúteo') ||
-      norm.includes('gluteo') ||
-      norm.includes('pantorrilla')
-    );
+  const alias = MAPA_GRUPOS_MUSCULARES[chip];
+  if (alias) {
+    return alias.some((term) => norm.includes(term));
   }
   return norm.includes(chip);
 }
@@ -257,7 +259,7 @@ export function ModalCatalogoEjercicios({
 
   const ejerciciosFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return catalogoCombinado.filter((ex) => {
+    const filtrados = catalogoCombinado.filter((ex) => {
       if (chipActivo === 'Mis ejercicios' && !ex.isPrivate) return false;
       if (!coincideGrupoMuscular(ex.primaryMuscle, chipActivo)) return false;
       if (!q) return true;
@@ -265,6 +267,12 @@ export function ModalCatalogoEjercicios({
       const texto = normalizar(`${ex.nameEs || ''} ${ex.primaryMuscle || ''}`);
       const terminos = normalizar(q).split(/\s+/).filter((palabra) => palabra && palabra !== 'de');
       return terminos.every((palabra) => texto.includes(palabra));
+    });
+    return [...filtrados].sort((a, b) => {
+      const aHasGif = Boolean(a.gifUrl);
+      const bHasGif = Boolean(b.gifUrl);
+      if (aHasGif !== bHasGif) return aHasGif ? -1 : 1;
+      return 0;
     });
   }, [catalogoCombinado, chipActivo, busqueda]);
 

@@ -657,20 +657,7 @@ export function EntrenadorAgendaPagina() {
             </div>
           </div>
 
-          <svg
-            className="w-full h-2 text-ink"
-            viewBox="0 0 1000 8"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M0 4 Q 180 1, 420 5 T 820 3 L 1000 4"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              fill="none"
-              strokeOpacity="0.28"
-            />
-          </svg>
+          <hr className="border-0 border-t border-line" aria-hidden="true" />
 
           <EstadoVista estado={estado} mensajeError={error?.mensaje} onReintentar={recargar}>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

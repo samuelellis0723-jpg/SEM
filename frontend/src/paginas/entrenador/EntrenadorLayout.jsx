@@ -1,10 +1,12 @@
+import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { precargarConsultaApi } from '../../hooks/useConsultaApi.js';
+import { buscarEjerciciosCatalogo, listarClientesEntrenador } from '../../servicios/rutinasServicio.js';
 import { IndicadorOffline } from '../../componentes/cliente/IndicadorOffline.jsx';
 import {
   EntrenadorWebProveedor,
   useEntrenadorWebOpcional,
 } from '../../componentes/entrenador/EntrenadorWebContexto.jsx';
-import { SelectorModoEstudioPiso } from '../../componentes/entrenador/SelectorModoEstudioPiso.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { useSesionOpcional } from '../../contextos/SesionContexto.jsx';
 import { useModoEntrenador } from '../../hooks/useModoEntrenador.js';
@@ -37,6 +39,77 @@ function SemWordmarkSvg({ className = 'w-[88px] sm:w-[96px] h-auto' }) {
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+function MenuAjustesEntrenador({ modo, onCambiarModo, esEn }) {
+  function seleccionarModo(evento, nuevoModo) {
+    onCambiarModo(nuevoModo);
+    const details = evento.currentTarget.closest('details');
+    if (details) details.open = false;
+  }
+
+  return (
+    <details className="relative shrink-0">
+      <summary
+        aria-label={esEn ? 'Trainer settings' : 'Ajustes del entrenador'}
+        title={esEn ? 'Settings' : 'Ajustes'}
+        className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg border border-[#DEDDD3] bg-[#FAF9F5] text-[#252520] transition-colors hover:border-[#252520] [&::-webkit-details-marker]:hidden"
+      >
+        <svg
+          className="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </summary>
+      <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-[#DEDDD3] bg-[#FAF9F5] p-2 shadow-xl">
+        <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#6B6B62]">
+          {esEn ? 'Display' : 'Vista'}
+        </p>
+        <button
+          type="button"
+          aria-label={
+            esEn
+              ? 'Modo Estudio Desktop · View web interface'
+              : 'Modo Estudio Desktop · Ver interfaz web'
+          }
+          aria-pressed={modo === 'estudio'}
+          onClick={(evento) => seleccionarModo(evento, 'estudio')}
+          className={`flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg px-3 text-left text-sm ${
+            modo === 'estudio'
+              ? 'bg-[#252520] font-semibold text-[#FAF9F5]'
+              : 'text-[#252520] hover:bg-[#F5F3ED]'
+          }`}
+        >
+          <span>{esEn ? 'View web interface' : 'Ver interfaz web'}</span>
+          {modo === 'estudio' ? <span aria-hidden="true">✓</span> : null}
+        </button>
+        <button
+          type="button"
+          aria-label={
+            esEn
+              ? 'Modo Piso PWA · View mobile interface'
+              : 'Modo Piso PWA · Ver interfaz móvil'
+          }
+          aria-pressed={modo === 'piso'}
+          onClick={(evento) => seleccionarModo(evento, 'piso')}
+          className={`flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg px-3 text-left text-sm ${
+            modo === 'piso'
+              ? 'bg-[#252520] font-semibold text-[#FAF9F5]'
+              : 'text-[#252520] hover:bg-[#F5F3ED]'
+          }`}
+        >
+          <span>{esEn ? 'View mobile interface' : 'Ver interfaz móvil'}</span>
+          {modo === 'piso' ? <span aria-hidden="true">✓</span> : null}
+        </button>
+      </div>
+    </details>
   );
 }
 
@@ -275,6 +348,24 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
 
   const contenido = children || <Outlet context={{ modo, esModoPiso, cambiarModo }} />;
 
+  // Precarga en segundo plano de chunks y catálogos del sidebar para navegación instantánea
+  useEffect(() => {
+    if (import.meta.env?.MODE === 'test' || import.meta.env?.NODE_ENV === 'test') {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      import('./EntrenadorHoyPagina.jsx').catch(() => {});
+      import('./EntrenadorEstudioRutinaPagina.jsx').catch(() => {});
+      import('./EntrenadorClientesPagina.jsx').catch(() => {});
+      import('./EntrenadorBandejaIaPagina.jsx').catch(() => {});
+      import('./EntrenadorAgendaPagina.jsx').catch(() => {});
+      import('./EntrenadorChatPagina.jsx').catch(() => {});
+      precargarConsultaApi('trainer:exercises:all', () => buscarEjerciciosCatalogo({})).catch(() => {});
+      precargarConsultaApi('trainer:clients', () => listarClientesEntrenador({})).catch(() => {});
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   if (!esModoPiso) {
     return (
       <div
@@ -329,45 +420,8 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
               </button>
             </div>
 
-            {/* 3. Centro: Navegación principal horizontal (inline en >= xl, strip horizontal en < xl) */}
-            <nav
-              aria-label="Navegación principal"
-              className="sem-nav-strip order-4 basis-full w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] -mx-4 sm:-mx-6 px-4 sm:px-6 py-1.5 border-t border-[#DEDDD3] bg-[#F5F3ED] flex items-center gap-1 overflow-x-auto xl:order-3 xl:basis-auto xl:w-auto xl:mx-2 xl:px-0 xl:py-0 xl:border-t-0 xl:bg-transparent xl:gap-0.5 xl:overflow-visible min-w-0"
-            >
-              {tabsEstudio.map((tab) => {
-                const badgeCls =
-                  tab.activo && tab.id === 'inbox'
-                    ? 'bg-[#FAF9F5] text-[#252520]'
-                    : tab.badgeClass;
-
-                return (
-                  <NavLink
-                    key={tab.id}
-                    to={tab.to}
-                    aria-current={tab.activo ? 'page' : undefined}
-                    className={() =>
-                      `px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                        tab.activo
-                          ? 'bg-[#252520] text-[#FAF9F5] font-semibold'
-                          : 'text-[#252520] hover:bg-[#FAF9F5] xl:hover:bg-[#F5F3ED]'
-                      }`
-                    }
-                  >
-                    <span>{tab.label}</span>
-                    {typeof tab.badge === 'number' && tab.badge > 0 ? (
-                      <span
-                        className={`px-1.5 py-0.5 text-[10px] font-bold rounded-sm leading-none ${badgeCls}`}
-                      >
-                        {tab.badge}
-                      </span>
-                    ) : null}
-                  </NavLink>
-                );
-              })}
-            </nav>
-
-            {/* 4. Derecha: + Agregar usuario / Equipo, Turno, Estudio/Piso, ES/EN y Cerrar sesión */}
-            <div className="order-2 sm:order-3 xl:order-4 sm:ml-auto xl:ml-0 flex items-center gap-1.5 shrink-0 pb-2 sm:pb-0">
+            {/* 3. Derecha: + Agregar usuario, Turno, Estudio/Piso, ES/EN y Cerrar sesión */}
+            <div className="order-2 sm:order-3 ml-auto flex items-center gap-1.5 shrink-0 pb-2 sm:pb-0">
               {esPersonal ? (
                 <button
                   type="button"
@@ -376,39 +430,7 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
                 >
                   {esEn ? '+ Add User' : '+ Agregar usuario'}
                 </button>
-              ) : (
-                <div className="hidden sm:flex items-center gap-1.5 pr-2 border-r border-[#DEDDD3] shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`${base}/chat?thread=equipo`)}
-                    aria-label="Chat Equipo Sede"
-                    title="Chat Equipo Sede"
-                    className="w-7 h-7 rounded-full bg-[#252520] text-[#FAF9F5] text-[10px] font-bold flex items-center justify-center cursor-pointer"
-                  >
-                    EQ
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`${base}/chat?thread=ana`)}
-                    aria-label="Chat con Ana Morales"
-                    title="Ana Morales · En turno"
-                    className="relative w-7 h-7 rounded-full bg-[#E6E2D6] text-[#252520] text-[10px] font-bold flex items-center justify-center cursor-pointer"
-                  >
-                    AM
-                    <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#45624A] border-2 border-[#FAF9F5]" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`${base}/chat?thread=marco`)}
-                    aria-label="Chat con Marco Solís"
-                    title="Marco Solís · En turno"
-                    className="relative w-7 h-7 rounded-full bg-[#E6E2D6] text-[#252520] text-[10px] font-bold flex items-center justify-center cursor-pointer"
-                  >
-                    MS
-                    <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#45624A] border-2 border-[#FAF9F5]" />
-                  </button>
-                </div>
-              )}
+              ) : null}
 
               <div>
                 <label className="sr-only" htmlFor="entrenador-turno-select">
@@ -426,8 +448,6 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
                   <option value="off_shift">{esEn ? '○ Off Shift' : '○ Fuera de turno'}</option>
                 </select>
               </div>
-
-              <SelectorModoEstudioPiso modo={modo} onCambiarModo={cambiarModo} compacto />
 
               <div
                 role="group"
@@ -490,6 +510,8 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
                   <span className="hidden 2xl:inline">{t('comun.cerrarSesion')}</span>
                 </button>
               ) : null}
+
+              <MenuAjustesEntrenador modo={modo} onCambiarModo={cambiarModo} esEn={esEn} />
             </div>
           </div>
 
@@ -525,12 +547,87 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
           <IndicadorOffline />
         </header>
 
-        <main
-          id="entrenador-contenido"
-          className="flex-1 w-full max-w-[1380px] mx-auto px-6 py-6"
+        {/* Navegación compacta móvil/tablet (< lg) */}
+        <nav
+          aria-label="Navegación móvil entrenador"
+          className="lg:hidden border-b border-[#DEDDD3] bg-[#F5F3ED] px-4 py-2 flex items-center gap-1 overflow-x-auto"
         >
-          {contenido}
-        </main>
+          {tabsEstudio.map((tab) => {
+            const badgeCls =
+              tab.activo && tab.id === 'inbox'
+                ? 'bg-[#FAF9F5] text-[#252520]'
+                : tab.badgeClass;
+            return (
+              <NavLink
+                key={tab.id}
+                to={tab.to}
+                aria-current={tab.activo ? 'page' : undefined}
+                className={() =>
+                  `px-3 py-1.5 rounded-lg text-xs transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                    tab.activo
+                      ? 'bg-[#252520] text-[#FAF9F5] font-semibold'
+                      : 'text-[#252520] hover:bg-[#FAF9F5]'
+                  }`
+                }
+              >
+                <span>{tab.label}</span>
+                {typeof tab.badge === 'number' && tab.badge > 0 ? (
+                  <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-sm leading-none ${badgeCls}`}>
+                    {tab.badge}
+                  </span>
+                ) : null}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="flex flex-1 min-h-0">
+          {/* Sidebar lateral en escritorio (>= lg) */}
+          <aside className="hidden lg:flex lg:w-56 lg:shrink-0 lg:flex-col border-r border-[#DEDDD3] bg-[#FAF9F5] px-3 py-5">
+            <p className="px-3 mb-2 text-[10px] font-bold tracking-widest text-[#6B6B62] uppercase">
+              {esEn ? 'Trainer Workspace' : 'Panel Entrenador'}
+            </p>
+            <nav aria-label="Navegación principal" className="flex flex-col gap-1">
+              {tabsEstudio.map((tab) => {
+                const badgeCls =
+                  tab.activo && tab.id === 'inbox'
+                    ? 'bg-[#FAF9F5] text-[#252520]'
+                    : tab.badgeClass;
+
+                return (
+                  <NavLink
+                    key={tab.id}
+                    to={tab.to}
+                    aria-current={tab.activo ? 'page' : undefined}
+                    className={() =>
+                      `w-full px-3 py-2.5 rounded-xl text-[13px] transition-colors flex items-center justify-between gap-2 ${
+                        tab.activo
+                          ? 'bg-[#252520] text-[#FAF9F5] font-semibold'
+                          : 'text-[#252520] hover:bg-[#F5F3ED]'
+                      }`
+                    }
+                  >
+                    <span className="truncate">{tab.label}</span>
+                    {typeof tab.badge === 'number' && tab.badge > 0 ? (
+                      <span
+                        className={`px-1.5 py-0.5 text-[10px] font-bold rounded-sm leading-none ${badgeCls}`}
+                      >
+                        {tab.badge}
+                      </span>
+                    ) : null}
+                  </NavLink>
+                );
+              })}
+            </nav>
+          </aside>
+
+          <main
+            id="entrenador-contenido"
+            className="flex-1 min-w-0 w-full max-w-[1380px] mx-auto px-6 py-6"
+          >
+            {contenido}
+          </main>
+        </div>
       </div>
     );
   }
@@ -622,6 +719,8 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
                 <rect x="13" y="13" width="4" height="4" />
               </svg>
             </button>
+
+            <MenuAjustesEntrenador modo={modo} onCambiarModo={cambiarModo} esEn={esEn} />
           </div>
         </div>
 

@@ -9,10 +9,11 @@ function leerPreferenciaPersistida() {
   }
   try {
     const val = window.sessionStorage?.getItem(CLAVE_PREFERENCIA_MODO);
-    if (val === 'estudio' || val === 'piso') return val;
-    // En desktop (>= 1024px) al iniciar sesión, priorizar Modo Estudio Desktop
-    if (window.innerWidth >= ANCHO_ESTUDIO) {
-      return 'estudio';
+    const modoAutomatico = detectarModoAutomatico();
+    if (val === modoAutomatico) return val;
+    if (val === 'estudio' || val === 'piso') {
+      // Una preferencia de otro factor de pantalla no debe fijar el modo incorrecto.
+      window.sessionStorage?.removeItem(CLAVE_PREFERENCIA_MODO);
     }
     return null;
   } catch {
@@ -41,8 +42,8 @@ function detectarModoAutomatico() {
 }
 
 /**
- * Conmuta entre Modo Estudio Desktop (>= 1024px) y Modo Piso PWA a 1 pulgar (< 1024px),
- * persistiendo la preferencia manual en localStorage entre rutas y recargas.
+ * Conmuta entre Modo Estudio Desktop (>= 1024px) y Modo Piso PWA a 1 pulgar (< 1024px).
+ * La selección manual dura mientras se mantiene el mismo factor de pantalla.
  */
 export function useModoEntrenador(modoInicial) {
   const [overrideManual, setOverrideManual] = useState(
@@ -54,8 +55,19 @@ export function useModoEntrenador(modoInicial) {
     if (typeof window === 'undefined') {
       return undefined;
     }
+    let modoPrevio = detectarModoAutomatico();
     function alRedimensionar() {
-      setModoAutomatico(detectarModoAutomatico());
+      const modoSiguiente = detectarModoAutomatico();
+      if (modoSiguiente !== modoPrevio) {
+        modoPrevio = modoSiguiente;
+        setModoAutomatico(modoSiguiente);
+        setOverrideManual(null);
+        try {
+          window.sessionStorage?.removeItem(CLAVE_PREFERENCIA_MODO);
+        } catch {
+          // Ignorar límites de almacenamiento
+        }
+      }
     }
     window.addEventListener('resize', alRedimensionar);
     return () => window.removeEventListener('resize', alRedimensionar);

@@ -1721,14 +1721,68 @@ function createPgRoutineRepository() {
       });
     },
 
+    async getCopilotClientContext(ctx, { clientProfileId, trainerUserId }) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows: profileRows } = await client.query(
+          `SELECT primary_goal, medical_flags_json, blocked_patterns_json, onboarding_state
+             FROM public.client_profiles
+            WHERE id = $1 AND tenant_id = $2 AND assigned_trainer_id = $3 AND deleted_at IS NULL
+            LIMIT 1`,
+          [clientProfileId, ctx.tenantId, trainerUserId]
+        );
+        if (profileRows.length === 0) return null;
+
+        const [anthro, inbody, tests, notes] = await Promise.all([
+          client.query(
+            `SELECT height_cm, lever_lower_vs_upper, lever_arms_vs_torso, lever_neck_profile,
+                    asymmetry_notes, measurements_cm
+               FROM public.anthropometry_records
+              WHERE client_profile_id = $1 AND tenant_id = $2
+              ORDER BY recorded_at DESC LIMIT 1`,
+            [clientProfileId, ctx.tenantId]
+          ),
+          client.query(
+            `SELECT weight_lb, body_fat_pct, skeletal_muscle_lb, visceral_fat_level, bmr_kcal,
+                    clinical_conditions_note, measured_at
+               FROM public.inbody_records
+              WHERE client_profile_id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+              ORDER BY measured_at DESC LIMIT 1`,
+            [clientProfileId, ctx.tenantId]
+          ),
+          client.query(
+            `SELECT DISTINCT ON (test_category) test_category, joint_flags_json, computed_metrics_json
+               FROM public.physical_tests
+              WHERE client_profile_id = $1 AND tenant_id = $2 AND status = 'completed'
+              ORDER BY test_category, COALESCE(evaluated_at, created_at) DESC`,
+            [clientProfileId, ctx.tenantId]
+          ),
+          client.query(
+            `SELECT note_text, created_at
+               FROM public.trainer_private_notes
+              WHERE client_profile_id = $1 AND trainer_user_id = $2
+                AND tenant_id = $3 AND deleted_at IS NULL
+              ORDER BY created_at DESC LIMIT 10`,
+            [clientProfileId, trainerUserId, ctx.tenantId]
+          ),
+        ]);
+
+        return {
+          profile: profileRows[0],
+          anthropometry: anthro.rows[0] || null,
+          inbody: inbody.rows[0] || null,
+          physicalTests: tests.rows,
+          trainerNotes: notes.rows,
+        };
+      });
+    },
+
     async logAiUsage(ctx, entry) {
       return withTenantTransaction(ctx, async (client) => {
-        const { rows } = await client.query(
+        await client.query(
           `INSERT INTO public.ai_usage_logs
              (tenant_id, user_id, feature, provider, model, input_tokens, output_tokens,
               estimated_cost_usd, latency_ms, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-           RETURNING id, feature, provider, model, status`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
           [
             ctx.tenantId,
             ctx.userId || null,
@@ -1742,7 +1796,12 @@ function createPgRoutineRepository() {
             entry.status || 'success',
           ]
         );
-        return rows[0];
+        return {
+          feature: entry.feature,
+          provider: entry.provider || 'mock',
+          model: entry.model || 'mock',
+          status: entry.status || 'success',
+        };
       });
     },
   };
@@ -2946,10 +3005,43 @@ function createRoutineService({
   async function copilotChat({ auth, payload }) {
     await assertAiDailyQuota(auth, { feature: 'copilot_chat' });
 
+    let clientClinicalContext;
+    if (payload.clientProfileId) {
+      if (typeof repo.getCopilotClientContext !== 'function') {
+        throw new ErrorAplicacion({
+          statusCode: 501,
+          codigo: ERROR_CODES.VALIDACION_FALLIDA,
+          mensaje: 'El contexto clínico del Copiloto IA no está disponible.',
+        });
+      }
+      const loaded = await repo.getCopilotClientContext(getTenantDbContext(auth), {
+        clientProfileId: payload.clientProfileId,
+        trainerUserId: auth.userId,
+      });
+      if (!loaded) {
+        throw new ErrorAplicacion({
+          statusCode: 404,
+          codigo: ERROR_CODES.NO_ENCONTRADO,
+          mensaje: 'Cliente no encontrado o no asignado a este entrenador.',
+        });
+      }
+      clientClinicalContext = {
+        primaryGoal: loaded.profile?.primary_goal ?? null,
+        medicalFlags: loaded.profile?.medical_flags_json ?? {},
+        blockedPatterns: loaded.profile?.blocked_patterns_json ?? [],
+        onboardingState: loaded.profile?.onboarding_state ?? null,
+        anthropometry: loaded.anthropometry,
+        inbody: loaded.inbody,
+        physicalTests: loaded.physicalTests,
+        trainerObservations: (loaded.trainerNotes || []).map((n) => n.note_text),
+      };
+    }
+
     const aiResult = await aiProvider.copilotChatOnDemand({
       message: payload.message,
       mode: payload.mode || 'quick_feedback',
       previousExercises: payload.previousExercises || [],
+      ...(clientClinicalContext ? { clientClinicalContext } : {}),
       ...(payload.trainerPrivateNotes !== undefined
         ? { trainerPrivateNotes: payload.trainerPrivateNotes }
         : {}),
@@ -3012,6 +3104,8 @@ function createRoutineService({
 
     const aiResult = await aiProvider.extractInBodyOptional({
       rawText: payload.rawText || '',
+      imageBase64: payload.imageBase64 || null,
+      imageMediaType: payload.imageMediaType || null,
     });
 
     await recordTelemetry(auth, 'inbody_ocr', aiResult.telemetry);

@@ -18,7 +18,9 @@ const CHIPS_COMANDOS = [
 
 export function CopilotoIaPanel({
   mesocycleId,
+  clientProfileId,
   lockedExerciseIds = [],
+  previousExercises = [],
   mensajesChat,
   onAgregarMensajeChat,
   onAplicarComandoIa,
@@ -88,14 +90,16 @@ export function CopilotoIaPanel({
         message: texto,
         mode: 'quick_feedback',
         lockedExerciseIds,
+        previousExercises,
+        ...(clientProfileId ? { clientProfileId } : {}),
       });
 
       const ajusteLocal = onAplicarComandoIa?.(texto, res?.dato);
       const textoRespuesta =
-        res?.dato?.summary ||
         res?.dato?.reply ||
+        res?.dato?.summary ||
         ajusteLocal ||
-        `Sugerencia generada respetando ${lockedExerciseIds.length} ejercicios con candado.`;
+        `Listo. Revisé tu consulta respetando ${lockedExerciseIds.length} ejercicios con candado.`;
 
       registrarMensaje({
         id: `ai-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
@@ -130,6 +134,11 @@ export function CopilotoIaPanel({
             Asistente en vivo
           </p>
           <h2 className="sem-serif text-lg text-ink">Copiloto IA de Rutina</h2>
+          {clientProfileId ? (
+            <p className="mt-0.5 text-[11px] text-muted" data-testid="copiloto-contexto-activo">
+              Contexto activo: Mediciones · InBody · Padecimientos · Notas
+            </p>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           <span
