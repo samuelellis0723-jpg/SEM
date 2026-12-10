@@ -578,6 +578,13 @@ function obtenerIniciales(nombre) {
     .join('');
 }
 
+function normalizarBusquedaUsuario(valor) {
+  return String(valor || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase();
+}
+
 function traducirPalanca(valor, tipo) {
   const v = String(valor || '').toLowerCase();
   if (v.includes('long') || v.includes('largo')) return tipo === 'brazos' ? 'Largos' : 'Largo';
@@ -683,6 +690,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
   const [modoPeriodizacion, setModoPeriodizacion] = useState('meso');
 
   const [clientesDisponibles, setClientesDisponibles] = useState([]);
+  const [busquedaCliente, setBusquedaCliente] = useState('');
   const [clienteActivoId, setClienteActivoId] = useState(
     paramClienteId && paramClienteId !== 'activo' ? paramClienteId : 'cli-1',
   );
@@ -1713,6 +1721,14 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
     ];
   }, [clientesDisponibles, clienteActivoId, clienteActual]);
 
+  const clientesFiltrados = useMemo(() => {
+    const consulta = normalizarBusquedaUsuario(busquedaCliente.trim());
+    if (!consulta) return listaSelectorClientes;
+    return listaSelectorClientes.filter((cliente) =>
+      normalizarBusquedaUsuario(`${cliente.name} ${cliente.goal}`).includes(consulta),
+    );
+  }, [busquedaCliente, listaSelectorClientes]);
+
   if (cargandoInicial || cargandoCliente) {
     return (
       <div
@@ -1850,14 +1866,39 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                   )
                 ) : null}
               </div>
+              <label className="relative block">
+                <span className="sr-only">Buscar usuario</span>
+                <svg
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <circle cx="10.8" cy="10.8" r="6.8" />
+                  <path d="m16 16 4.2 4.2" />
+                </svg>
+                <input
+                  type="search"
+                  value={busquedaCliente}
+                  onChange={(evento) => setBusquedaCliente(evento.target.value)}
+                  placeholder="Buscar usuario..."
+                  aria-label="Buscar usuario"
+                  className="min-h-11 w-full rounded-xl border border-line bg-surface py-2 pr-3 pl-9 text-sm text-ink outline-none transition placeholder:text-muted focus:border-ink focus:ring-2 focus:ring-ink/10"
+                />
+              </label>
               <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:pb-0">
-                {listaSelectorClientes.map((cl) => {
+                {clientesFiltrados.map((cl) => {
                   const seleccionado = String(cl.id) === String(clienteActivoId);
                   return (
                     <button
                       key={cl.id}
                       type="button"
-                      onClick={() => seleccionarCliente(cl.id)}
+                      onClick={() => {
+                        seleccionarCliente(cl.id);
+                        setBusquedaCliente('');
+                      }}
                       className={`flex shrink-0 cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-colors lg:w-full ${
                         seleccionado
                           ? 'border-ink bg-ink text-surface'
@@ -1884,6 +1925,11 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                     </button>
                   );
                 })}
+                {clientesFiltrados.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-line px-3 py-4 text-center text-xs text-muted">
+                    No se encontraron usuarios.
+                  </p>
+                ) : null}
               </div>
             </aside>
 
