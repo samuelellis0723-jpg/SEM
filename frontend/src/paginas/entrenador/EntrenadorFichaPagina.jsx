@@ -542,20 +542,7 @@ export function EntrenadorFichaPagina({ modoForzado }) {
         </div>
 
         {/* Separador brush stroke */}
-        <svg
-          className="h-2 w-full text-ink"
-          viewBox="0 0 800 8"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M0 4 Q 200 1, 450 5 T 800 4"
-            stroke="currentColor"
-            strokeWidth="1.2"
-            fill="none"
-            strokeOpacity="0.25"
-          />
-        </svg>
+        <hr className="border-0 border-t border-line" aria-hidden="true" />
 
         {/* Apartado: Tests por realizar */}
         <section aria-labelledby="ficha-tests-titulo" className="space-y-4">
@@ -722,20 +709,7 @@ export function EntrenadorFichaPagina({ modoForzado }) {
         </TarjetaWashi>
 
         {/* Separador brush stroke */}
-        <svg
-          className="h-2 w-full text-ink"
-          viewBox="0 0 800 8"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M0 4 Q 200 1, 450 5 T 800 4"
-            stroke="currentColor"
-            strokeWidth="1.2"
-            fill="none"
-            strokeOpacity="0.25"
-          />
-        </svg>
+        <hr className="border-0 border-t border-line" aria-hidden="true" />
 
         {/* Mesociclos y Prescripciones */}
         <section aria-labelledby="ficha-mesociclos-titulo" className="space-y-4">

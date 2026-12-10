@@ -1,5 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { precargarConsultaApi } from '../../hooks/useConsultaApi.js';
 import { CopilotoIaPanel } from '../../componentes/entrenador/CopilotoIaPanel.jsx';
 import { useEntrenadorWebOpcional } from '../../componentes/entrenador/EntrenadorWebContexto.jsx';
 import { ModalAnadirDia } from '../../componentes/entrenador/ModalAnadirDia.jsx';
@@ -851,9 +852,11 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
       if (cancelado) return;
       try {
         obtenerCatalogoRealDb(controlador.signal).catch(() => {});
-        const respClientes = await listarClientesEntrenador({}, { signal: controlador.signal }).catch(
-          () => null,
-        );
+        const respClientes = await precargarConsultaApi('trainer:clients', () =>
+          listarClientesEntrenador({}, { signal: controlador.signal }),
+        )
+          .then((cached) => cached || listarClientesEntrenador({}, { signal: controlador.signal }))
+          .catch(() => null);
         if (cancelado || controlador.signal.aborted) return;
         const listaClientes = extraerListaRespuesta(respClientes);
         let clienteEfectivoId = paramClienteId || 'cli-1';
@@ -866,9 +869,16 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
         }
 
         if (paramMesocycleId) {
-          const mesoResp = await obtenerMesocicloDetalle(paramMesocycleId, {
-            signal: controlador.signal,
-          }).catch(() => null);
+          const [mesoResp, fichaResp] = await Promise.all([
+            obtenerMesocicloDetalle(paramMesocycleId, {
+              signal: controlador.signal,
+            }).catch(() => null),
+            ES_UUID_RE.test(String(clienteEfectivoId || ''))
+              ? obtenerFichaClienteEntrenador(clienteEfectivoId, {
+                  signal: controlador.signal,
+                }).catch(() => null)
+              : Promise.resolve(null),
+          ]);
           if (cancelado || controlador.signal.aborted) return;
           const normalizado = normalizarMesociclo(mesoResp?.dato || mesoResp);
           if (normalizado) {
@@ -884,27 +894,22 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
             setSemanaActivaId(mesocicloInicial.weeks[0]?.id || 'sem-1');
             setDiaActivoId(mesocicloInicial.weeks[0]?.days[0]?.id || 'dia-1');
           }
-          if (ES_UUID_RE.test(String(clienteEfectivoId || ''))) {
-            const fichaResp = await obtenerFichaClienteEntrenador(clienteEfectivoId, {
-              signal: controlador.signal,
-            }).catch(() => null);
-            if (!cancelado && !controlador.signal.aborted && fichaResp?.dato) {
-              const d = fichaResp.dato;
-              setFichaCliente({
-                id: clienteEfectivoId,
-                name: d.client?.fullName || d.fullName || `Cliente ${clienteEfectivoId}`,
-                goal: d.biomechanics?.goalText || d.client?.primaryGoal || 'Hipertrofia',
-                level: d.client?.level || 'Intermedio',
-                frequency: d.client?.trainingDaysPerWeek
-                  ? `${d.client.trainingDaysPerWeek} días / semana`
-                  : '3 días / semana',
-                flags: d.biomechanics?.jointFlags || [],
-                levers: {
-                  femur: traducirPalanca(d.anthropometry?.leverLowerVsUpper, 'femur'),
-                  brazos: traducirPalanca(d.anthropometry?.leverArmsVsTorso, 'brazos'),
-                },
-              });
-            }
+          if (fichaResp?.dato) {
+            const d = fichaResp.dato;
+            setFichaCliente({
+              id: clienteEfectivoId,
+              name: d.client?.fullName || d.fullName || `Cliente ${clienteEfectivoId}`,
+              goal: d.biomechanics?.goalText || d.client?.primaryGoal || 'Hipertrofia',
+              level: d.client?.level || 'Intermedio',
+              frequency: d.client?.trainingDaysPerWeek
+                ? `${d.client.trainingDaysPerWeek} días / semana`
+                : '3 días / semana',
+              flags: d.biomechanics?.jointFlags || [],
+              levers: {
+                femur: traducirPalanca(d.anthropometry?.leverLowerVsUpper, 'femur'),
+                brazos: traducirPalanca(d.anthropometry?.leverArmsVsTorso, 'brazos'),
+              },
+            });
           }
         } else if (ES_UUID_RE.test(String(clienteEfectivoId || ''))) {
           await cargarPerfilCliente(clienteEfectivoId, controlador.signal);
@@ -1825,20 +1830,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
             </div>
           </div>
 
-          <svg
-            className="h-2 w-full text-ink"
-            viewBox="0 0 1000 8"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M0 4 Q 260 1, 560 5 T 1000 4"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              fill="none"
-              strokeOpacity="0.28"
-            />
-          </svg>
+          <hr className="border-0 border-t border-line" aria-hidden="true" />
 
           <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
             {/* Izquierda: Selector de usuario */}
@@ -2195,17 +2187,17 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
           {/* Barra selectora rápida de cliente, mesociclo y semana */}
           <TarjetaWashi
             variante="compacta"
-            className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end"
           >
-            <div>
-              <label htmlFor={selectorClienteId} className="block text-xs font-semibold text-ink">
+            <div className="min-w-0">
+              <label htmlFor={selectorClienteId} className="block text-xs font-semibold leading-5 text-ink">
                 Cliente seleccionado
               </label>
               <select
                 id={selectorClienteId}
                 value={clienteActivoId}
                 onChange={(e) => seleccionarCliente(e.target.value)}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
               >
                 {listaSelectorClientes.map((cli) => (
                   <option key={cli.id} value={cli.id}>
@@ -2215,8 +2207,8 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
               </select>
             </div>
 
-            <div>
-              <label htmlFor={selectorMesoId} className="block text-xs font-semibold text-ink">
+            <div className="min-w-0">
+              <label htmlFor={selectorMesoId} className="block text-xs font-semibold leading-5 text-ink">
                 Mesociclo activo
               </label>
               <select
@@ -2248,7 +2240,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                     }
                   }
                 }}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+                className="mt-1.5 h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
               >
                 {mesociclosCliente.length === 0 ? (
                   <option value="">Sin mesociclos aún (Día 0)</option>
@@ -2262,9 +2254,9 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
               </select>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-1">
               {mesociclo.weeks.length > 1 ? (
-                <div className="flex flex-wrap gap-1" aria-label="Semanas">
+                <div className="flex flex-wrap gap-1.5" aria-label="Semanas">
                   {mesociclo.weeks.map((w) => (
                     <button
                       key={w.id}
@@ -2274,7 +2266,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                         if (w.days[0]) setDiaActivoId(w.days[0].id);
                         setFilaActivaIdx(0);
                       }}
-                      className={`min-h-[38px] cursor-pointer rounded-lg border px-2.5 text-xs font-semibold ${
+                      className={`h-11 min-w-[40px] cursor-pointer rounded-xl border px-3 text-xs font-semibold ${
                         w.id === semanaActiva?.id
                           ? 'border-olive bg-olive text-surface'
                           : 'border-line bg-paper text-ink'
@@ -2288,7 +2280,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
               <button
                 type="button"
                 onClick={() => setModalNuevoMesoAbierto(true)}
-                className="sword-ink min-h-[42px] cursor-pointer rounded-xl border border-ink bg-surface px-3.5 text-xs font-semibold text-ink"
+                className="sword-ink h-11 cursor-pointer rounded-xl border border-ink bg-surface px-4 text-xs font-semibold whitespace-nowrap text-ink"
               >
                 + Nuevo Mesociclo
               </button>
@@ -2340,56 +2332,38 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                 </div>
 
                 {/* Barra de acciones del día */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setModoCatalogo('ejercicio');
-                        setModalCatalogoAbierto(true);
-                      }}
-                      className="sword-terracotta inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-accent bg-accent px-4 py-2 text-xs font-semibold text-surface"
-                    >
-                      {tf('entrenador.estudio.anadirEjercicio')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={generarRutinaBiomecanica}
-                      title="Generar rutina con IA según el objetivo y perfil del cliente"
-                      className="sword-ink inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-ink bg-surface px-4 py-2 text-xs font-semibold text-ink"
-                    >
-                      <span>+</span> Generar
-                    </button>
-                  </div>
-                  <span className="text-[11px] text-muted">
-                    {semanaActiva?.days?.length === 1
-                      ? '1 día'
-                      : `${semanaActiva?.days?.length || 0} días`}{' '}
-                    ·{' '}
-                    {itemsDia.length === 1
-                      ? '1 ejercicio'
-                      : `${itemsDia.length} ejercicios`}
-                  </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModoCatalogo('ejercicio');
+                      setModalCatalogoAbierto(true);
+                    }}
+                    className="sword-terracotta inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-accent bg-accent px-4 py-2 text-xs font-semibold text-surface"
+                  >
+                    {tf('entrenador.estudio.anadirEjercicio')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={generarRutinaBiomecanica}
+                    title="Generar rutina con IA según el objetivo y perfil del cliente"
+                    className="sword-ink inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-ink bg-surface px-4 py-2 text-xs font-semibold text-ink"
+                  >
+                    <span>+</span> Generar
+                  </button>
                 </div>
               </div>
 
-              {/* Sección editable de Calentamiento (colapsable por defecto en móvil < 768px) */}
-              <TarjetaWashi variante="compacta" className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Sección editable de Calentamiento */}
+              <TarjetaWashi className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
                   <button
                     type="button"
                     aria-expanded={calentamientoMovilAbierto}
                     onClick={() => setCalentamientoMovilAbierto((v) => !v)}
                     className="flex items-center gap-2 text-left md:pointer-events-none"
                   >
-                    <span className="stamp-terracotta inline-flex shrink-0 items-center rounded border border-accent/60 bg-accent/5 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-accent uppercase">
-                      Calentamiento
-                    </span>
-                    <span className="text-[11px] text-muted">
-                      {(diaActivo?.warmupProtocol || []).length === 1
-                        ? '1 ejercicio'
-                        : `${(diaActivo?.warmupProtocol || []).length} ejercicios`}
-                    </span>
+                    <h2 className="sem-serif text-lg text-ink">Calentamiento</h2>
                     <svg
                       aria-hidden="true"
                       width="14"
@@ -2411,7 +2385,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                   <div
                     className={`${
                       calentamientoMovilAbierto ? 'flex' : 'hidden'
-                    } flex-wrap items-center gap-1.5 md:flex`}
+                    } flex-wrap items-center gap-2 md:flex`}
                   >
                     <button
                       type="button"
@@ -2419,14 +2393,14 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                         setModoCatalogo('warmup');
                         setModalCatalogoAbierto(true);
                       }}
-                      className="cursor-pointer rounded-lg border border-accent/40 bg-accent/5 px-2.5 py-1 text-[11px] font-semibold text-accent transition-colors hover:bg-accent/10"
+                      className="sword-terracotta cursor-pointer rounded-lg border border-accent bg-accent px-3 py-1.5 text-xs font-semibold text-surface"
                     >
                       + Añadir calentamiento
                     </button>
                     <button
                       type="button"
                       onClick={generarCalentamientoIa}
-                      className="cursor-pointer rounded-lg border border-ink/40 bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink transition-colors hover:border-ink"
+                      className="sword-ink cursor-pointer rounded-lg border border-ink bg-surface px-3 py-1.5 text-xs font-semibold text-ink"
                     >
                       ✦ Calentamiento IA
                     </button>
@@ -2451,7 +2425,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                         }));
                         notificarEstado('Plantilla de calentamiento cargada.');
                       }}
-                      className="rounded-lg border border-line bg-paper px-2.5 py-1 text-[11px] font-medium text-ink"
+                      className="h-8 rounded-lg border border-line bg-paper px-3 text-xs font-medium text-ink"
                     >
                       <option value="">Plantilla...</option>
                       <option value="escapular">Escapular Pro</option>
@@ -2986,7 +2960,18 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                 <CopilotoIaPanel
                   key={`${clienteActivoId}:${mesociclo?.id || 'none'}`}
                   mesocycleId={mesociclo.id}
+                  clientProfileId={ES_UUID_RE.test(String(clienteActivoId || '')) ? clienteActivoId : undefined}
                   lockedExerciseIds={lockedExerciseIds}
+                  previousExercises={itemsDia.map((it) => ({
+                    id: it.id,
+                    exercise_id: it.exerciseId,
+                    name_es: it.nameEs || it.name,
+                    sets_count: it.sets,
+                    target_reps: it.targetReps,
+                    target_weight_kg: it.targetWeightKg,
+                    rest_seconds: it.restSeconds,
+                    is_locked_by_trainer: Boolean(it.isLocked),
+                  }))}
                   mensajesChat={mensajesIa}
                   onAgregarMensajeChat={agregarMensajeChat}
                   onAplicarComandoIa={aplicarComandoCopiloto}

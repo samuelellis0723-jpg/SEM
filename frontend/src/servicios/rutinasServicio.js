@@ -368,11 +368,11 @@ export function importarRutinaExcelIa(payload, opciones = {}) {
   });
 }
 
-export function extraerInBodyIa(rawText, opciones = {}) {
+export function extraerInBodyIa(payload, opciones = {}) {
   return solicitarApi('/api/v1/ai/inbody/extract', {
     ...opciones,
     method: 'POST',
-    body: { rawText },
+    body: typeof payload === 'string' ? { rawText: payload } : payload,
   });
 }
 

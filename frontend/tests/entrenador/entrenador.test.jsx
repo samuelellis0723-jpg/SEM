@@ -106,12 +106,12 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
     await user.click(screen.getByRole('button', { name: /Volver a disponible/i }));
     expect(screen.queryByText(/Modo Evaluación Presencial:/i)).not.toBeInTheDocument();
 
-    // Cambio de workspace Individual -> Gym oculta + Agregar usuario y Pagos; muestra Chat Equipo Sede
+    // Cambio de workspace Individual -> Gym oculta + Agregar usuario y Pagos (sin avatares EQ/AM/MS)
     await user.click(screen.getByRole('button', { name: /Entrenador Individual/i }));
     const modalEntorno = screen.getByRole('dialog');
     await user.click(within(modalEntorno).getByRole('button', { name: /Gimnasio Empresa/i }));
     await user.click(within(modalEntorno).getByRole('button', { name: /Continuar/i }));
-    expect(screen.getByRole('button', { name: /Chat Equipo Sede/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Chat Equipo Sede/i })).not.toBeInTheDocument();
     expect(within(navEstudio).queryByRole('link', { name: /^Pagos$/i })).not.toBeInTheDocument();
 
     // Volver a Individual
@@ -297,7 +297,7 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
     // Tabla táctil usa .rx-table-grid y .cell-pill, sin ↑ ↓ ni subtítulo redundante ni emojis 🔒/🔓, y con singular "1 día"
     expect(container.querySelector('.rx-table-grid')).toBeInTheDocument();
     expect(container.querySelectorAll('.cell-pill').length).toBeGreaterThan(0);
-    expect(screen.getByText(/1 día · 2 ejercicios/i)).toBeInTheDocument();
+    expect(screen.queryByText(/1 día · 2 ejercicios/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Subir Prensa inclinada 45°/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Bajar Prensa inclinada 45°/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Cuádriceps · 4 × 10/i)).not.toBeInTheDocument();
@@ -331,7 +331,7 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
     await user.type(screen.getByLabelText(/Etiqueta del día/i), 'Día 2 · Torso');
     await user.click(screen.getByRole('button', { name: /Guardar día/i }));
     expect(screen.getByRole('tab', { name: /Día 2 · Torso/i })).toBeInTheDocument();
-    expect(screen.getByText(/2 días · 0 ejercicios/i)).toBeInTheDocument();
+    expect(screen.queryByText(/2 días · 0 ejercicios/i)).not.toBeInTheDocument();
 
     // Volver al Día 1 y consultar Copiloto IA bajo demanda -> envía lockedExerciseIds
     await user.click(screen.getByRole('tab', { name: /Día 1 · Tren Inferior/i }));

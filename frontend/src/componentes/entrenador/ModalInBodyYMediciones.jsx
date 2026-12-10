@@ -1,9 +1,71 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   guardarAntropometriaCliente,
+  extraerInBodyIa,
   registrarInBodyCliente,
 } from '../../servicios/rutinasServicio.js';
 import { CAMPOS_ANTRO_24 } from './ModalTestFisicoRunner.jsx';
+
+const MAX_FOTO_INBODY_BYTES = 1_250_000;
+const MAX_FOTO_ORIGINAL_BYTES = 10 * 1024 * 1024;
+
+function convertirABlob(canvas, calidad) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('No se pudo procesar la foto.'))),
+      'image/jpeg',
+      calidad,
+    );
+  });
+}
+
+async function prepararFotoInBody(archivo) {
+  if (!archivo || !['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type)) {
+    throw new Error('Selecciona una foto JPG, PNG o WebP.');
+  }
+  if (archivo.size > MAX_FOTO_ORIGINAL_BYTES) {
+    throw new Error('La foto supera 10 MB. Selecciona una imagen más pequeña.');
+  }
+
+  const objectUrl = URL.createObjectURL(archivo);
+  try {
+    const imagen = await new Promise((resolve, reject) => {
+      const elemento = new Image();
+      elemento.onload = () => resolve(elemento);
+      elemento.onerror = () => reject(new Error('No se pudo abrir la foto seleccionada.'));
+      elemento.src = objectUrl;
+    });
+
+    const escala = Math.min(1, 2200 / Math.max(imagen.naturalWidth, imagen.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(imagen.naturalWidth * escala));
+    canvas.height = Math.max(1, Math.round(imagen.naturalHeight * escala));
+    const contexto = canvas.getContext('2d');
+    if (!contexto) throw new Error('El navegador no pudo procesar la foto.');
+    contexto.drawImage(imagen, 0, 0, canvas.width, canvas.height);
+
+    let blob = await convertirABlob(canvas, 0.86);
+    if (blob.size > MAX_FOTO_INBODY_BYTES) blob = await convertirABlob(canvas, 0.72);
+    if (blob.size > MAX_FOTO_INBODY_BYTES) {
+      throw new Error('La foto sigue siendo muy pesada. Recórtala y vuelve a intentarlo.');
+    }
+
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('No se pudo preparar la foto.'));
+      reader.readAsDataURL(blob);
+    });
+    return {
+      base64: dataUrl.split(',')[1] || '',
+      mimeType: 'image/jpeg',
+      preview: dataUrl,
+      name: archivo.name,
+    };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
 const MAPA_FEMUR_A_API = Object.freeze({
   Corto: 'short_femur',
@@ -148,8 +210,12 @@ export function ModalInBodyCliente({
   const [visceral, setVisceral] = useState('');
   const [tmb, setTmb] = useState('');
   const [padecimientos, setPadecimientos] = useState('');
-  const [ocrSimulado, setOcrSimulado] = useState(false);
+  const [inbodyExtraido, setInbodyExtraido] = useState(false);
+  const [fotoInBody, setFotoInBody] = useState(null);
+  const [extrayendo, setExtrayendo] = useState(false);
+  const [errorExtraccion, setErrorExtraccion] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const fotoInputRef = useRef(null);
 
   useEffect(() => {
     if (!abierto) return;
@@ -168,20 +234,73 @@ export function ModalInBodyCliente({
         rec.clinicalConditionsNote ?? rec.clinical_conditions_note ?? padecimientosInicial ?? '',
       ),
     );
-    setOcrSimulado(false);
+    setInbodyExtraido(false);
+    setFotoInBody(null);
+    setExtrayendo(false);
+    setErrorExtraccion('');
   }, [abierto, inbodyInicial, padecimientosInicial]);
 
-  function simularOcrInBody() {
-    setPeso('162.4');
-    setGrasa('18.6');
-    setMuscEsq('76.8');
-    setMuscTot('124.2');
-    setOsea('6.9');
-    setAgua('58.9');
-    setProteinas('17.4');
-    setVisceral('5');
-    setTmb('1810');
-    setOcrSimulado(true);
+  async function manejarSeleccionFoto(evento) {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = '';
+    if (!archivo) return;
+
+    setExtrayendo(true);
+    setErrorExtraccion('');
+    setInbodyExtraido(false);
+    setFotoInBody(null);
+    setPeso('');
+    setGrasa('');
+    setMuscEsq('');
+    setMuscTot('');
+    setOsea('');
+    setAgua('');
+    setProteinas('');
+    setVisceral('');
+    setTmb('');
+    try {
+      const foto = await prepararFotoInBody(archivo);
+      setFotoInBody(foto);
+      const respuesta = await extraerInBodyIa({
+        imageBase64: foto.base64,
+        imageMediaType: foto.mimeType,
+      });
+      const extraido = respuesta?.dato || respuesta || {};
+      const valores = extraido.extractedFields || {};
+      const asignarNumero = (valor, setValor) => {
+        if (valor === null || valor === undefined || valor === '') return false;
+        const numero = Number(valor);
+        if (!Number.isFinite(numero) || numero <= 0) return false;
+        setValor(String(numero));
+        return true;
+      };
+
+      let camposEncontrados = 0;
+      [
+        [valores.weight_lb, setPeso],
+        [valores.body_fat_pct, setGrasa],
+        [valores.skeletal_muscle_lb, setMuscEsq],
+        [valores.total_muscle_lb, setMuscTot],
+        [valores.bone_mass_lb, setOsea],
+        [valores.body_water_pct, setAgua],
+        [valores.protein_pct, setProteinas],
+        [valores.visceral_fat_level, setVisceral],
+        [valores.bmr_kcal, setTmb],
+      ].forEach(([valor, setValor]) => {
+        if (asignarNumero(valor, setValor)) camposEncontrados += 1;
+      });
+
+      if (camposEncontrados === 0) {
+        throw new Error('No se reconocieron mediciones. Prueba con una foto más nítida y completa.');
+      }
+      setInbodyExtraido(true);
+    } catch (error) {
+      setErrorExtraccion(
+        error?.mensaje || error?.message || 'No se pudo extraer la información de la foto.',
+      );
+    } finally {
+      setExtrayendo(false);
+    }
   }
 
   async function manejarGuardar(evento) {
@@ -191,7 +310,10 @@ export function ModalInBodyCliente({
     const bmrInt = Number.parseInt(tmb, 10);
 
     const payload = {
-      sourceMode: ocrSimulado ? 'ai_extracted_confirmed' : 'manual',
+      sourceMode: inbodyExtraido ? 'ai_extracted_confirmed' : 'manual',
+      ...(fotoInBody
+        ? { fileBase64: fotoInBody.base64, declaredMimeType: fotoInBody.mimeType }
+        : {}),
       weightLb: numeroPositivoONulo(peso),
       bodyFatPct: peso !== '' || grasa !== '' ? (grasa !== '' ? Number(grasa) : undefined) : undefined,
       skeletalMuscleLb: numeroPositivoONulo(muscEsq),
@@ -240,23 +362,50 @@ export function ModalInBodyCliente({
       <form onSubmit={manejarGuardar} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-muted">
-            Edita cualquier medición manualmente o pre-rellena con IA:
+            Sube una foto para extraer las mediciones con IA o edítalas manualmente:
           </span>
+          <input
+            ref={fotoInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+            onChange={manejarSeleccionFoto}
+            className="hidden"
+            aria-label="Foto del reporte InBody"
+          />
           <button
             type="button"
-            onClick={simularOcrInBody}
+            onClick={() => fotoInputRef.current?.click()}
+            disabled={extrayendo}
             className="min-h-[38px] cursor-pointer rounded-xl border border-ink bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-ink hover:text-surface"
           >
-            ✦ Simular OCR InBody
+            {extrayendo ? 'Analizando foto...' : '✦ Extraer InBody'}
           </button>
         </div>
 
-        {ocrSimulado ? (
+        {fotoInBody ? (
+          <div className="flex items-center gap-3 rounded-xl border border-line bg-paper p-2">
+            <img
+              src={fotoInBody.preview}
+              alt="Vista previa del reporte InBody seleccionado"
+              className="h-16 w-16 rounded-lg border border-line object-cover"
+            />
+            <span className="min-w-0 truncate text-xs text-muted">{fotoInBody.name}</span>
+          </div>
+        ) : null}
+
+        {errorExtraccion ? (
+          <p role="alert" className="rounded-xl border border-clinical-red/30 bg-clinical-red/5 px-3 py-2 text-xs font-medium text-clinical-red">
+            {errorExtraccion}
+          </p>
+        ) : null}
+
+        {inbodyExtraido ? (
           <p
             role="status"
             className="rounded-xl border border-olive/40 bg-olive/10 px-3 py-2 text-xs font-medium text-olive"
           >
-            Datos de hoja InBody pre-rellenados por IA. Revisa y pulsa Guardar.
+            Datos extraídos de la foto. Revísalos y confirma con Guardar InBody.
           </p>
         ) : null}
 

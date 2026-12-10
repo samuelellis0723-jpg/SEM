@@ -11,6 +11,7 @@ import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
   actualizarSolicitudConcierge,
   listarSolicitudesConcierge,
+  sincronizarEvidenciaCientifica,
 } from '../../servicios/tenantServicio.js';
 
 const FILTROS_ESTADO = [
@@ -34,6 +35,7 @@ export function SuperAdminBandejaPagina() {
   const { t, idioma } = useI18n();
   const [filtroEstado, setFiltroEstado] = useState('all');
   const [procesandoId, setProcesandoId] = useState(null);
+  const [sincronizandoEvidencia, setSincronizandoEvidencia] = useState(false);
   const [avisoAccion, setAvisoAccion] = useState(null);
   const [modalRechazar, setModalRechazar] = useState(null);
 
@@ -85,14 +87,43 @@ export function SuperAdminBandejaPagina() {
     }
   }
 
+  async function manejarSincronizarEvidencia() {
+    setSincronizandoEvidencia(true);
+    setAvisoAccion(null);
+    try {
+      const resp = await sincronizarEvidenciaCientifica();
+      const total = resp?.dato?.documents?.length || 0;
+      setAvisoAccion(
+        idioma === 'en'
+          ? `Scientific Research Agent synced ${total} standardized Markdown/JSON document(s) for RAG.`
+          : `Agente Investigador Científico sincronizó ${total} documento(s) estandarizados (MD/JSON) para el RAG.`,
+      );
+    } catch (err) {
+      setAvisoAccion(err?.mensaje || t('comun.errorGenerico'));
+    } finally {
+      setSincronizandoEvidencia(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <p className="sem-meta text-xs font-semibold text-accent">
-          {idioma === 'en' ? 'CONCIERGE · ADMISSIONS' : 'CONCIERGE · ADMISIÓN'}
-        </p>
-        <h1 className="sem-serif mt-0.5 text-3xl text-ink">{t('superAdmin.bandeja.titulo')}</h1>
-        <p className="mt-1 text-sm text-muted">{t('superAdmin.bandeja.subtitulo')}</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="sem-meta text-xs font-semibold text-accent">
+            {idioma === 'en' ? 'CONCIERGE · ADMISSIONS' : 'CONCIERGE · ADMISIÓN'}
+          </p>
+          <h1 className="sem-serif mt-0.5 text-3xl text-ink">{t('superAdmin.bandeja.titulo')}</h1>
+          <p className="mt-1 text-sm text-muted">{t('superAdmin.bandeja.subtitulo')}</p>
+        </div>
+        <Boton
+          type="button"
+          variante="secundario"
+          tamano="sm"
+          cargando={sincronizandoEvidencia}
+          onClick={manejarSincronizarEvidencia}
+        >
+          {idioma === 'en' ? 'Sync scientific evidence (AI)' : 'Sincronizar evidencia científica (IA)'}
+        </Boton>
       </div>
 
       <div role="tablist" aria-label="Filtros de estado Concierge" className="flex flex-wrap gap-2">
