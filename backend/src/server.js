@@ -4,6 +4,13 @@ const { app } = require('./app');
 const { env } = require('./config/env');
 const { closePool } = require('./db/pool');
 const { attachSocketServer } = require('./realtime/socketServer');
+const {
+  runPresenceTtlCleanupJob,
+  runAbsenceDay21AlertJob,
+  runCycleEndingAlertJob,
+  runGraceMembershipReminderJob,
+  runScientificEvidenceSyncJob,
+} = require('./jobs/cronJobs');
 
 function formatProcessErrorLog(event, error) {
   return JSON.stringify({
@@ -14,9 +21,40 @@ function formatProcessErrorLog(event, error) {
   });
 }
 
+function startNativeScheduler() {
+  if (env.IS_TEST) return () => {};
+
+  const presenceTimer = setInterval(() => {
+    runPresenceTtlCleanupJob().catch((err) =>
+      console.error(formatProcessErrorLog('cron_presence_error', err))
+    );
+  }, 30 * 60 * 1000); // Cada 30 min
+
+  const dailyTimer = setInterval(() => {
+    runAbsenceDay21AlertJob().catch(() => {});
+    runCycleEndingAlertJob().catch(() => {});
+    runGraceMembershipReminderJob().catch(() => {});
+  }, 24 * 60 * 60 * 1000); // Cada 24 h
+
+  const weeklyResearchTimer = setInterval(() => {
+    runScientificEvidenceSyncJob().catch(() => {});
+  }, 7 * 24 * 60 * 60 * 1000); // Cada 7 días
+
+  [presenceTimer, dailyTimer, weeklyResearchTimer].forEach((t) => {
+    if (typeof t.unref === 'function') t.unref();
+  });
+
+  return () => {
+    clearInterval(presenceTimer);
+    clearInterval(dailyTimer);
+    clearInterval(weeklyResearchTimer);
+  };
+}
+
 function startServer(port = env.PORT, { enableSocket = true } = {}) {
   const server = http.createServer(app);
   const realtime = enableSocket ? attachSocketServer(server, { config: env }) : null;
+  const stopScheduler = startNativeScheduler();
   let shuttingDown = false;
 
   server.listen(port, () => {
@@ -45,6 +83,9 @@ function startServer(port = env.PORT, { enableSocket = true } = {}) {
       forceExitTimer.unref();
     }
 
+    if (typeof stopScheduler === 'function') {
+      stopScheduler();
+    }
     if (realtime && realtime.io) {
       realtime.io.close();
     }
