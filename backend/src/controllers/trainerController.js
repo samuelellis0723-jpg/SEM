@@ -122,7 +122,11 @@ function createTrainerController(
 
     async listAppointments(req, res, next) {
       try {
-        const items = await trainerService.listAppointments({ auth: req.auth });
+        const items = await trainerService.listAppointments({
+          auth: req.auth,
+          from: req.query.from || null,
+          to: req.query.to || null,
+        });
         res.status(200).json({ datos: items, dato: { items }, meta: { total: items.length } });
       } catch (err) {
         next(err);

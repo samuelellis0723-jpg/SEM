@@ -116,31 +116,53 @@ async function verifySessionAgainstDb(decoded) {
     return null;
   }
   const pool = getPool();
-  if (decoded.jti) {
-    const { rows: revRows } = await pool.query(
-      `SELECT 1 FROM public.revoked_tokens WHERE jti = $1 AND expires_at > now() LIMIT 1`,
-      [decoded.jti]
-    );
-    if (revRows.length > 0) {
-      const err = new Error('REVOKED_TOKEN');
-      err.code = 'REVOKED_TOKEN';
-      throw err;
+
+  // Kiosk o token sin `sub`: solo aplica la lista de revocación.
+  if (decoded.scope === KIOSK_SCOPE || !decoded.sub) {
+    if (decoded.jti) {
+      const { rows: revRows } = await pool.query(
+        `SELECT 1 FROM public.revoked_tokens WHERE jti = $1 AND expires_at > now() LIMIT 1`,
+        [decoded.jti]
+      );
+      if (revRows.length > 0) {
+        const err = new Error('REVOKED_TOKEN');
+        err.code = 'REVOKED_TOKEN';
+        throw err;
+      }
     }
-  }
-  if (decoded.scope === KIOSK_SCOPE) {
     return null;
   }
-  if (!decoded.sub) {
-    return null;
-  }
-  const { rows: userRows } = await pool.query(
-    `SELECT is_active, deleted_at, is_platform_super_admin, COALESCE(token_version, 1) AS token_version
-       FROM public.users
-      WHERE id = $1
+
+  // Un solo viaje a la base: revocación + usuario + membresía/tenant del workspace activo.
+  // (Antes eran 3 consultas secuenciales por cada petición autenticada.)
+  const tenantId = decoded.activeTenantId || decoded.tenantId || null;
+  const { rows: sessionRows } = await pool.query(
+    `SELECT u.is_active,
+            u.deleted_at,
+            u.is_platform_super_admin,
+            COALESCE(u.token_version, 1) AS token_version,
+            EXISTS (
+              SELECT 1 FROM public.revoked_tokens r
+               WHERE r.jti = $2 AND r.expires_at > now()
+            ) AS is_revoked,
+            m.role AS membership_role,
+            m.status AS membership_status,
+            t.status AS tenant_status
+       FROM public.users u
+       LEFT JOIN public.tenant_memberships m
+              ON m.user_id = u.id AND m.tenant_id = $3::uuid
+       LEFT JOIN public.tenants t
+              ON t.id = m.tenant_id
+      WHERE u.id = $1
       LIMIT 1`,
-    [decoded.sub]
+    [decoded.sub, decoded.jti || null, tenantId]
   );
-  const dbUser = userRows[0];
+  const dbUser = sessionRows[0];
+  if (dbUser && dbUser.is_revoked) {
+    const err = new Error('REVOKED_TOKEN');
+    err.code = 'REVOKED_TOKEN';
+    throw err;
+  }
   if (!dbUser || !dbUser.is_active || dbUser.deleted_at) {
     const err = new Error('USER_INACTIVE');
     err.code = 'USER_INACTIVE';
@@ -155,24 +177,18 @@ async function verifySessionAgainstDb(decoded) {
     throw err;
   }
 
-  const tenantId = decoded.activeTenantId || decoded.tenantId || null;
   if (tenantId && !dbUser.is_platform_super_admin) {
-    const { rows: memRows } = await pool.query(
-      `SELECT m.role, m.status AS membership_status, t.status AS tenant_status
-         FROM public.tenant_memberships m
-         JOIN public.tenants t ON t.id = m.tenant_id
-        WHERE m.user_id = $1 AND m.tenant_id = $2
-        LIMIT 1`,
-      [decoded.sub, tenantId]
-    );
-    const membership = memRows[0];
-    if (!membership || membership.membership_status !== 'active' || membership.tenant_status !== 'active') {
+    if (
+      !dbUser.membership_role ||
+      dbUser.membership_status !== 'active' ||
+      dbUser.tenant_status !== 'active'
+    ) {
       const err = new Error('MEMBERSHIP_INACTIVE');
       err.code = 'MEMBERSHIP_INACTIVE';
       throw err;
     }
     return {
-      role: membership.role,
+      role: dbUser.membership_role,
       isSuperAdmin: false,
     };
   }

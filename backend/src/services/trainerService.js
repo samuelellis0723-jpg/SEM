@@ -404,7 +404,7 @@ function createPgTrainerRepository() {
       });
     },
 
-    async listTrainerAppointments(ctx, { role }) {
+    async listTrainerAppointments(ctx, { role, from = null, to = null }) {
       return withTenantTransaction(ctx, async (client) => {
         const conditions = ['a.tenant_id = $1'];
         const params = [ctx.tenantId];
@@ -412,6 +412,14 @@ function createPgTrainerRepository() {
         if (role === 'trainer') {
           params.push(ctx.userId);
           conditions.push(`a.trainer_user_id = $${params.length}`);
+        }
+        if (from) {
+          params.push(from);
+          conditions.push(`a.starts_at >= $${params.length}::timestamptz`);
+        }
+        if (to) {
+          params.push(to);
+          conditions.push(`a.starts_at < $${params.length}::timestamptz`);
         }
 
         const { rows } = await client.query(
@@ -1171,8 +1179,12 @@ function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
     return items;
   }
 
-  async function listAppointments({ auth }) {
-    const rows = await repo.listTrainerAppointments(getTenantDbContext(auth), { role: auth.role });
+  async function listAppointments({ auth, from = null, to = null }) {
+    const rows = await repo.listTrainerAppointments(getTenantDbContext(auth), {
+      role: auth.role,
+      from,
+      to,
+    });
     return rows.map((row) => ({
       id: row.id,
       clientProfileId: row.client_profile_id,

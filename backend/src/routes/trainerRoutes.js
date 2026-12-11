@@ -15,6 +15,12 @@ const clientIdParam = z.object({ clientId: uuidLike });
 const callIdParam = z.object({ callId: uuidLike });
 const noteParams = z.object({ clientId: uuidLike, noteId: uuidLike });
 const idParam = z.object({ id: uuidLike });
+// Ventana opcional para no traer todo el histórico de citas (ISO-8601).
+const isoDateTime = z.string().datetime({ offset: true });
+const appointmentsQuerySchema = z.object({
+  from: isoDateTime.optional(),
+  to: isoDateTime.optional(),
+});
 const mesocycleIdParam = z.object({ mesocycleId: uuidLike });
 const mesocycleWeekParams = z.object({ mesocycleId: uuidLike, weekId: uuidLike });
 const createTrainerClientSchema = z.object({
@@ -246,7 +252,12 @@ function createTrainerRouter({ biomechanicsService, routineService, trainerServi
     controller.getClientProfile
   );
   router.get('/inbox', requireRoles('trainer', 'company_admin'), controller.getInbox);
-  router.get('/appointments', requireRoles('trainer', 'company_admin'), controller.listAppointments);
+  router.get(
+    '/appointments',
+    requireRoles('trainer', 'company_admin'),
+    validate({ query: appointmentsQuerySchema }),
+    controller.listAppointments
+  );
   router.post('/appointments', requireRoles('trainer', 'company_admin'), validate({ body: appointmentSchema }), controller.createAppointment);
 
   // Notas privadas del entrenador (estrictamente solo trainer titular; 403 a todos los demás)

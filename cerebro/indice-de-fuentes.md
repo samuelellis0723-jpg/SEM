@@ -27,6 +27,7 @@ Cada entrada enlaza la copia íntegra e inalterada del documento original dentro
 - [Composición corporal, historial médico y límite ético nutricional](02-Biomecanica-y-Evaluacion/composicion-corporal-y-salud.md)
 - [Periodización por fases y desbloqueo de ejercicios](02-Biomecanica-y-Evaluacion/periodizacion-y-desbloqueo.md)
 - [Generación de rutinas personalizadas con el Agente IA](03-Asistente-IA-Entrenador/generacion-rutinas-personalizadas.md)
+- [Copiloto IA de rutinas del entrenador](03-Asistente-IA-Entrenador/copiloto-ia-del-entrenador.md)
 - [Transparencia pedagógica: el porqué biomecánico de cada ejercicio](03-Asistente-IA-Entrenador/transparencia-pedagogica-por-que.md)
 - [Reestructuración de rutinas por inasistencia o imprevistos](03-Asistente-IA-Entrenador/reestructuracion-por-inasistencia.md)
 - [Gobernanza de IA y autoridad final del entrenador](03-Asistente-IA-Entrenador/gobernanza-ia-aprobacion-humana.md)

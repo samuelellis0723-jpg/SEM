@@ -163,6 +163,48 @@ function stripExifFromBuffer(buffer, mimeType) {
   return { buffer: Buffer.from(buffer), exifStripped: true, strippedSegments: 0 };
 }
 
+const EDITABLE_RECORDS = {
+  inbody: {
+    table: 'inbody_records',
+    soft: true,
+    cols: {
+      weightLb: 'weight_lb', bodyFatPct: 'body_fat_pct', skeletalMuscleLb: 'skeletal_muscle_lb',
+      totalMuscleLb: 'total_muscle_lb', boneMassLb: 'bone_mass_lb', bodyWaterPct: 'body_water_pct',
+      proteinPct: 'protein_pct', visceralFatLevel: 'visceral_fat_level', bmrKcal: 'bmr_kcal',
+      extendedMetrics: 'extended_metrics_json', clinicalConditionsNote: 'clinical_conditions_note',
+      measuredAt: 'measured_at',
+    },
+    json: new Set(['extended_metrics_json']),
+    merge: new Set(['extended_metrics_json']),
+  },
+  anthropometry: {
+    table: 'anthropometry_records',
+    cols: {
+      heightCm: 'height_cm', leverLowerVsUpper: 'lever_lower_vs_upper',
+      leverArmsVsTorso: 'lever_arms_vs_torso', leverNeckProfile: 'lever_neck_profile',
+      asymmetryNotes: 'asymmetry_notes', measurementsCm: 'measurements_cm',
+    },
+    json: new Set(['measurements_cm']),
+    merge: new Set(['measurements_cm']),
+  },
+  physical_test: {
+    table: 'physical_tests',
+    cols: {
+      status: 'status', results: 'results_json', computedMetrics: 'computed_metrics_json',
+      jointFlags: 'joint_flags_json', evaluatedAt: 'evaluated_at',
+    },
+    json: new Set(['results_json', 'computed_metrics_json', 'joint_flags_json']),
+    merge: new Set(['results_json', 'computed_metrics_json']),
+  },
+  note: {
+    table: 'trainer_private_notes',
+    soft: true,
+    cols: { noteText: 'note_text' },
+    json: new Set(),
+    merge: new Set(),
+  },
+};
+
 function createPgBiomechanicsRepository() {
   return {
     async findClientProfile(ctx, clientProfileId) {
@@ -436,6 +478,31 @@ function createPgBiomechanicsRepository() {
           ]
         );
         return rows[0];
+      });
+    },
+
+    // Edición parcial por lista blanca (el SQL solo usa columnas de EDITABLE_RECORDS, nunca claves del usuario).
+    async updateRecord(ctx, { kind, recordId, clientProfileId, trainerUserId, changes }) {
+      const def = EDITABLE_RECORDS[kind];
+      const params = [recordId, ctx.tenantId, clientProfileId];
+      const sets = Object.entries(changes).map(([col, val]) => {
+        params.push(def.json.has(col) ? JSON.stringify(val) : val);
+        const ph = `$${params.length}`;
+        if (!def.json.has(col)) return `${col} = ${ph}`;
+        return def.merge.has(col) ? `${col} = COALESCE(${col}, '{}'::jsonb) || ${ph}::jsonb` : `${col} = ${ph}::jsonb`;
+      });
+      let where = 'id = $1 AND tenant_id = $2 AND client_profile_id = $3';
+      if (def.soft) where += ' AND deleted_at IS NULL';
+      if (kind === 'note') {
+        params.push(trainerUserId);
+        where += ` AND trainer_user_id = $${params.length}`;
+      }
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows } = await client.query(
+          `UPDATE public.${def.table} SET ${sets.join(', ')} WHERE ${where} RETURNING id`,
+          params
+        );
+        return rows[0] || null;
       });
     },
   };
@@ -890,6 +957,34 @@ function createBiomechanicsService({
     });
   }
 
+  // Edita parcialmente un registro existente (InBody, antropometría, prueba física o nota) del cliente asignado.
+  async function updateClientRecord({ auth, clientProfileId, kind, recordId, changes }) {
+    await assertAssignedTrainer(auth, clientProfileId);
+    const def = EDITABLE_RECORDS[kind];
+    const mapped = {};
+    for (const [key, value] of Object.entries(changes || {})) {
+      if (def?.cols[key] && value !== undefined) mapped[def.cols[key]] = value;
+    }
+    if (!def || Object.keys(mapped).length === 0) {
+      throw new ErrorAplicacion({
+        statusCode: 422,
+        codigo: ERROR_CODES.VALIDACION_FALLIDA,
+        mensaje: 'No hay campos editables válidos para este registro.',
+      });
+    }
+    const updated = await repo.updateRecord(getTenantDbContext(auth), {
+      kind, recordId, clientProfileId, trainerUserId: auth.userId, changes: mapped,
+    });
+    if (!updated) {
+      throw new ErrorAplicacion({
+        statusCode: 404,
+        codigo: ERROR_CODES.NO_ENCONTRADO,
+        mensaje: 'Registro no encontrado para este cliente.',
+      });
+    }
+    return updated;
+  }
+
   /**
    * Vista de progreso del cliente: lista blanca estricta (JAMÁS incluye trainer_private_notes).
    */
@@ -965,6 +1060,7 @@ function createBiomechanicsService({
     createAnthropometry,
     listPhysicalTests,
     createPhysicalTest,
+    updateClientRecord,
     getClientProgressView,
     reportClientAbsence,
   };

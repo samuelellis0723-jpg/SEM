@@ -131,6 +131,14 @@ function createApp(config = env, deps = {}) {
     publicController.getTenantManifest
   );
 
+  // Las respuestas de la API contienen datos personales/autenticados: nunca deben cachearse
+  // ni revalidarse con ETag (evita 304 sobre datos privados). Los controladores que
+  // necesiten otra política (p. ej. manifiesto público) la definen explícitamente.
+  app.use('/api/v1', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, private');
+    next();
+  });
+
   app.use('/api/v1', createApiV1Router({ ...deps, config }));
 
   app.use(notFoundHandler);

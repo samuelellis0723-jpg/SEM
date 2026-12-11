@@ -714,7 +714,7 @@ describe('Adaptador Anthropic Claude + MOCK_AI_MODE=true — aiProvider', () => 
 
       const sent = createMock.mock.calls[0][0];
       const content = sent.messages.map((m) => m.content).join('\n');
-      expect(sent.system).toContain('expediente técnico anonimizado');
+      expect(sent.system).toContain('expediente completo');
       expect(content).toContain('hipertrofia');
       expect(content).toContain('knee_pain');
       expect(content).toContain('171.5');

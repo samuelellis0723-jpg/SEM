@@ -353,7 +353,10 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
     if (import.meta.env?.MODE === 'test' || import.meta.env?.NODE_ENV === 'test') {
       return undefined;
     }
-    const timer = window.setTimeout(() => {
+    // Precarga diferida: se ejecuta cuando el navegador está inactivo (o tras un respaldo
+    // de 2.5 s) para no competir con los datos críticos de la vista actual por el pool de
+    // conexiones del backend ni por el ancho de banda.
+    const precargar = () => {
       import('./EntrenadorHoyPagina.jsx').catch(() => {});
       import('./EntrenadorEstudioRutinaPagina.jsx').catch(() => {});
       import('./EntrenadorClientesPagina.jsx').catch(() => {});
@@ -362,8 +365,21 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
       import('./EntrenadorChatPagina.jsx').catch(() => {});
       precargarConsultaApi('trainer:exercises:all', () => buscarEjerciciosCatalogo({})).catch(() => {});
       precargarConsultaApi('trainer:clients', () => listarClientesEntrenador({})).catch(() => {});
-    }, 300);
-    return () => window.clearTimeout(timer);
+    };
+    let idleId = null;
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(precargar, { timeout: 4000 });
+      } else {
+        precargar();
+      }
+    }, 2500);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+    };
   }, []);
 
   if (!esModoPiso) {

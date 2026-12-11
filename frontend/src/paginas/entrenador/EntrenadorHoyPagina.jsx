@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { useEntrenadorWebOpcional } from '../../componentes/entrenador/EntrenadorWebContexto.jsx';
 import { GrabadorDictadoVoz } from '../../componentes/entrenador/GrabadorDictadoVoz.jsx';
@@ -57,6 +57,15 @@ function claveFechaLocal(d) {
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
+}
+
+const RETARDO_AGRUPAR_RECARGA_MS = 150;
+
+function inicioSemanaIso(hoy = new Date()) {
+  const lunes = new Date(hoy);
+  lunes.setHours(0, 0, 0, 0);
+  lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
+  return lunes.toISOString();
 }
 
 function construirSemanaActual(hoy) {
@@ -177,7 +186,9 @@ export function EntrenadorHoyPagina() {
       obtenerPisoEnVivoEntrenador({}, { signal }).catch(() => ({
         dato: { activeInFloor: [], items: [] },
       })),
-      listarCitasEntrenador({}, { signal }).catch(() => ({
+      // Hoy solo pinta la semana actual (lunes–domingo) y las citas de hoy: no se descarga
+      // todo el histórico de citas.
+      listarCitasEntrenador({ from: inicioSemanaIso() }, { signal }).catch(() => ({
         dato: { items: [] },
       })),
     ]);
@@ -188,25 +199,46 @@ export function EntrenadorHoyPagina() {
     };
   });
 
+  // Una sola acción del backend publica varios eventos seguidos (queue:updated + floor:updated
+  // + evento de ventana). Se agrupan en UNA recarga para no abortar y relanzar la petición
+  // en vuelo por cada evento.
+  const temporizadorRecargaRef = useRef(null);
+  const recargarAgrupado = useCallback(() => {
+    if (temporizadorRecargaRef.current !== null) return;
+    temporizadorRecargaRef.current = window.setTimeout(() => {
+      temporizadorRecargaRef.current = null;
+      recargar();
+    }, RETARDO_AGRUPAR_RECARGA_MS);
+  }, [recargar]);
+
+  useEffect(
+    () => () => {
+      if (temporizadorRecargaRef.current !== null) {
+        window.clearTimeout(temporizadorRecargaRef.current);
+        temporizadorRecargaRef.current = null;
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    const alActualizar = () => recargar();
-    window.addEventListener('sem:piso-actualizado', alActualizar);
-    return () => window.removeEventListener('sem:piso-actualizado', alActualizar);
-  }, [recargar]);
+    window.addEventListener('sem:piso-actualizado', recargarAgrupado);
+    return () => window.removeEventListener('sem:piso-actualizado', recargarAgrupado);
+  }, [recargarAgrupado]);
 
   const { suscribirEvento } = useSocket();
 
   // Los controladores REST publican queue:updated / floor:updated. Al recibirlos
   // se refresca la cola FIFO y la presencia en sala sin recargar la página.
   useEffect(() => {
-    const cancelarCola = suscribirEvento('queue:updated', () => recargar());
-    const cancelarPiso = suscribirEvento('floor:updated', () => recargar());
+    const cancelarCola = suscribirEvento('queue:updated', recargarAgrupado);
+    const cancelarPiso = suscribirEvento('floor:updated', recargarAgrupado);
     return () => {
       cancelarCola();
       cancelarPiso();
     };
-  }, [recargar, suscribirEvento]);
+  }, [recargarAgrupado, suscribirEvento]);
 
   const [cola, setCola] = useState([]);
   const presentes = Array.isArray(datos?.presentes) ? datos.presentes : [];

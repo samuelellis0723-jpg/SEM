@@ -30,6 +30,8 @@ function createPublicController(
     async getTenantTheme(req, res, next) {
       try {
         const theme = await superAdminService.getTenantPublicTheme(req.params.slug);
+        // Tema público y casi estático: cacheable brevemente (los errores 403/404 no se cachean).
+        res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
         res.status(200).json({ dato: theme });
       } catch (err) {
         next(err);

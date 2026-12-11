@@ -9,6 +9,7 @@ const {
 const { createAiProvider } = require('../ai/aiProvider');
 const brandMath = require('../utils/brandMath');
 const { getTenantDbContext } = require('../middlewares/auth');
+const { applyCopilotActions } = require('./copilotActions');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1734,45 +1735,77 @@ function createPgRoutineRepository() {
 
         const [anthro, inbody, tests, notes] = await Promise.all([
           client.query(
-            `SELECT height_cm, lever_lower_vs_upper, lever_arms_vs_torso, lever_neck_profile,
-                    asymmetry_notes, measurements_cm
+            `SELECT id, capture_mode, height_cm, lever_lower_vs_upper, lever_arms_vs_torso,
+                    lever_neck_profile, asymmetry_notes, measurements_cm, recorded_at
                FROM public.anthropometry_records
               WHERE client_profile_id = $1 AND tenant_id = $2
-              ORDER BY recorded_at DESC LIMIT 1`,
+              ORDER BY recorded_at DESC LIMIT 5`,
             [clientProfileId, ctx.tenantId]
           ),
           client.query(
-            `SELECT weight_lb, body_fat_pct, skeletal_muscle_lb, visceral_fat_level, bmr_kcal,
+            `SELECT id, weight_lb, body_fat_pct, skeletal_muscle_lb, total_muscle_lb, bone_mass_lb,
+                    body_water_pct, protein_pct, visceral_fat_level, bmr_kcal, extended_metrics_json,
                     clinical_conditions_note, measured_at
                FROM public.inbody_records
               WHERE client_profile_id = $1 AND tenant_id = $2 AND deleted_at IS NULL
-              ORDER BY measured_at DESC LIMIT 1`,
+              ORDER BY measured_at DESC LIMIT 5`,
             [clientProfileId, ctx.tenantId]
           ),
           client.query(
-            `SELECT DISTINCT ON (test_category) test_category, joint_flags_json, computed_metrics_json
+            `SELECT id, test_category, status, results_json, computed_metrics_json, joint_flags_json,
+                    COALESCE(evaluated_at, created_at) AS evaluated_at
                FROM public.physical_tests
-              WHERE client_profile_id = $1 AND tenant_id = $2 AND status = 'completed'
-              ORDER BY test_category, COALESCE(evaluated_at, created_at) DESC`,
+              WHERE client_profile_id = $1 AND tenant_id = $2
+              ORDER BY COALESCE(evaluated_at, created_at) DESC LIMIT 30`,
             [clientProfileId, ctx.tenantId]
           ),
           client.query(
-            `SELECT note_text, created_at
+            `SELECT id, note_text, created_at
                FROM public.trainer_private_notes
               WHERE client_profile_id = $1 AND trainer_user_id = $2
                 AND tenant_id = $3 AND deleted_at IS NULL
-              ORDER BY created_at DESC LIMIT 10`,
+              ORDER BY created_at DESC LIMIT 30`,
             [clientProfileId, trainerUserId, ctx.tenantId]
           ),
         ]);
 
         return {
           profile: profileRows[0],
-          anthropometry: anthro.rows[0] || null,
-          inbody: inbody.rows[0] || null,
+          anthropometry: anthro.rows,
+          inbody: inbody.rows,
           physicalTests: tests.rows,
           trainerNotes: notes.rows,
         };
+      });
+    },
+
+    // Cartelera completa del entrenador: resumen compacto por cliente asignado.
+    async listCopilotRoster(ctx, { trainerUserId }) {
+      return withTenantTransaction(ctx, async (client) => {
+        const { rows } = await client.query(
+          `SELECT cp.id AS "clientProfileId", u.full_name AS nombre, cp.primary_goal AS "primaryGoal",
+                  cp.medical_flags_json AS "medicalFlags", cp.blocked_patterns_json AS "blockedPatterns",
+                  cp.last_attendance_at AS "lastAttendanceAt",
+                  (SELECT row_to_json(i) FROM (
+                     SELECT weight_lb, body_fat_pct, skeletal_muscle_lb, measured_at
+                       FROM public.inbody_records
+                      WHERE client_profile_id = cp.id AND tenant_id = cp.tenant_id AND deleted_at IS NULL
+                      ORDER BY measured_at DESC LIMIT 1) i) AS "ultimoInbody",
+                  (SELECT count(*)::int FROM public.physical_tests
+                    WHERE client_profile_id = cp.id AND tenant_id = cp.tenant_id AND status = 'completed') AS "pruebasCompletadas",
+                  (SELECT array_agg(left(n.note_text, 200)) FROM (
+                     SELECT note_text FROM public.trainer_private_notes
+                      WHERE client_profile_id = cp.id AND trainer_user_id = $2
+                        AND tenant_id = cp.tenant_id AND deleted_at IS NULL
+                      ORDER BY created_at DESC LIMIT 3) n) AS "notasRecientes"
+             FROM public.client_profiles cp
+             JOIN public.users u ON u.id = cp.user_id
+            WHERE cp.tenant_id = $1 AND cp.assigned_trainer_id = $2 AND cp.deleted_at IS NULL
+            ORDER BY u.full_name ASC
+            LIMIT 60`,
+          [ctx.tenantId, trainerUserId]
+        );
+        return rows;
       });
     },
 
@@ -2014,6 +2047,7 @@ function createRoutineService({
   repo = createPgRoutineRepository(),
   aiProvider = createAiProvider({ strictPrivacy: true }),
   config = env,
+  applyActions = applyCopilotActions,
 } = {}) {
   const fallbackDailyUsage = new Map();
 
@@ -3033,14 +3067,25 @@ function createRoutineService({
         anthropometry: loaded.anthropometry,
         inbody: loaded.inbody,
         physicalTests: loaded.physicalTests,
-        trainerObservations: (loaded.trainerNotes || []).map((n) => n.note_text),
+        trainerNotes: (loaded.trainerNotes || []).map((n) => ({
+          id: n.id,
+          noteText: n.note_text,
+          createdAt: n.created_at,
+        })),
       };
     }
+
+    const clientRoster =
+      typeof repo.listCopilotRoster === 'function'
+        ? await repo.listCopilotRoster(getTenantDbContext(auth), { trainerUserId: auth.userId })
+        : [];
 
     const aiResult = await aiProvider.copilotChatOnDemand({
       message: payload.message,
       mode: payload.mode || 'quick_feedback',
       previousExercises: payload.previousExercises || [],
+      activeClientProfileId: payload.clientProfileId || null,
+      clientRoster,
       ...(clientClinicalContext ? { clientClinicalContext } : {}),
       ...(payload.trainerPrivateNotes !== undefined
         ? { trainerPrivateNotes: payload.trainerPrivateNotes }
@@ -3054,8 +3099,16 @@ function createRoutineService({
 
     await recordTelemetry(auth, 'copilot_chat', aiResult.telemetry);
 
+    const appliedActions = await applyActions({ auth, actions: aiResult.actions });
+    const failed = appliedActions.filter((a) => !a.ok);
+    const reply = failed.length
+      ? `${aiResult.reply}\nNo pude aplicar: ${failed.map((a) => `${a.type} (${a.error})`).join('; ')}.`
+      : aiResult.reply;
+
     return {
       ...aiResult,
+      reply,
+      appliedActions,
       locksVerified: lockCheck.valid,
     };
   }

@@ -21,6 +21,7 @@ const { defaultEmailService } = require('./emailService');
 
 const REFRESH_TOKEN_BYTES = 32;
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 días
+const REFRESH_REUSE_GRACE_MS = 10 * 1000; // ventana de gracia para renovaciones concurrentes legítimas
 const DEFAULT_BCRYPT_ROUNDS = 12;
 
 function hashOpaqueToken(token) {
@@ -140,6 +141,21 @@ function createPgAuthRepository() {
         [tokenHash]
       );
       return rows[0] || null;
+    },
+
+    /**
+     * Reclama de forma atómica un refresh token para rotarlo. Solo un llamador concurrente
+     * obtiene `true`; el resto recibe `false` sin que se emita ningún token adicional.
+     */
+    async claimRefreshTokenForRotation(tokenId) {
+      const pool = getPool();
+      const { rowCount } = await pool.query(
+        `UPDATE public.auth_refresh_tokens
+            SET revoked_at = now()
+          WHERE id = $1 AND revoked_at IS NULL AND replaced_by_token_id IS NULL`,
+        [tokenId]
+      );
+      return rowCount === 1;
     },
 
     async rotateRefreshToken({ oldTokenId, newTokenId }) {
@@ -597,8 +613,17 @@ function createAuthService({
       });
     }
 
-    // Detección de reutilización: revoca toda la familia inmediatamente.
+    // Detección de reutilización: revoca toda la familia, salvo una carrera legítima
+    // (p. ej. dos pestañas renovando a la vez) dentro de una ventana de gracia corta.
     if (stored.revoked_at || stored.replaced_by_token_id) {
+      const revokedAtMs = stored.revoked_at ? new Date(stored.revoked_at).getTime() : 0;
+      if (revokedAtMs && Date.now() - revokedAtMs <= REFRESH_REUSE_GRACE_MS) {
+        throw new ErrorAplicacion({
+          statusCode: 401,
+          codigo: ERROR_CODES.NO_AUTENTICADO,
+          mensaje: 'El refresh token ya fue rotado por una solicitud concurrente.',
+        });
+      }
       await repo.revokeRefreshFamily(stored.family_id);
       throw new ErrorAplicacion({
         statusCode: 401,
@@ -622,6 +647,16 @@ function createAuthService({
         statusCode: 401,
         codigo: ERROR_CODES.NO_AUTENTICADO,
         mensaje: 'Usuario inactivo o inexistente.',
+      });
+    }
+
+    // Reclamo atómico: solo una solicitud concurrente puede rotar este token.
+    const claimed = await repo.claimRefreshTokenForRotation(stored.id);
+    if (!claimed) {
+      throw new ErrorAplicacion({
+        statusCode: 401,
+        codigo: ERROR_CODES.NO_AUTENTICADO,
+        mensaje: 'El refresh token ya fue rotado por una solicitud concurrente.',
       });
     }
 

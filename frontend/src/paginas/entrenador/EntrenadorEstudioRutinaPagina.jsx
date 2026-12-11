@@ -692,6 +692,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
 
   const [clientesDisponibles, setClientesDisponibles] = useState([]);
   const [busquedaCliente, setBusquedaCliente] = useState('');
+  const [paginaClientes, setPaginaClientes] = useState(1);
   const [clienteActivoId, setClienteActivoId] = useState(
     paramClienteId && paramClienteId !== 'activo' ? paramClienteId : 'cli-1',
   );
@@ -819,10 +820,13 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
     if (catalogoCargadoRef.current && catalogoDbRef.current.length > 0) {
       return catalogoDbRef.current;
     }
-    const resp = await buscarEjerciciosCatalogo(
-      {},
-      signal ? { signal } : {},
-    ).catch(() => null);
+    // Comparte la petición en vuelo/caché con la precarga del layout (misma clave) para no
+    // duplicar GET /exercises. La petición compartida no se enlaza a la señal de este
+    // efecto: así StrictMode/desmontajes no la cancelan para los demás consumidores.
+    // En pruebas la caché está deshabilitada (devuelve null) y se consulta directamente.
+    const resp =
+      (await precargarConsultaApi('trainer:exercises:all', () => buscarEjerciciosCatalogo({}))) ||
+      (await buscarEjerciciosCatalogo({}, signal ? { signal } : {}).catch(() => null));
     if (signal?.aborted) return catalogoDbRef.current;
     const lista = extraerListaRespuesta(resp, ['exercises', 'items']).filter((e) =>
       ES_UUID_RE.test(String(e?.id || '')),
@@ -942,6 +946,7 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
 
   function seleccionarCliente(idSel) {
     if (!idSel) return;
+    if (String(idSel) === String(clienteActivoId)) return;
     if (perfilAbortRef.current) {
       perfilAbortRef.current.abort();
       perfilAbortRef.current = null;
@@ -1734,7 +1739,14 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
     );
   }, [busquedaCliente, listaSelectorClientes]);
 
-  if (cargandoInicial || cargandoCliente) {
+  const totalPaginasClientes = Math.ceil(clientesFiltrados.length / 8);
+  const paginaClientesSegura = Math.min(paginaClientes, Math.max(totalPaginasClientes, 1));
+  const clientesPagina = useMemo(() => {
+    const inicio = (paginaClientesSegura - 1) * 8;
+    return clientesFiltrados.slice(inicio, inicio + 8);
+  }, [clientesFiltrados, paginaClientesSegura]);
+
+  if (cargandoInicial) {
     return (
       <div
         data-testid="estudio-rutina-skeleton"
@@ -1874,23 +1886,23 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                 <input
                   type="search"
                   value={busquedaCliente}
-                  onChange={(evento) => setBusquedaCliente(evento.target.value)}
+                  onChange={(evento) => {
+                    setBusquedaCliente(evento.target.value);
+                    setPaginaClientes(1);
+                  }}
                   placeholder="Buscar usuario..."
                   aria-label="Buscar usuario"
                   className="min-h-11 w-full rounded-xl border border-line bg-surface py-2 pr-3 pl-9 text-sm text-ink outline-none transition placeholder:text-muted focus:border-ink focus:ring-2 focus:ring-ink/10"
                 />
               </label>
               <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:pb-0">
-                {clientesFiltrados.map((cl) => {
+                {clientesPagina.map((cl) => {
                   const seleccionado = String(cl.id) === String(clienteActivoId);
                   return (
                     <button
                       key={cl.id}
                       type="button"
-                      onClick={() => {
-                        seleccionarCliente(cl.id);
-                        setBusquedaCliente('');
-                      }}
+                      onClick={() => seleccionarCliente(cl.id)}
                       className={`flex shrink-0 cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-colors lg:w-full ${
                         seleccionado
                           ? 'border-ink bg-ink text-surface'
@@ -1923,10 +1935,59 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                   </p>
                 ) : null}
               </div>
+              <nav
+                aria-label="Paginación de usuarios"
+                className="flex items-center justify-between gap-2 pt-1"
+              >
+                  <button
+                    type="button"
+                    onClick={() => setPaginaClientes((pagina) => Math.max(1, pagina - 1))}
+                    disabled={paginaClientesSegura === 1}
+                    className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Anterior
+                  </button>
+                  <span className="text-xs text-muted" aria-live="polite">
+                    Página {paginaClientesSegura} de {totalPaginasClientes}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPaginaClientes((pagina) => Math.min(totalPaginasClientes, pagina + 1))
+                    }
+                    disabled={paginaClientesSegura === totalPaginasClientes}
+                    className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Siguiente
+                  </button>
+              </nav>
             </aside>
 
             {/* Derecha: Cliente + Resumen FITT-VP + Stage de periodización */}
-            <div className="min-w-0 space-y-6 lg:col-span-9">
+            <div
+              className="min-w-0 space-y-6 lg:col-span-9"
+              aria-busy={cargandoCliente}
+            >
+              {cargandoCliente ? (
+                <TarjetaWashi
+                  role="status"
+                  aria-live="polite"
+                  className="space-y-4"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink font-serif text-lg text-surface">
+                      {clienteActual.initials}
+                    </div>
+                    <div>
+                      <h2 className="sem-serif text-2xl text-ink">{clienteActual.name}</h2>
+                      <p className="mt-1 text-xs text-muted">Cargando perfil y prescripción...</p>
+                    </div>
+                  </div>
+                  <div className="h-20 animate-pulse rounded-xl bg-paper" />
+                  <div className="h-36 animate-pulse rounded-xl bg-paper" />
+                </TarjetaWashi>
+              ) : (
+                <>
               <TarjetaWashi className="space-y-4">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div className="flex items-center gap-3.5">
@@ -2116,6 +2177,8 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
                   ))}
                 </div>
               ) : null}
+                </>
+              )}
             </div>
           </div>
         </section>

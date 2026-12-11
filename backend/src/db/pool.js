@@ -122,7 +122,10 @@ function getPool(overrideConnectionString) {
     sharedPool = new Pool({
       connectionString,
       max: 10,
-      idleTimeoutMillis: 30000,
+      // Conexiones tibias: con 30 s cada ráfaga tras una pausa pagaba TCP+TLS+auth nuevos
+      // (~1–2 s contra Supabase). El pooler remoto gestiona sus propios límites.
+      idleTimeoutMillis: 5 * 60 * 1000,
+      keepAlive: true,
       connectionTimeoutMillis: 10000,
       allowExitOnIdle: true,
       ssl: buildSslConfig(connectionString),

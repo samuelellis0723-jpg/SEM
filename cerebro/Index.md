@@ -28,6 +28,7 @@ sources: ["raw/sem/documento_maestro_del_proyecto_SEM.md", "raw/sem/entrevistas.
 
 ## Asistente de IA Entrenador
 
+- [Copiloto IA de rutinas del entrenador](03-Asistente-IA-Entrenador/copiloto-ia-del-entrenador.md) — Contexto de la cartelera y expediente del cliente, estilo de respuesta, acciones de escritura y excepción aprobada para notas privadas.
 - [Generación de rutinas personalizadas con el Agente IA](03-Asistente-IA-Entrenador/generacion-rutinas-personalizadas.md) — Cruce de antropometría, tests físicos, salud, días disponibles y objetivo para prescribir el plan con criterio de entrenador.
 - [Gobernanza de IA y autoridad final del entrenador](03-Asistente-IA-Entrenador/gobernanza-ia-aprobacion-humana.md) — Separación entre Propuesta de IA y Plan Aprobado por el Entrenador, con bloqueo de edición libre por el cliente.
 - [Reestructuración de rutinas por inasistencia o imprevistos](03-Asistente-IA-Entrenador/reestructuracion-por-inasistencia.md) — Tool de IA que analiza ausencias del cliente o cambios de horario y propone al entrenador el reajuste de la semana siguiente.

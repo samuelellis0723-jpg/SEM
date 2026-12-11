@@ -154,11 +154,112 @@ async function parsearRespuestaSegura(respuesta) {
   return null;
 }
 
+// --- Deduplicación de GET en vuelo -------------------------------------------------
+// Varias vistas/efectos (StrictMode, contextos, recargas en ráfaga) pueden pedir el mismo
+// GET a la vez. Se comparte UNA petición de red; cada consumidor conserva su propia señal
+// de cancelación. La petición real solo se aborta cuando TODOS los consumidores cancelaron
+// y nadie se unió durante una breve gracia (un remontaje de StrictMode ocurre en el mismo
+// tick, así que reutiliza la petición en vez de cancelarla y relanzarla).
+const GRACIA_ABORTO_MS = 30;
+const getsEnVuelo = new Map();
+
+function crearAbortError() {
+  if (typeof DOMException !== 'undefined') {
+    return new DOMException('The operation was aborted.', 'AbortError');
+  }
+  const error = new Error('The operation was aborted.');
+  error.name = 'AbortError';
+  return error;
+}
+
+function claveGetEnVuelo(ruta, { query, headers, idioma, tenantId, branchId }) {
+  return JSON.stringify([
+    construirUrl(ruta, query),
+    idioma || detectarIdiomaInicial(),
+    tenantId || '',
+    branchId || '',
+    headers && Object.keys(headers).length > 0 ? headers : '',
+  ]);
+}
+
+function solicitarGetCompartido(ruta, opciones) {
+  const { signal, ...resto } = opciones;
+  const clave = claveGetEnVuelo(ruta, resto);
+  let entrada = getsEnVuelo.get(clave);
+
+  if (!entrada) {
+    const controlador = new AbortController();
+    entrada = { controlador, consumidores: 0, temporizador: null, promesa: null };
+    entrada.promesa = ejecutarSolicitud(ruta, { ...resto, signal: controlador.signal }).finally(
+      () => {
+        clearTimeout(entrada.temporizador);
+        if (getsEnVuelo.get(clave) === entrada) getsEnVuelo.delete(clave);
+      },
+    );
+    getsEnVuelo.set(clave, entrada);
+  }
+
+  const compartida = entrada;
+  clearTimeout(compartida.temporizador);
+  compartida.consumidores += 1;
+
+  return new Promise((resolver, rechazar) => {
+    let liberado = false;
+    const liberar = () => {
+      if (liberado) return;
+      liberado = true;
+      signal?.removeEventListener?.('abort', alAbortar);
+      compartida.consumidores -= 1;
+      if (compartida.consumidores <= 0) {
+        compartida.temporizador = setTimeout(() => {
+          if (compartida.consumidores <= 0) {
+            if (getsEnVuelo.get(clave) === compartida) getsEnVuelo.delete(clave);
+            compartida.controlador.abort();
+          }
+        }, GRACIA_ABORTO_MS);
+      }
+    };
+    function alAbortar() {
+      liberar();
+      rechazar(crearAbortError());
+    }
+
+    if (signal?.aborted) {
+      alAbortar();
+      return;
+    }
+    signal?.addEventListener?.('abort', alAbortar, { once: true });
+
+    compartida.promesa.then(
+      (valor) => {
+        if (liberado) return;
+        liberado = true;
+        signal?.removeEventListener?.('abort', alAbortar);
+        resolver(valor);
+      },
+      (error) => {
+        if (liberado) return;
+        liberado = true;
+        signal?.removeEventListener?.('abort', alAbortar);
+        rechazar(error);
+      },
+    );
+  });
+}
+
 /**
  * Cliente HTTP estándar de SEM con soporte para AbortController,
- * refresh automático de sesión y manejo seguro de errores.
+ * refresh automático de sesión, deduplicación de GET en vuelo y manejo seguro de errores.
  */
-export async function solicitarApi(
+export function solicitarApi(ruta, opciones = {}) {
+  const metodo = String(opciones.method || 'GET').toUpperCase();
+  if (metodo === 'GET' && opciones.body === undefined) {
+    return solicitarGetCompartido(ruta, opciones);
+  }
+  return ejecutarSolicitud(ruta, opciones);
+}
+
+async function ejecutarSolicitud(
   ruta,
   {
     method = 'GET',
@@ -227,7 +328,7 @@ export async function solicitarApi(
   ) {
     const refrescado = await intentarRefrescarSesion();
     if (refrescado) {
-      return solicitarApi(ruta, {
+      return ejecutarSolicitud(ruta, {
         method,
         body,
         query,

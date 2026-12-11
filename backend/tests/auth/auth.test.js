@@ -123,6 +123,16 @@ function buildInMemoryAuthRepo(passwordHash) {
     async findRefreshTokenByHash(hash) {
       return refreshTokens.get(hash) || null;
     },
+    async claimRefreshTokenForRotation(tokenId) {
+      for (const row of refreshTokens.values()) {
+        if (row.id === tokenId) {
+          if (row.revoked_at || row.replaced_by_token_id) return false;
+          row.revoked_at = new Date().toISOString();
+          return true;
+        }
+      }
+      return false;
+    },
     async rotateRefreshToken({ oldTokenId, newTokenId }) {
       for (const row of refreshTokens.values()) {
         if (row.id === oldTokenId) {
@@ -256,6 +266,13 @@ describe('Fase 3 — Auth JWT, Refresh rotativo, Entrenador Mixto y QR Acceso PW
     expect(refresh1.body.dato.familyId).toEqual(expect.any(String));
     const rotatedCookies = refresh1.headers['set-cookie'];
 
+    // Simula que la rotación ocurrió hace más que la ventana de gracia (robo/reuso real).
+    for (const row of repo.refreshTokens.values()) {
+      if (row.replaced_by_token_id) {
+        row.revoked_at = new Date(Date.now() - 60 * 1000).toISOString();
+      }
+    }
+
     // Reutilizar el refresh token anterior dispara revocación de toda la familia.
     const reuseAttempt = await request(app)
       .post('/api/v1/auth/refresh')
@@ -270,6 +287,43 @@ describe('Fase 3 — Auth JWT, Refresh rotativo, Entrenador Mixto y QR Acceso PW
       .set('Cookie', rotatedCookies)
       .send({});
     expect(afterFamilyRevoke.status).toBe(401);
+  });
+
+  test('POST /api/v1/auth/refresh concurrente: una sola gana y la familia NO se revoca', async () => {
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'coach.mixto@sem.fit', password: 'SemPass123!' });
+    const initialCookies = loginRes.headers['set-cookie'];
+
+    const [a, b] = await Promise.all([
+      request(app).post('/api/v1/auth/refresh').set('Cookie', initialCookies).send({}),
+      request(app).post('/api/v1/auth/refresh').set('Cookie', initialCookies).send({}),
+    ]);
+    const statuses = [a.status, b.status].sort();
+    expect(statuses).toEqual([200, 401]);
+
+    // El token rotado por la solicitud ganadora sigue siendo válido (familia intacta).
+    const winner = a.status === 200 ? a : b;
+    const next = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', winner.headers['set-cookie'])
+      .send({});
+    expect(next.status).toBe(200);
+  });
+
+  test('las respuestas de /api/v1 no son cacheables (Cache-Control no-store, private)', async () => {
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'coach.mixto@sem.fit', password: 'SemPass123!' });
+    const meRes = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${loginRes.body.dato.accessToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.headers['cache-control']).toBe('no-store, private');
+
+    const sinToken = await request(app).get('/api/v1/exercises');
+    expect(sinToken.status).toBe(401);
+    expect(sinToken.headers['cache-control']).toBe('no-store, private');
   });
 
   test('POST /api/v1/auth/switch-workspace soporta Entrenador Mixto y bloquea 403 en tenant ajeno', async () => {

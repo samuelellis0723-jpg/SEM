@@ -14,6 +14,7 @@ Describe cómo funciona el motor de inteligencia artificial de **SEM** con enfoq
 
 ## Prescripción y explicación pedagógica
 
+- [Copiloto IA de rutinas del entrenador](copiloto-ia-del-entrenador.md)
 - [Generación de rutinas personalizadas con el Agente IA](generacion-rutinas-personalizadas.md)
 - [Transparencia pedagógica: el porqué biomecánico de cada ejercicio](transparencia-pedagogica-por-que.md)
 

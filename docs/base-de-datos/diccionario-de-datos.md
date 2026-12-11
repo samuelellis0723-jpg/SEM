@@ -32,7 +32,7 @@ Motor: **PostgreSQL 15+ (Supabase)** · Migraciones reversibles `0001..0010` en 
 | `physical_tests` | `id (UUID)` | `tenant_id`, `client_profile_id`, `evaluated_by_user_id` | 14 categorías de evaluación física incluyendo los 5 patrones submáximos. |
 | `inbody_records` | `id (UUID)` | `tenant_id`, `client_profile_id`, `uploaded_by_user_id`, `ai_confirmed_by_user_id` | Composición corporal (24 métricas) manual o confirmada tras borrador IA. |
 | `progress_photos` | `id (UUID)` | `tenant_id`, `client_profile_id`, `uploaded_by_user_id`, `mesocycle_id` | Rutas privadas EXIF-free; restricción `CHECK (ai_processing_forbidden = true)`. |
-| `trainer_private_notes` | `id (UUID)` | `tenant_id`, `client_profile_id`, `trainer_user_id` | Notas privadas exclusivas del entrenador titular; restricción `CHECK (ai_excluded = true)`. |
+| `trainer_private_notes` | `id (UUID)` | `tenant_id`, `client_profile_id`, `trainer_user_id` | Notas privadas exclusivas del entrenador titular; restricción `CHECK (ai_excluded = true)`. Excepción aprobada por Samuel: el Copiloto IA del propio entrenador titular sí las lee como contexto; no las expone a clientes, empresa ni otros entrenadores. |
 
 ## Dominio E · Catálogo, Prescripción y Ejecución (`0006`)
 | Tabla | PK | Relaciones (FK) | Propósito y reglas clave |
