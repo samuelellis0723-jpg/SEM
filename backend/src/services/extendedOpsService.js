@@ -610,6 +610,7 @@ function createExtendedOpsService() {
 
   async function createSuperAdminTenant({ name, slug, tenantType = 'gym_b2b', currency = 'CRC', branchQuota = 1, graceDays = 3 }) {
     const pool = getPool();
+    const { WABI_SABI_BRAND_TOKENS, WABI_SABI_SVG_COLOR_MATRIX } = require('../db/seeds/002_flagship_sem');
     const normalizedSlug = String(slug || name || '')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -619,16 +620,42 @@ function createExtendedOpsService() {
       .slice(0, 60);
 
     if (!normalizedSlug || normalizedSlug.length < 2) {
-      throw new ErrorAplicacion({ statusCode: 422, codigo: ERROR_CODES.VALIDACION_FALLIDA, mensaje: 'El slug del tenant es inválido.' });
+      throw new ErrorAplicacion({ statusCode: 422, codigo: ERROR_CODES.VALIDACION_FALLIDA, mensaje: 'El slug del cliente es inválido.' });
     }
 
-    const { rows } = await pool.query(
-      `INSERT INTO public.tenants (slug, name, tenant_type, status, currency, grace_days, branch_quota)
-       VALUES ($1, $2, $3, 'active', $4, $5, $6)
-       RETURNING id, slug, name, tenant_type, status, currency, grace_days, branch_quota, created_at`,
-      [normalizedSlug, name.trim(), tenantType, currency, graceDays, branchQuota]
-    );
-    return rows[0];
+    const qrSecret = crypto.randomBytes(32).toString('hex');
+    const safeGraceDays = Math.max(0, Math.min(3, Number(graceDays) || 3));
+
+    try {
+      const { rows } = await pool.query(
+        `INSERT INTO public.tenants
+           (slug, name, tenant_type, status, currency, grace_days, branch_quota,
+            brand_tokens_json, svg_color_matrix, wcag_contrast_ratio, brand_theme_mode, brand_locked, qr_hmac_secret_enc)
+         VALUES ($1, $2, $3, 'active', $4, $5, $6, $7::jsonb, $8, 6.14, 'light', true, $9)
+         RETURNING id, slug, name, tenant_type, status, currency, grace_days, branch_quota, created_at`,
+        [
+          normalizedSlug,
+          name.trim(),
+          tenantType,
+          currency,
+          safeGraceDays,
+          branchQuota,
+          JSON.stringify(WABI_SABI_BRAND_TOKENS),
+          WABI_SABI_SVG_COLOR_MATRIX,
+          qrSecret,
+        ]
+      );
+      return rows[0];
+    } catch (err) {
+      if (err?.code === '23505') {
+        throw new ErrorAplicacion({
+          statusCode: 409,
+          codigo: ERROR_CODES.CONFLICTO,
+          mensaje: `Ya existe un cliente registrado con el slug "${normalizedSlug}".`,
+        });
+      }
+      throw err;
+    }
   }
 
   async function listGlobalExercises({ pattern, search } = {}) {

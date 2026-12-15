@@ -41,7 +41,11 @@ export function SuperAdminTenantsPagina() {
 
   const tenants = Array.isArray(datos) ? datos : [];
   const tenantsFiltrados = tenants.filter((tenant) => {
-    if (filtroEstado !== 'all' && tenant.status !== filtroEstado) return false;
+    const tipoTenant = tenant.tenantType || tenant.tenant_type || (tenant.isFlagship ? 'flagship' : 'gym_b2b');
+    if (filtroEstado === 'active' && tenant.status !== 'active') return false;
+    if (filtroEstado === 'suspended' && tenant.status !== 'suspended') return false;
+    if (filtroEstado === 'independent' && tipoTenant !== 'independent') return false;
+    if (filtroEstado === 'gym_b2b' && tipoTenant !== 'gym_b2b' && tipoTenant !== 'flagship') return false;
     const q = busqueda.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -85,10 +89,10 @@ export function SuperAdminTenantsPagina() {
       });
       setModalNuevoAbierto(false);
       setFormTenant({ name: '', slug: '', tenantType: 'gym_b2b', currency: 'CRC', branchQuota: 1 });
-      setAvisoTenant('Tenant creado y activado correctamente.');
+      setAvisoTenant('Cliente creado y activado correctamente.');
       recargar();
     } catch (err) {
-      setAvisoTenant(err?.mensaje || 'No se pudo crear el tenant.');
+      setAvisoTenant(err?.mensaje || 'No se pudo crear el cliente.');
     } finally {
       setCreandoTenant(false);
     }
@@ -105,7 +109,7 @@ export function SuperAdminTenantsPagina() {
         <div className="flex flex-wrap items-center gap-2">
           <SelloHanko tono="oliva">{t('superAdmin.tenants.pagosSinIa')}</SelloHanko>
           <Boton variante="primario" tamano="sm" onClick={() => setModalNuevoAbierto(true)}>
-            {idioma === 'en' ? '+ New Tenant' : '+ Nuevo Tenant'}
+            {idioma === 'en' ? '+ New Client' : '+ Nuevo Cliente'}
           </Boton>
         </div>
       </div>
@@ -125,11 +129,13 @@ export function SuperAdminTenantsPagina() {
           aria-label={idioma === 'en' ? 'Search tenants' : 'Buscar tenants'}
           className="min-h-[44px] w-full max-w-xs rounded-xl border border-line bg-surface px-3.5 text-sm text-ink"
         />
-        <div className="flex flex-wrap gap-2" role="group" aria-label={idioma === 'en' ? 'Filter by status' : 'Filtrar por estado'}>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={idioma === 'en' ? 'Filter by category' : 'Filtrar por categoría'}>
           {[
             { id: 'all', label: idioma === 'en' ? 'All' : 'Todos' },
             { id: 'active', label: idioma === 'en' ? 'Active' : 'Activos' },
             { id: 'suspended', label: idioma === 'en' ? 'Suspended' : 'Suspendidos' },
+            { id: 'independent', label: idioma === 'en' ? 'Trainers' : 'Entrenadores' },
+            { id: 'gym_b2b', label: idioma === 'en' ? 'Gyms' : 'Gimnasios' },
           ].map((opt) => (
             <button
               key={opt.id}
@@ -254,7 +260,7 @@ export function SuperAdminTenantsPagina() {
       <ModalAccesible
         abierto={modalNuevoAbierto}
         onCerrar={() => setModalNuevoAbierto(false)}
-        titulo={idioma === 'en' ? 'Register new tenant' : 'Dar de alta nuevo tenant'}
+        titulo={idioma === 'en' ? 'Register new client' : 'Dar de alta nuevo cliente'}
         pie={
           <>
             <Boton variante="secundario" onClick={() => setModalNuevoAbierto(false)}>
@@ -265,7 +271,7 @@ export function SuperAdminTenantsPagina() {
               disabled={creandoTenant || !formTenant.name.trim()}
               onClick={manejarCrearTenant}
             >
-              {creandoTenant ? 'Creando...' : 'Crear tenant'}
+              {creandoTenant ? 'Creando...' : 'Crear cliente'}
             </Boton>
           </>
         }
