@@ -41,9 +41,12 @@ export function generarCredencialesPwaCliente(cliente = {}) {
     cliente?.activationToken ||
     cliente?.inviteToken ||
     `${cliente?.id || 'cli'}-${iniciales.toLowerCase()}`;
-  const inviteUrl = cliente?.activationToken
-    ? `${origen}/activar/${encodeURIComponent(cliente.activationToken)}`
-    : `${origen}/login?correo=${encodeURIComponent(username)}`;
+  const inviteUrl =
+    cliente?.activationLink ||
+    cliente?.activationUrl ||
+    (cliente?.activationToken
+      ? `${origen}/activar/${encodeURIComponent(cliente.activationToken)}`
+      : `${origen}/login?correo=${encodeURIComponent(username)}`);
   return { nombre, username, password, inviteToken, inviteUrl };
 }
 

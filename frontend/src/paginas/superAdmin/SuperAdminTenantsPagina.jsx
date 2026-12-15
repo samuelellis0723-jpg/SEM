@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
 import { EstadoVista } from '../../componentes/ui/EstadoVista.jsx';
 import { ModalAccesible } from '../../componentes/ui/ModalAccesible.jsx';
+import { TarjetaQrDescargaPwa } from '../../componentes/ui/TarjetaQrDescargaPwa.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
@@ -612,6 +613,20 @@ export function SuperAdminTenantsPagina() {
                 ) : null}
               </div>
             ) : null}
+
+            <TarjetaQrDescargaPwa
+              url={
+                resultadoCreacion.passwordChangeUrl ||
+                (typeof window !== 'undefined' && window.location?.origin
+                  ? `${window.location.origin}/g/${encodeURIComponent(resultadoCreacion.slug || '')}?instalar=1`
+                  : '')
+              }
+              titulo="QR para descargar la app y configurar contraseña"
+              descripcion="Pide al cliente que escanee este QR con su teléfono para configurar su contraseña e instalar la PWA de SEM."
+              etiquetaEnlace="Enlace QR"
+              tamano="sm"
+              mostrarEnlace={false}
+            />
           </div>
         ) : (
           <form onSubmit={manejarCrearTenant} className="space-y-4">

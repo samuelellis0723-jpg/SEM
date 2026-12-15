@@ -6,6 +6,7 @@ import { GraficaSaturacionSala } from '../../componentes/empresa/GraficaSaturaci
 import { GraficaTendenciaSemanal } from '../../componentes/empresa/GraficaTendenciaSemanal.jsx';
 import { Boton } from '../../componentes/ui/Boton.jsx';
 import { ModalAccesible } from '../../componentes/ui/ModalAccesible.jsx';
+import { TarjetaQrDescargaPwa } from '../../componentes/ui/TarjetaQrDescargaPwa.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
@@ -731,6 +732,18 @@ export function EmpresaResumenPagina({
                 {enlaceActivacion}
               </p>
             </div>
+
+            <TarjetaQrDescargaPwa
+              url={enlaceActivacion}
+              titulo={esEn ? 'QR to download PWA & activate account' : 'QR para descargar la app y activar cuenta'}
+              descripcion={
+                esEn
+                  ? 'Scan with the client phone camera to set their password and install the SEM PWA.'
+                  : 'Escanea con el celular del cliente para que cree su contraseña e instale la app SEM.'
+              }
+              tamano="sm"
+              mostrarEnlace={false}
+            />
 
             <div className="flex flex-wrap justify-end gap-2">
               <Boton variante="oliva" onClick={copiarEnlaceActivacion}>

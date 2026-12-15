@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
+import { BotonDescargarAppPwa } from '../../componentes/ui/BotonDescargarAppPwa.jsx';
 import { EstadoVista } from '../../componentes/ui/EstadoVista.jsx';
 import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
@@ -69,7 +70,15 @@ export function ActivarCuentaPagina() {
           <Link to="/" aria-label={t('marca.nombre')} className="inline-flex items-center">
             <LogoSem className="h-7 w-auto object-contain" />
           </Link>
-          <SelectorIdioma />
+          <div className="flex items-center gap-2.5">
+            <BotonDescargarAppPwa
+              etiqueta="Descargar app"
+              variante="secundario"
+              tamano="sm"
+              nombreApp={invitacion?.tenantName || 'SEM'}
+            />
+            <SelectorIdioma />
+          </div>
         </div>
       </header>
 
@@ -100,6 +109,22 @@ export function ActivarCuentaPagina() {
                 <div className="rounded-xl border border-olive/40 bg-olive/10 p-4">
                   <h2 className="sem-serif text-xl text-ink">{t('auth.activar.exitoTitulo')}</h2>
                   <p className="mt-1 text-sm text-muted">{t('auth.activar.exitoDescripcion')}</p>
+                </div>
+                <div className="rounded-xl border border-line bg-paper p-4 text-center">
+                  <p className="text-xs font-semibold text-ink">
+                    Instala la app en tu teléfono para entrar en 1 toque
+                  </p>
+                  <p className="mt-1 text-[11px] text-muted">
+                    Funciona offline y guarda tu acceso directo en la pantalla de inicio.
+                  </p>
+                  <div className="mt-3 flex justify-center">
+                    <BotonDescargarAppPwa
+                      etiqueta="Descargar app ahora"
+                      variante="oliva"
+                      tamano="sm"
+                      nombreApp={invitacion?.tenantName || 'SEM'}
+                    />
+                  </div>
                 </div>
                 <Link
                   to="/login"

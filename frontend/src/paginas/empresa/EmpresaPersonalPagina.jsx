@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { ModalReasignarCartera } from '../../componentes/empresa/ModalReasignarCartera.jsx';
 import { Boton } from '../../componentes/ui/Boton.jsx';
 import { ModalAccesible } from '../../componentes/ui/ModalAccesible.jsx';
+import { TarjetaQrDescargaPwa } from '../../componentes/ui/TarjetaQrDescargaPwa.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
@@ -384,21 +385,33 @@ export function EmpresaPersonalPagina({
         }
       >
         {personalCreado ? (
-          <div className="space-y-3 rounded-xl border border-olive/35 bg-[#EEF3EE] p-4 text-xs text-[#334B37]">
-            <p className="font-semibold">
-              {personalCreado.fullName} ({ROLES_PERSONAL[personalCreado.role] || personalCreado.role}) ya tiene acceso.
-            </p>
-            <p>
-              Correo: <span className="font-mono font-semibold">{personalCreado.email}</span>
-            </p>
-            {personalCreado.temporaryPassword ? (
-              <p>
-                Contraseña temporal:{' '}
-                <span className="font-mono font-semibold text-accent">
-                  {personalCreado.temporaryPassword}
-                </span>
+          <div className="space-y-4">
+            <div className="space-y-3 rounded-xl border border-olive/35 bg-[#EEF3EE] p-4 text-xs text-[#334B37]">
+              <p className="font-semibold">
+                {personalCreado.fullName} ({ROLES_PERSONAL[personalCreado.role] || personalCreado.role}) ya tiene acceso.
               </p>
-            ) : null}
+              <p>
+                Correo: <span className="font-mono font-semibold">{personalCreado.email}</span>
+              </p>
+              {personalCreado.temporaryPassword ? (
+                <p>
+                  Contraseña temporal:{' '}
+                  <span className="font-mono font-semibold text-accent">
+                    {personalCreado.temporaryPassword}
+                  </span>
+                </p>
+              ) : null}
+            </div>
+            <TarjetaQrDescargaPwa
+              url={
+                typeof window !== 'undefined' && window.location?.origin
+                  ? `${window.location.origin}/?instalar=1`
+                  : 'https://app.sem.fit/?instalar=1'
+              }
+              titulo="QR para descargar la app SEM en el teléfono"
+              descripcion="El entrenador o miembro del equipo puede escanear este QR para instalar la PWA en su móvil e iniciar sesión con sus credenciales."
+              tamano="sm"
+            />
           </div>
         ) : (
           <form onSubmit={manejarCrearPersonal} className="space-y-3">

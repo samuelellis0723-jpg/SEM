@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { ImportadorCsvPreview } from '../../componentes/empresa/ImportadorCsvPreview.jsx';
 import { Boton } from '../../componentes/ui/Boton.jsx';
 import { ModalAccesible } from '../../componentes/ui/ModalAccesible.jsx';
+import { TarjetaQrDescargaPwa } from '../../componentes/ui/TarjetaQrDescargaPwa.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
@@ -374,11 +375,20 @@ export function EmpresaMiembrosPagina({
         }
       >
         {enlaceCreado ? (
-          <div className="space-y-3 rounded-xl border border-olive/35 bg-[#EEF3EE] p-4 text-xs text-[#334B37]">
-            <p className="font-semibold">Comparte este enlace para que el cliente active su app SEM:</p>
-            <p className="break-all rounded-lg bg-surface p-2.5 font-mono text-[11px] text-ink">
-              {enlaceCreado}
-            </p>
+          <div className="space-y-4">
+            <div className="space-y-3 rounded-xl border border-olive/35 bg-[#EEF3EE] p-4 text-xs text-[#334B37]">
+              <p className="font-semibold">Comparte este enlace para que el cliente active su app SEM:</p>
+              <p className="break-all rounded-lg bg-surface p-2.5 font-mono text-[11px] text-ink">
+                {enlaceCreado}
+              </p>
+            </div>
+            <TarjetaQrDescargaPwa
+              url={enlaceCreado}
+              titulo="QR para descargar la app y activar cuenta"
+              descripcion="El cliente puede escanear este QR con su teléfono para crear su contraseña e instalar la PWA."
+              tamano="sm"
+              mostrarEnlace={false}
+            />
           </div>
         ) : (
         <form onSubmit={manejarCrearMiembroManual} className="space-y-3">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
+import { BotonDescargarAppPwa } from '../../componentes/ui/BotonDescargarAppPwa.jsx';
 import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { SelectorIdioma } from '../../componentes/ui/SelectorIdioma.jsx';
@@ -80,7 +81,14 @@ export function RecuperarContrasenaPagina() {
           <Link to="/" aria-label="SEM" className="inline-flex items-center">
             <LogoSem className="h-7 w-auto object-contain" />
           </Link>
-          <SelectorIdioma />
+          <div className="flex items-center gap-2.5">
+            <BotonDescargarAppPwa
+              etiqueta={es ? 'Descargar app' : 'Download app'}
+              variante="secundario"
+              tamano="sm"
+            />
+            <SelectorIdioma />
+          </div>
         </div>
       </header>
 

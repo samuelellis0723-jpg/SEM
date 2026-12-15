@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { BotonDescargarAppPwa } from '../../componentes/ui/BotonDescargarAppPwa.jsx';
 import { InsigniaPoweredBySem } from '../../componentes/ui/InsigniaPoweredBySem.jsx';
 import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
@@ -48,10 +49,22 @@ export function TenantPortadaPagina() {
           <p className="max-w-2xl text-base leading-relaxed text-muted">{bienvenida}</p>
 
           <div className="rounded-2xl border border-line bg-paper p-4">
-            <h2 className="sem-serif text-xl text-ink">
-              {t('tenantPortada.pwaTitulo', { nombre: nombreTenant })}
-            </h2>
-            <p className="mt-1 text-sm text-muted">{t('tenantPortada.pwaDescripcion')}</p>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <h2 className="sem-serif text-xl text-ink">
+                  {t('tenantPortada.pwaTitulo', { nombre: nombreTenant })}
+                </h2>
+                <p className="mt-1 text-sm text-muted">{t('tenantPortada.pwaDescripcion')}</p>
+              </div>
+              <BotonDescargarAppPwa
+                etiqueta={idioma === 'en' ? 'Download app' : 'Descargar app'}
+                etiquetaInstalada={idioma === 'en' ? 'App installed' : 'App instalada'}
+                variante="oliva"
+                tamano="sm"
+                nombreApp={nombreTenant}
+                autoAbrirConParametro
+              />
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">

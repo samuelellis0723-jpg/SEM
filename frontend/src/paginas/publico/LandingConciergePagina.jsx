@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
+import { BotonDescargarAppPwa } from '../../componentes/ui/BotonDescargarAppPwa.jsx';
 import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { SelectorIdioma } from '../../componentes/ui/SelectorIdioma.jsx';
@@ -91,8 +92,14 @@ export function LandingConciergePagina() {
             <p className="hidden text-xs text-muted sm:block">{t('marca.lema')}</p>
           </div>
 
-          <nav aria-label="Navegación principal" className="flex items-center gap-3">
+          <nav aria-label="Navegación principal" className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <SelectorIdioma />
+            <BotonDescargarAppPwa
+              etiqueta={idioma === 'en' ? 'Download app' : 'Descargar app'}
+              etiquetaInstalada={idioma === 'en' ? 'App installed' : 'App instalada'}
+              variante="secundario"
+              tamano="sm"
+            />
             <Link
               to="/login"
               className="inline-flex min-h-[44px] items-center rounded-xl border border-ink bg-ink px-5 text-sm font-semibold text-paper transition hover:bg-ink/90"
@@ -123,6 +130,13 @@ export function LandingConciergePagina() {
               >
                 {t('landing.ctaSolicitar')}
               </a>
+              <BotonDescargarAppPwa
+                etiqueta={idioma === 'en' ? 'Download app' : 'Descargar app'}
+                etiquetaInstalada={idioma === 'en' ? 'App installed' : 'App instalada'}
+                variante="oliva"
+                tamano="md"
+                autoAbrirConParametro
+              />
               <Link
                 to="/login"
                 className="inline-flex min-h-[48px] items-center rounded-xl border border-line bg-paper px-6 text-sm font-semibold text-ink transition hover:border-ink/40"
