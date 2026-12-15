@@ -183,6 +183,7 @@ function formatCompanyMember(row, tenantGraceDays = 3) {
     nationalId: row.national_id,
     phone: row.phone || null,
     email: row.email,
+    birthDate: toDateOnlyString(row.birth_date),
     age: row.age !== undefined && row.age !== null ? Number(row.age) : null,
     biologicalSex: row.biological_sex || null,
     emergencyPhone: row.emergency_phone || null,
@@ -243,6 +244,7 @@ function createCompanyService({
     paymentStatus = 'up_to_date',
     temporaryPassword,
     age,
+    birthDate,
     biologicalSex,
     emergencyPhone,
   }) {
@@ -265,7 +267,18 @@ function createCompanyService({
       ? null
       : await bcrypt.hash(plainPassword, 10);
 
-    const { tenant, memberRow } = await repo.createMemberWithProfile(ctx, {
+      const computedAgeFromBirthDate = (() => {
+        if (!birthDate) return null;
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(birthDate).trim());
+        if (!m) return null;
+        const hoy = new Date();
+        let anos = hoy.getUTCFullYear() - Number(m[1]);
+        const mesDiff = hoy.getUTCMonth() + 1 - Number(m[2]);
+        if (mesDiff < 0 || (mesDiff === 0 && hoy.getUTCDate() < Number(m[3]))) anos -= 1;
+        return anos >= 1 && anos <= 120 ? anos : null;
+      })();
+
+      const { tenant, memberRow } = await repo.createMemberWithProfile(ctx, {
       existingUser,
       tempPasswordHash,
       fullName: String(fullName).trim(),
@@ -276,7 +289,13 @@ function createCompanyService({
       assignedTrainerId: assignedTrainerId || null,
       membershipEndsAt: resolvedMembershipEndsAt,
       paymentStatus,
-      age: age !== undefined && age !== null && age !== '' ? Number(age) : null,
+      birthDate: birthDate || null,
+      age:
+        computedAgeFromBirthDate !== null
+          ? computedAgeFromBirthDate
+          : age !== undefined && age !== null && age !== ''
+            ? Number(age)
+            : null,
       biologicalSex: biologicalSex || null,
       emergencyPhone: emergencyPhone ? String(emergencyPhone).trim() : null,
     });

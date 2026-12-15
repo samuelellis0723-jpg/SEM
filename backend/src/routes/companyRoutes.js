@@ -31,6 +31,11 @@ const optionalDateOnly = z
   .optional()
   .nullable();
 
+const optionalBirthDate = z.preprocess(
+  (val) => (typeof val === 'string' && val.trim() === '' ? null : val),
+  optionalDateOnly
+);
+
 const optionalSex = z.preprocess(
   (val) => {
     if (val === undefined || val === null) return undefined;
@@ -56,6 +61,7 @@ const createMemberSchema = z
     phone: z.string().trim().max(40).optional().nullable(),
     email: z.string().trim().email('Correo electrónico inválido').max(200),
     age: optionalAge,
+    birthDate: optionalBirthDate,
     biologicalSex: optionalSex,
     emergencyPhone: z.string().trim().max(40).optional().nullable(),
     branchId: uuidLike.optional().nullable(),
@@ -357,6 +363,7 @@ function createCompanyRouter({ companyService, extendedOpsService = defaultExten
         phone: z.string().trim().max(40).optional().nullable(),
         email: z.string().trim().email('Ingresa un correo electrónico válido.').max(200).optional(),
         age: optionalAge,
+        birthDate: optionalBirthDate,
         biologicalSex: optionalSex,
         emergencyPhone: z.string().trim().max(40).optional().nullable(),
         assignedTrainerId: z.preprocess(

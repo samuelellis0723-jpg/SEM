@@ -554,6 +554,7 @@ describe('Panel Empresa Multi-Sede Adaptativo — SEM', () => {
       await user.type(within(dialogo).getByLabelText(/Número de cédula/i), '1-1589-0234');
       await user.type(within(dialogo).getByLabelText(/Teléfono/i), '8800-1122');
       await user.type(within(dialogo).getByLabelText(/Correo electrónico/i), 'valeria@correo.cr');
+      await user.type(within(dialogo).getByLabelText(/Contraseña temporal/i), 'Sem-2026-Clave!');
       await user.selectOptions(within(dialogo).getByLabelText(/Entrenador asignado/i), 'tr-2');
       await user.click(within(dialogo).getByRole('button', { name: /Registrar y generar enlace/i }));
 
@@ -672,6 +673,7 @@ describe('Panel Empresa Multi-Sede Adaptativo — SEM', () => {
       await user.type(within(dialogo).getByLabelText(/Número de cédula/i), '1-1589-0234');
       await user.type(within(dialogo).getByLabelText(/Teléfono/i), '8800-1122');
       await user.type(within(dialogo).getByLabelText(/Correo electrónico/i), 'valeria@correo.cr');
+      await user.type(within(dialogo).getByLabelText(/Contraseña temporal/i), 'Sem-2026-Clave!');
       await user.click(within(dialogo).getByRole('button', { name: /Registrar y generar enlace/i }));
 
       expect(await within(dialogo).findByRole('alert')).toHaveTextContent(

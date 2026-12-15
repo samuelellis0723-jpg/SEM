@@ -19,6 +19,24 @@ import {
 
 const ES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function calcularEdadDesdeFecha(fechaIso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fechaIso || '').trim());
+  if (!m) return '';
+  const hoy = new Date();
+  let anos = hoy.getFullYear() - Number(m[1]);
+  const mesDiff = hoy.getMonth() + 1 - Number(m[2]);
+  if (mesDiff < 0 || (mesDiff === 0 && hoy.getDate() < Number(m[3]))) anos -= 1;
+  return anos >= 1 && anos <= 120 ? String(anos) : '';
+}
+
+function generarClaveTemporal() {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const a = letras[Math.floor(Math.random() * letras.length)];
+  const b = letras[Math.floor(Math.random() * letras.length)];
+  const num = Math.floor(1000 + Math.random() * 9000);
+  return `Sem-${a}${b}${num}!`;
+}
+
 const ESTADO_PLAN = {
   up_to_date: 'Al día',
   in_grace: 'En gracia',
@@ -40,7 +58,8 @@ function mapearMiembro(raw) {
     plan: vencimiento ? `${estadoPlan} · Vence ${String(vencimiento).slice(0, 10)}` : estadoPlan,
     email: raw.email || '—',
     telefono: raw.phone || '—',
-    age: raw.age ?? '',
+    birthDate: raw.birthDate || raw.birth_date || '',
+    age: raw.age ?? calcularEdadDesdeFecha(raw.birthDate || raw.birth_date || ''),
     biologicalSex: raw.biologicalSex || raw.biological_sex || '',
     emergencyPhone: raw.emergencyPhone || raw.emergency_phone || '',
     assignedTrainerId: raw.assignedTrainerId || raw.assigned_trainer_id || '',
@@ -72,6 +91,7 @@ export function EmpresaMiembrosPagina({
     nationalId: '',
     email: '',
     phone: '',
+    birthDate: '',
     age: '',
     biologicalSex: '',
     emergencyPhone: '',
@@ -232,8 +252,8 @@ export function EmpresaMiembrosPagina({
       return;
     }
     const passLimpia = formMiembro.temporaryPassword.trim();
-    if (passLimpia && passLimpia.length < 8) {
-      setErrorManual('La contraseña temporal debe tener al menos 8 caracteres (o déjala vacía para generarla automática).');
+    if (passLimpia.length < 8) {
+      setErrorManual('La contraseña temporal es obligatoria y debe tener al menos 8 caracteres.');
       return;
     }
     setCreandoMiembro(true);
@@ -248,6 +268,7 @@ export function EmpresaMiembrosPagina({
         nationalId: formMiembro.nationalId.trim() || undefined,
         email: formMiembro.email.trim(),
         phone: formMiembro.phone.trim() || undefined,
+        ...(formMiembro.birthDate ? { birthDate: formMiembro.birthDate } : {}),
         ...(formMiembro.age !== '' ? { age: Number(formMiembro.age) } : {}),
         ...(formMiembro.biologicalSex ? { biologicalSex: formMiembro.biologicalSex } : {}),
         ...(formMiembro.emergencyPhone.trim() ? { emergencyPhone: formMiembro.emergencyPhone.trim() } : {}),
@@ -272,6 +293,7 @@ export function EmpresaMiembrosPagina({
         nationalId: '',
         email: '',
         phone: '',
+        birthDate: '',
         age: '',
         biologicalSex: '',
         emergencyPhone: '',
@@ -313,6 +335,7 @@ export function EmpresaMiembrosPagina({
         nationalId: miembroEditando.nationalId.trim(),
         phone: miembroEditando.phone.trim() || null,
         email: miembroEditando.email.trim(),
+        birthDate: miembroEditando.birthDate || null,
         age: miembroEditando.age !== '' && miembroEditando.age !== null ? Number(miembroEditando.age) : null,
         biologicalSex: miembroEditando.biologicalSex || null,
         emergencyPhone: miembroEditando.emergencyPhone.trim() || null,
@@ -472,7 +495,8 @@ export function EmpresaMiembrosPagina({
                                 nationalId: miembro.cedula === '—' ? '' : miembro.cedula,
                                 phone: miembro.telefono === '—' ? '' : miembro.telefono,
                                 email: miembro.email === '—' ? '' : miembro.email,
-                                age: miembro.age ?? '',
+                                birthDate: miembro.birthDate || '',
+                                age: miembro.age ?? calcularEdadDesdeFecha(miembro.birthDate || ''),
                                 biologicalSex: miembro.biologicalSex || '',
                                 emergencyPhone: miembro.emergencyPhone || '',
                                 assignedTrainerId: miembro.assignedTrainerId || '',
@@ -532,7 +556,12 @@ export function EmpresaMiembrosPagina({
               </Boton>
               <Boton
                 variante="primario"
-                disabled={creandoMiembro || !formMiembro.fullName.trim() || !formMiembro.email.trim()}
+                disabled={
+                  creandoMiembro ||
+                  !formMiembro.fullName.trim() ||
+                  !formMiembro.email.trim() ||
+                  formMiembro.temporaryPassword.trim().length < 8
+                }
                 onClick={manejarCrearMiembroManual}
               >
                 {creandoMiembro ? 'Guardando...' : 'Guardar miembro'}
@@ -643,22 +672,42 @@ export function EmpresaMiembrosPagina({
               />
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="miembro-manual-edad" className="block text-xs font-semibold text-ink">
-                Edad
+              <label htmlFor="miembro-manual-nac" className="block text-xs font-semibold text-ink">
+                Fecha de nacimiento
               </label>
               <input
-                id="miembro-manual-edad"
-                type="number"
-                min={1}
-                max={120}
-                value={formMiembro.age}
-                onChange={(e) => setFormMiembro((f) => ({ ...f, age: e.target.value }))}
-                placeholder="Ej. 28"
+                id="miembro-manual-nac"
+                type="date"
+                max={new Date().toISOString().slice(0, 10)}
+                value={formMiembro.birthDate}
+                onChange={(e) => {
+                  const fecha = e.target.value;
+                  setFormMiembro((f) => ({
+                    ...f,
+                    birthDate: fecha,
+                    age: calcularEdadDesdeFecha(fecha),
+                  }));
+                }}
                 className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
               />
             </div>
+            <div>
+              <label htmlFor="miembro-manual-edad" className="block text-xs font-semibold text-ink">
+                Edad (automática)
+              </label>
+              <input
+                id="miembro-manual-edad"
+                type="text"
+                readOnly
+                value={formMiembro.age ? `${formMiembro.age} años` : ''}
+                placeholder="Se calcula con la fecha"
+                className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-muted"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="miembro-manual-sexo" className="block text-xs font-semibold text-ink">
                 Sexo
@@ -736,17 +785,27 @@ export function EmpresaMiembrosPagina({
           </div>
           <div>
             <label htmlFor="miembro-manual-pass" className="block text-xs font-semibold text-ink">
-              Contraseña temporal (opcional · mín. 8 caracteres; automática si se deja vacía)
+              Contraseña temporal (mín. 8 caracteres) <span className="text-accent">*</span>
             </label>
-            <input
-              id="miembro-manual-pass"
-              type="text"
-              minLength={8}
-              value={formMiembro.temporaryPassword}
-              onChange={(e) => setFormMiembro((f) => ({ ...f, temporaryPassword: e.target.value }))}
-              placeholder="Déjala vacía para generar automática (ej. Sem-AB12-xyz!)"
-              className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 font-mono text-sm text-ink"
-            />
+            <div className="mt-1 flex gap-2">
+              <input
+                id="miembro-manual-pass"
+                type="text"
+                required
+                minLength={8}
+                value={formMiembro.temporaryPassword}
+                onChange={(e) => setFormMiembro((f) => ({ ...f, temporaryPassword: e.target.value }))}
+                placeholder="Ej. Sem-AB1234!"
+                className="w-full rounded-xl border border-line bg-paper px-3 py-2 font-mono text-sm text-ink"
+              />
+              <button
+                type="button"
+                onClick={() => setFormMiembro((f) => ({ ...f, temporaryPassword: generarClaveTemporal() }))}
+                className="shrink-0 cursor-pointer rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink/40"
+              >
+                Generar
+              </button>
+            </div>
           </div>
         </form>
         )}
@@ -827,21 +886,42 @@ export function EmpresaMiembrosPagina({
                 className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
               />
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="edit-miembro-edad" className="block text-xs font-semibold text-ink">
-                  Edad
+                <label htmlFor="edit-miembro-nac" className="block text-xs font-semibold text-ink">
+                  Fecha de nacimiento
                 </label>
                 <input
-                  id="edit-miembro-edad"
-                  type="number"
-                  min={1}
-                  max={120}
-                  value={miembroEditando.age}
-                  onChange={(e) => setMiembroEditando((prev) => ({ ...prev, age: e.target.value }))}
+                  id="edit-miembro-nac"
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  value={miembroEditando.birthDate || ''}
+                  onChange={(e) => {
+                    const fecha = e.target.value;
+                    setMiembroEditando((prev) => ({
+                      ...prev,
+                      birthDate: fecha,
+                      age: calcularEdadDesdeFecha(fecha),
+                    }));
+                  }}
                   className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
                 />
               </div>
+              <div>
+                <label htmlFor="edit-miembro-edad" className="block text-xs font-semibold text-ink">
+                  Edad (automática)
+                </label>
+                <input
+                  id="edit-miembro-edad"
+                  type="text"
+                  readOnly
+                  value={miembroEditando.age ? `${miembroEditando.age} años` : ''}
+                  placeholder="Se calcula con la fecha"
+                  className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-muted"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="edit-miembro-sexo" className="block text-xs font-semibold text-ink">
                   Sexo

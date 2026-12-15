@@ -165,6 +165,7 @@ function createExtendedOpsService() {
     phone,
     email,
     age,
+    birthDate,
     biologicalSex,
     emergencyPhone,
     assignedTrainerId,
@@ -175,7 +176,7 @@ function createExtendedOpsService() {
     const verified = await withTenantTransaction(ctx, async (client) => {
       const { rows } = await client.query(
         `SELECT cp.id, cp.user_id, cp.national_id, cp.assigned_trainer_id, cp.primary_goal,
-                cp.age, cp.biological_sex, cp.emergency_phone,
+                cp.birth_date, cp.age, cp.biological_sex, cp.emergency_phone,
                 u.full_name, u.email, u.phone, t.tenant_type
            FROM public.client_profiles cp
            JOIN public.users u ON u.id = cp.user_id
@@ -228,7 +229,30 @@ function createExtendedOpsService() {
       const nextTrainerId =
         assignedTrainerId !== undefined ? assignedTrainerId || null : verified.assigned_trainer_id;
       const nextGoal = primaryGoal !== undefined ? (primaryGoal ? String(primaryGoal).trim() : null) : verified.primary_goal;
-      const nextAge = age !== undefined ? (age === null || age === '' ? null : Number(age)) : verified.age;
+      const nextBirthDate =
+        birthDate !== undefined
+          ? birthDate || null
+          : verified.birth_date
+            ? String(verified.birth_date).slice(0, 10)
+            : null;
+      const computedAgeFromBirth = (() => {
+        if (!nextBirthDate) return null;
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(nextBirthDate).trim());
+        if (!m) return null;
+        const hoy = new Date();
+        let anos = hoy.getUTCFullYear() - Number(m[1]);
+        const mesDiff = hoy.getUTCMonth() + 1 - Number(m[2]);
+        if (mesDiff < 0 || (mesDiff === 0 && hoy.getUTCDate() < Number(m[3]))) anos -= 1;
+        return anos >= 1 && anos <= 120 ? anos : null;
+      })();
+      const nextAge =
+        birthDate !== undefined
+          ? computedAgeFromBirth
+          : age !== undefined
+            ? age === null || age === ''
+              ? null
+              : Number(age)
+            : verified.age;
       const nextSex = biologicalSex !== undefined ? (biologicalSex || null) : verified.biological_sex;
       const nextEmergencyPhone =
         emergencyPhone !== undefined
@@ -242,9 +266,10 @@ function createExtendedOpsService() {
             SET national_id = $3,
                 assigned_trainer_id = $4,
                 primary_goal = $5,
-                age = $6,
-                biological_sex = $7,
-                emergency_phone = $8,
+                birth_date = $6,
+                age = $7,
+                biological_sex = $8,
+                emergency_phone = $9,
                 updated_at = now()
           WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
         [
@@ -253,6 +278,7 @@ function createExtendedOpsService() {
           nextNationalId,
           nextTrainerId,
           nextGoal,
+          nextBirthDate,
           nextAge,
           nextSex,
           nextEmergencyPhone,
@@ -269,6 +295,7 @@ function createExtendedOpsService() {
         phone: nextPhone,
         nationalId: nextNationalId,
         cedula: nextNationalId,
+        birthDate: nextBirthDate,
         age: nextAge,
         biologicalSex: nextSex,
         emergencyPhone: nextEmergencyPhone,

@@ -243,13 +243,30 @@ function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
     const tempPasswordHash = await bcrypt.hash(temporaryPassword, 10);
     const invite = qrTokens.generatePwaInviteToken();
 
+    const computedAge = (() => {
+      if (!payload.birthDate) return null;
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(payload.birthDate).trim());
+      if (!m) return null;
+      const hoy = new Date();
+      let anos = hoy.getUTCFullYear() - Number(m[1]);
+      const mesDiff = hoy.getUTCMonth() + 1 - Number(m[2]);
+      if (mesDiff < 0 || (mesDiff === 0 && hoy.getUTCDate() < Number(m[3]))) anos -= 1;
+      return anos >= 1 && anos <= 120 ? anos : null;
+    })();
+
     const { user, profile } = await repo.createTrainerClient(ctx, {
       fullName,
       email,
       phone,
       nationalId,
       primaryGoal: String(payload.primaryGoal || payload.goalText || 'Acondicionamiento general').trim(),
-      age: payload.age !== undefined && payload.age !== null && payload.age !== '' ? Number(payload.age) : null,
+      birthDate: payload.birthDate || null,
+      age:
+        computedAge !== null
+          ? computedAge
+          : payload.age !== undefined && payload.age !== null && payload.age !== ''
+            ? Number(payload.age)
+            : null,
       biologicalSex: payload.biologicalSex || null,
       emergencyPhone: payload.emergencyPhone ? String(payload.emergencyPhone).trim() : null,
       tempPasswordHash,
@@ -269,6 +286,7 @@ function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
       username: user.email,
       nationalId: profile.national_id,
       phone: user.phone || phone || null,
+      birthDate: profile.birth_date ? String(profile.birth_date).slice(0, 10) : null,
       age: profile.age ?? null,
       biologicalSex: profile.biological_sex || null,
       emergencyPhone: profile.emergency_phone || null,
@@ -296,6 +314,7 @@ function createTrainerService({ repo = createPgTrainerRepository() } = {}) {
         email: row.email || null,
         phone: row.phone || null,
         nationalId: row.national_id || null,
+        birthDate: row.birth_date ? String(row.birth_date).slice(0, 10) : null,
         age: row.age !== undefined && row.age !== null ? Number(row.age) : null,
         biologicalSex: row.biological_sex || null,
         emergencyPhone: row.emergency_phone || null,

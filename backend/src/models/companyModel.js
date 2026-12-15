@@ -33,6 +33,7 @@ function createPgCompanyRepository() {
                   cp.national_id,
                   u.phone,
                   u.email,
+                  cp.birth_date,
                   cp.age,
                   cp.biological_sex,
                   cp.emergency_phone,
@@ -218,16 +219,17 @@ function createPgCompanyRepository() {
         try {
           const { rows: cpRows } = await client.query(
             `INSERT INTO public.client_profiles
-               (tenant_id, user_id, home_branch_id, assigned_trainer_id, national_id, age, biological_sex, emergency_phone, onboarding_state)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'day_zero')
+               (tenant_id, user_id, home_branch_id, assigned_trainer_id, national_id, birth_date, age, biological_sex, emergency_phone, onboarding_state)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'day_zero')
              RETURNING id, tenant_id, user_id, home_branch_id, assigned_trainer_id, national_id,
-                       age, biological_sex, emergency_phone, onboarding_state, created_at`,
+                       birth_date, age, biological_sex, emergency_phone, onboarding_state, created_at`,
             [
               ctx.tenantId,
               userRecord.id,
               resolvedBranchId,
               data.assignedTrainerId || null,
               data.nationalId,
+              data.birthDate || null,
               data.age ?? null,
               data.biologicalSex || null,
               data.emergencyPhone || null,

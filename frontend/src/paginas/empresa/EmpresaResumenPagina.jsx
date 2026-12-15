@@ -25,6 +25,24 @@ const ES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const MESES_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const MESES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+function calcularEdadDesdeFecha(fechaIso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fechaIso || '').trim());
+  if (!m) return '';
+  const hoy = new Date();
+  let anos = hoy.getFullYear() - Number(m[1]);
+  const mesDiff = hoy.getMonth() + 1 - Number(m[2]);
+  if (mesDiff < 0 || (mesDiff === 0 && hoy.getDate() < Number(m[3]))) anos -= 1;
+  return anos >= 1 && anos <= 120 ? String(anos) : '';
+}
+
+function generarClaveTemporal() {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const a = letras[Math.floor(Math.random() * letras.length)];
+  const b = letras[Math.floor(Math.random() * letras.length)];
+  const num = Math.floor(1000 + Math.random() * 9000);
+  return `Sem-${a}${b}${num}!`;
+}
+
 function formatearVencimiento(valor, esEn = false) {
   const texto = String(valor || '').trim();
   if (!texto || texto === '—') return '—';
@@ -88,7 +106,8 @@ function normalizarMiembro(raw, mapaPersonal) {
     cedula: raw.cedula || raw.nationalId || raw.national_id || '—',
     phone: raw.phone || raw.telefono || '—',
     email: raw.email || raw.correo || '—',
-    age: raw.age ?? '',
+    birthDate: raw.birthDate || raw.birth_date || '',
+    age: raw.age ?? calcularEdadDesdeFecha(raw.birthDate || raw.birth_date || ''),
     biologicalSex: raw.biologicalSex || raw.biological_sex || '',
     emergencyPhone: raw.emergencyPhone || raw.emergency_phone || '',
     membershipStatus: estadoMembresia,
@@ -151,6 +170,7 @@ export function EmpresaResumenPagina({
   const [formCedula, setFormCedula] = useState('');
   const [formTelefono, setFormTelefono] = useState('');
   const [formCorreo, setFormCorreo] = useState('');
+  const [formNacimiento, setFormNacimiento] = useState('');
   const [formEdad, setFormEdad] = useState('');
   const [formSexo, setFormSexo] = useState('');
   const [formTelEmergencia, setFormTelEmergencia] = useState('');
@@ -338,12 +358,12 @@ export function EmpresaResumenPagina({
       return;
     }
     const passLimpia = formPasswordTemporal.trim();
-    if (passLimpia && passLimpia.length < 8) {
+    if (passLimpia.length < 8) {
       setEnviando(false);
       setErrorRegistro(
         esEn
-          ? 'Temporary password must be at least 8 characters (or leave empty to auto-generate).'
-          : 'La contraseña temporal debe tener al menos 8 caracteres (o déjala vacía para generarla automática).',
+          ? 'Temporary password is required and must be at least 8 characters.'
+          : 'La contraseña temporal es obligatoria y debe tener al menos 8 caracteres.',
       );
       return;
     }
@@ -357,6 +377,7 @@ export function EmpresaResumenPagina({
       nationalId: formCedula.trim(),
       phone: formTelefono.trim(),
       email: formCorreo.trim(),
+      ...(formNacimiento ? { birthDate: formNacimiento } : {}),
       ...(formEdad !== '' ? { age: Number(formEdad) } : {}),
       ...(formSexo ? { biologicalSex: formSexo } : {}),
       ...(formTelEmergencia.trim() ? { emergencyPhone: formTelEmergencia.trim() } : {}),
@@ -431,6 +452,7 @@ export function EmpresaResumenPagina({
       setFormCedula('');
       setFormTelefono('');
       setFormCorreo('');
+      setFormNacimiento('');
       setFormEdad('');
       setFormSexo('');
       setFormTelEmergencia('');
@@ -493,6 +515,7 @@ export function EmpresaResumenPagina({
         nationalId: miembroEditando.nationalId.trim(),
         phone: miembroEditando.phone.trim() || null,
         email: miembroEditando.email.trim(),
+        birthDate: miembroEditando.birthDate || null,
         age: miembroEditando.age !== '' && miembroEditando.age !== null ? Number(miembroEditando.age) : null,
         biologicalSex: miembroEditando.biologicalSex || null,
         emergencyPhone: miembroEditando.emergencyPhone.trim() || null,
@@ -810,7 +833,8 @@ export function EmpresaResumenPagina({
                                   nationalId: m.cedula === '—' ? '' : m.cedula,
                                   phone: m.phone === '—' ? '' : m.phone,
                                   email: m.email === '—' ? '' : m.email,
-                                  age: m.age ?? '',
+                                  birthDate: m.birthDate || '',
+                                  age: m.age ?? calcularEdadDesdeFecha(m.birthDate || ''),
                                   biologicalSex: m.biologicalSex || '',
                                   emergencyPhone: m.emergencyPhone || '',
                                   assignedTrainerId: m.assignedTrainerId || '',
@@ -991,22 +1015,40 @@ export function EmpresaResumenPagina({
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="resumen-edad" className="block text-xs font-semibold text-ink">
-                  {esEn ? 'Age' : 'Edad'}
+                <label htmlFor="resumen-nac" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Birth date' : 'Fecha de nacimiento'}
                 </label>
                 <input
-                  id="resumen-edad"
-                  type="number"
-                  min={1}
-                  max={120}
-                  value={formEdad}
-                  onChange={(e) => setFormEdad(e.target.value)}
-                  placeholder="Ej. 28"
+                  id="resumen-nac"
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  value={formNacimiento}
+                  onChange={(e) => {
+                    const fecha = e.target.value;
+                    setFormNacimiento(fecha);
+                    setFormEdad(calcularEdadDesdeFecha(fecha));
+                  }}
                   className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
                 />
               </div>
+              <div>
+                <label htmlFor="resumen-edad" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Age (automatic)' : 'Edad (automática)'}
+                </label>
+                <input
+                  id="resumen-edad"
+                  type="text"
+                  readOnly
+                  value={formEdad ? `${formEdad} ${esEn ? 'yrs' : 'años'}` : ''}
+                  placeholder={esEn ? 'Calculated from birth date' : 'Se calcula con la fecha'}
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 text-sm text-muted"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="resumen-sexo" className="block text-xs font-semibold text-ink">
                   {esEn ? 'Sex' : 'Sexo'}
@@ -1070,18 +1112,29 @@ export function EmpresaResumenPagina({
             <div>
               <label htmlFor="resumen-pass-temporal" className="block text-xs font-semibold text-ink">
                 {esEn
-                  ? 'Temporary password (optional · min. 8 chars; auto-generated if blank)'
-                  : 'Contraseña temporal (opcional · mín. 8 caracteres; automática si se deja vacía)'}
+                  ? 'Temporary password (min. 8 chars)'
+                  : 'Contraseña temporal (mín. 8 caracteres)'}{' '}
+                <span className="text-accent">*</span>
               </label>
-              <input
-                id="resumen-pass-temporal"
-                type="text"
-                minLength={8}
-                value={formPasswordTemporal}
-                onChange={(e) => setFormPasswordTemporal(e.target.value)}
-                placeholder={esEn ? 'Leave blank to auto-generate' : 'Déjala vacía para generar automática (ej. Sem-AB12-xyz!)'}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 font-mono text-sm text-ink"
-              />
+              <div className="mt-1 flex gap-2">
+                <input
+                  id="resumen-pass-temporal"
+                  type="text"
+                  required
+                  minLength={8}
+                  value={formPasswordTemporal}
+                  onChange={(e) => setFormPasswordTemporal(e.target.value)}
+                  placeholder={esEn ? 'Ex. Sem-AB1234!' : 'Ej. Sem-AB1234!'}
+                  className="min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 font-mono text-sm text-ink"
+                />
+                <button
+                  type="button"
+                  onClick={() => setFormPasswordTemporal(generarClaveTemporal())}
+                  className="shrink-0 cursor-pointer rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink hover:border-ink/40"
+                >
+                  {esEn ? 'Generate' : 'Generar'}
+                </button>
+              </div>
             </div>
 
             {errorRegistro ? (
@@ -1177,21 +1230,42 @@ export function EmpresaResumenPagina({
                 className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
               />
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="resumen-edit-edad" className="block text-xs font-semibold text-ink">
-                  {esEn ? 'Age' : 'Edad'}
+                <label htmlFor="resumen-edit-nac" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Birth date' : 'Fecha de nacimiento'}
                 </label>
                 <input
-                  id="resumen-edit-edad"
-                  type="number"
-                  min={1}
-                  max={120}
-                  value={miembroEditando.age}
-                  onChange={(e) => setMiembroEditando((p) => ({ ...p, age: e.target.value }))}
+                  id="resumen-edit-nac"
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  value={miembroEditando.birthDate || ''}
+                  onChange={(e) => {
+                    const fecha = e.target.value;
+                    setMiembroEditando((p) => ({
+                      ...p,
+                      birthDate: fecha,
+                      age: calcularEdadDesdeFecha(fecha),
+                    }));
+                  }}
                   className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
                 />
               </div>
+              <div>
+                <label htmlFor="resumen-edit-edad" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Age (automatic)' : 'Edad (automática)'}
+                </label>
+                <input
+                  id="resumen-edit-edad"
+                  type="text"
+                  readOnly
+                  value={miembroEditando.age ? `${miembroEditando.age} ${esEn ? 'yrs' : 'años'}` : ''}
+                  placeholder={esEn ? 'Calculated from birth date' : 'Se calcula con la fecha'}
+                  className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-muted"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="resumen-edit-sexo" className="block text-xs font-semibold text-ink">
                   {esEn ? 'Sex' : 'Sexo'}

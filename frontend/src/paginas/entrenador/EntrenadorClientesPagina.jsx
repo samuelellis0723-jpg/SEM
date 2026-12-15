@@ -19,6 +19,24 @@ import {
   obtenerPisoEnVivoEntrenador,
 } from '../../servicios/rutinasServicio.js';
 
+function calcularEdadDesdeFecha(fechaIso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fechaIso || '').trim());
+  if (!m) return '';
+  const hoy = new Date();
+  let anos = hoy.getFullYear() - Number(m[1]);
+  const mesDiff = hoy.getMonth() + 1 - Number(m[2]);
+  if (mesDiff < 0 || (mesDiff === 0 && hoy.getDate() < Number(m[3]))) anos -= 1;
+  return anos >= 1 && anos <= 120 ? String(anos) : '';
+}
+
+function generarClaveTemporal() {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const a = letras[Math.floor(Math.random() * letras.length)];
+  const b = letras[Math.floor(Math.random() * letras.length)];
+  const num = Math.floor(1000 + Math.random() * 9000);
+  return `Sem-${a}${b}${num}!`;
+}
+
 function obtenerIniciales(nombre) {
   const partes = String(nombre || 'CL')
     .trim()
@@ -113,6 +131,7 @@ export function EntrenadorClientesPagina() {
   const [nuevoCorreo, setNuevoCorreo] = useState('');
   const [nuevoTelefono, setNuevoTelefono] = useState('');
   const [nuevaMeta, setNuevaMeta] = useState('');
+  const [nuevaFechaNac, setNuevaFechaNac] = useState('');
   const [nuevaEdad, setNuevaEdad] = useState('');
   const [nuevoSexo, setNuevoSexo] = useState('');
   const [nuevoTelEmergencia, setNuevoTelEmergencia] = useState('');
@@ -257,6 +276,7 @@ export function EntrenadorClientesPagina() {
       fullName: nuevoNombre.trim(),
       email: nuevoCorreo.trim() || undefined,
       phone: nuevoTelefono.trim() || undefined,
+      ...(nuevaFechaNac ? { birthDate: nuevaFechaNac } : {}),
       ...(nuevaEdad !== '' ? { age: Number(nuevaEdad) } : {}),
       ...(nuevoSexo ? { biologicalSex: nuevoSexo } : {}),
       ...(nuevoTelEmergencia.trim() ? { emergencyPhone: nuevoTelEmergencia.trim() } : {}),
@@ -285,6 +305,7 @@ export function EntrenadorClientesPagina() {
       setNuevoCorreo('');
       setNuevoTelefono('');
       setNuevaMeta('');
+      setNuevaFechaNac('');
       setNuevaEdad('');
       setNuevoSexo('');
       setNuevoTelEmergencia('');
@@ -315,6 +336,7 @@ export function EntrenadorClientesPagina() {
         ...(clienteEditando.nationalId.trim() ? { nationalId: clienteEditando.nationalId.trim() } : {}),
         phone: clienteEditando.phone.trim() || null,
         ...(clienteEditando.email.trim() ? { email: clienteEditando.email.trim() } : {}),
+        birthDate: clienteEditando.birthDate || null,
         age: clienteEditando.age !== '' && clienteEditando.age !== null ? Number(clienteEditando.age) : null,
         biologicalSex: clienteEditando.biologicalSex || null,
         emergencyPhone: clienteEditando.emergencyPhone.trim() || null,
@@ -331,6 +353,7 @@ export function EntrenadorClientesPagina() {
                 email: actualizado.email || clienteEditando.email.trim() || item.email,
                 phone: actualizado.phone ?? clienteEditando.phone.trim(),
                 nationalId: actualizado.nationalId || clienteEditando.nationalId.trim() || item.nationalId,
+                birthDate: actualizado.birthDate ?? clienteEditando.birthDate,
                 age: actualizado.age ?? clienteEditando.age,
                 biologicalSex: actualizado.biologicalSex ?? clienteEditando.biologicalSex,
                 emergencyPhone: actualizado.emergencyPhone ?? clienteEditando.emergencyPhone.trim(),
@@ -669,7 +692,8 @@ export function EntrenadorClientesPagina() {
                               email: cliente.email || '',
                               phone: cliente.phone || cliente.telefono || '',
                               nationalId: cliente.nationalId || cliente.cedula || '',
-                              age: cliente.age ?? '',
+                              birthDate: cliente.birthDate || cliente.birth_date || '',
+                              age: cliente.age ?? calcularEdadDesdeFecha(cliente.birthDate || cliente.birth_date || ''),
                               biologicalSex: cliente.biologicalSex || '',
                               emergencyPhone: cliente.emergencyPhone || '',
                               primaryGoal: cliente.primaryGoal || '',
@@ -751,22 +775,40 @@ export function EntrenadorClientesPagina() {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="trainer-cli-edad" className="block text-xs font-semibold text-ink">
-                Edad
+              <label htmlFor="trainer-cli-nac" className="block text-xs font-semibold text-ink">
+                Fecha de nacimiento
               </label>
               <input
-                id="trainer-cli-edad"
-                type="number"
-                min={1}
-                max={120}
-                value={nuevaEdad}
-                onChange={(e) => setNuevaEdad(e.target.value)}
-                placeholder="Ej. 28"
+                id="trainer-cli-nac"
+                type="date"
+                max={new Date().toISOString().slice(0, 10)}
+                value={nuevaFechaNac}
+                onChange={(e) => {
+                  const fecha = e.target.value;
+                  setNuevaFechaNac(fecha);
+                  setNuevaEdad(calcularEdadDesdeFecha(fecha));
+                }}
                 className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
               />
             </div>
+            <div>
+              <label htmlFor="trainer-cli-edad" className="block text-xs font-semibold text-ink">
+                Edad (automática)
+              </label>
+              <input
+                id="trainer-cli-edad"
+                type="text"
+                readOnly
+                value={nuevaEdad ? `${nuevaEdad} años` : ''}
+                placeholder="Se calcula con la fecha"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 text-sm text-muted"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="trainer-cli-sexo" className="block text-xs font-semibold text-ink">
                 Sexo
@@ -813,17 +855,27 @@ export function EntrenadorClientesPagina() {
 
           <div>
             <label htmlFor="trainer-cli-pass" className="block text-xs font-semibold text-ink">
-              Contraseña temporal (opcional · mín. 6 caracteres; automática si se deja vacía)
+              Contraseña temporal (mín. 8 caracteres) <span className="text-accent">*</span>
             </label>
-            <input
-              id="trainer-cli-pass"
-              type="text"
-              minLength={6}
-              value={nuevaPassword}
-              onChange={(e) => setNuevaPassword(e.target.value)}
-              placeholder="Déjala vacía para generar automática"
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 font-mono text-sm text-ink"
-            />
+            <div className="mt-1 flex gap-2">
+              <input
+                id="trainer-cli-pass"
+                type="text"
+                required
+                minLength={8}
+                value={nuevaPassword}
+                onChange={(e) => setNuevaPassword(e.target.value)}
+                placeholder="Ej. Sem-AB1234!"
+                className="min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 font-mono text-sm text-ink"
+              />
+              <button
+                type="button"
+                onClick={() => setNuevaPassword(generarClaveTemporal())}
+                className="shrink-0 cursor-pointer rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink hover:border-ink/40"
+              >
+                Generar
+              </button>
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -916,21 +968,42 @@ export function EntrenadorClientesPagina() {
                 className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
               />
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="tr-edit-edad" className="block text-xs font-semibold text-ink">
-                  {esEn ? 'Age' : 'Edad'}
+                <label htmlFor="tr-edit-nac" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Birth date' : 'Fecha de nacimiento'}
                 </label>
                 <input
-                  id="tr-edit-edad"
-                  type="number"
-                  min={1}
-                  max={120}
-                  value={clienteEditando.age}
-                  onChange={(e) => setClienteEditando((p) => ({ ...p, age: e.target.value }))}
+                  id="tr-edit-nac"
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  value={clienteEditando.birthDate || ''}
+                  onChange={(e) => {
+                    const fecha = e.target.value;
+                    setClienteEditando((p) => ({
+                      ...p,
+                      birthDate: fecha,
+                      age: calcularEdadDesdeFecha(fecha),
+                    }));
+                  }}
                   className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
                 />
               </div>
+              <div>
+                <label htmlFor="tr-edit-edad" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Age (automatic)' : 'Edad (automática)'}
+                </label>
+                <input
+                  id="tr-edit-edad"
+                  type="text"
+                  readOnly
+                  value={clienteEditando.age ? `${clienteEditando.age} ${esEn ? 'yrs' : 'años'}` : ''}
+                  placeholder={esEn ? 'Calculated from birth date' : 'Se calcula con la fecha'}
+                  className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-muted"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="tr-edit-sexo" className="block text-xs font-semibold text-ink">
                   {esEn ? 'Sex' : 'Sexo'}

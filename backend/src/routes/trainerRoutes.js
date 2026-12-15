@@ -40,6 +40,11 @@ const optionalAge = z.preprocess(
   z.coerce.number().int('La edad debe ser un número entero.').min(1, 'Edad inválida.').max(120, 'Edad inválida.').optional().nullable()
 );
 
+const optionalBirthDate = z.preprocess(
+  (val) => (typeof val === 'string' && val.trim() === '' ? null : val),
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (YYYY-MM-DD)').optional().nullable()
+);
+
 const createTrainerClientSchema = z.object({
   fullName: z.string().trim().min(2, 'Nombre completo requerido').max(150),
   email: z.string().trim().email('Correo inválido').optional().or(z.literal('')),
@@ -49,6 +54,7 @@ const createTrainerClientSchema = z.object({
   cedula: z.string().trim().max(50).optional(),
   nationalId: z.string().trim().max(50).optional(),
   age: optionalAge,
+  birthDate: optionalBirthDate,
   biologicalSex: optionalSex,
   emergencyPhone: z.string().trim().max(40).optional().nullable(),
   primaryGoal: z.string().trim().max(500).optional(),
@@ -285,6 +291,7 @@ function createTrainerRouter({ biomechanicsService, routineService, trainerServi
         phone: z.string().trim().max(40).optional().nullable(),
         email: z.string().trim().email('Ingresa un correo electrónico válido.').max(200).optional(),
         age: optionalAge,
+        birthDate: optionalBirthDate,
         biologicalSex: optionalSex,
         emergencyPhone: z.string().trim().max(40).optional().nullable(),
         primaryGoal: z.string().trim().max(500).optional().nullable(),
