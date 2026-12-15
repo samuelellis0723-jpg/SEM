@@ -276,11 +276,17 @@ function createCompanyRouter({ companyService, extendedOpsService = defaultExten
     requireRoles('company_admin', 'branch_manager'),
     validate({
       body: z.object({
-        fullName: z.string().trim().min(2).max(150),
-        email: z.string().trim().email(),
+        fullName: z.string().trim().min(2, 'El nombre completo debe tener al menos 2 caracteres.').max(150),
+        email: z.string().trim().email('Ingresa un correo electrónico válido.'),
         role: z.enum(['company_admin', 'branch_manager', 'receptionist', 'trainer']),
-        branchId: uuidLike.optional().nullable(),
-        temporaryPassword: z.string().min(8).optional(),
+        branchId: z.preprocess(
+          (val) => (typeof val === 'string' && val.trim() === '' ? null : val),
+          uuidLike.optional().nullable()
+        ),
+        temporaryPassword: z.preprocess(
+          (val) => (typeof val === 'string' && val.trim() === '' ? undefined : typeof val === 'string' ? val.trim() : val),
+          z.string().min(8, 'La contraseña temporal debe tener al menos 8 caracteres.').optional()
+        ),
       }),
     }),
     async (req, res, next) => {

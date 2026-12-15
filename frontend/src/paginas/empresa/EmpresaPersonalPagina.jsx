@@ -78,6 +78,7 @@ export function EmpresaPersonalPagina({
   const [creandoPersonal, setCreandoPersonal] = useState(false);
   const [errorPersonal, setErrorPersonal] = useState('');
   const [personalCreado, setPersonalCreado] = useState(null);
+  const [copiadoCampo, setCopiadoCampo] = useState('');
   const [formPersonal, setFormPersonal] = useState({
     fullName: '',
     email: '',
@@ -234,30 +235,75 @@ export function EmpresaPersonalPagina({
 
   const listaVisible = estadoVista === 'empty' ? [] : entrenadores;
 
+  async function copiarTexto(texto, clave) {
+    if (!texto) return;
+    try {
+      await navigator.clipboard?.writeText?.(texto);
+    } catch {
+      // Fallback silencioso si el navegador bloquea el portapapeles
+    }
+    setCopiadoCampo(clave);
+    setTimeout(() => setCopiadoCampo((prev) => (prev === clave ? '' : prev)), 2500);
+  }
+
+  function construirKitPersonalTexto(creado) {
+    if (!creado) return '';
+    const origen =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://app.sem.fit';
+    const rolEtiqueta = ROLES_PERSONAL[creado.role] || creado.role;
+    const lineas = [
+      `Hola ${creado.fullName}, ya está listo tu acceso como ${rolEtiqueta} en ${creado.tenantName || 'SEM'}:`,
+      `Correo: ${creado.email}`,
+    ];
+    if (creado.temporaryPassword) {
+      lineas.push(`Contraseña temporal: ${creado.temporaryPassword}`);
+    }
+    if (creado.passwordChangeUrl) {
+      lineas.push(`Cambiar contraseña y descargar app (válido 48 h): ${creado.passwordChangeUrl}`);
+    }
+    lineas.push(`Acceso directo: ${origen}/login`);
+    return lineas.join('\n');
+  }
+
   async function manejarCrearPersonal(evento) {
     if (evento?.preventDefault) evento.preventDefault();
-    if (!formPersonal.fullName.trim() || !formPersonal.email.trim()) {
-      setErrorPersonal('Completa el nombre y el correo electrónico del colaborador.');
+    const nombreLimpio = formPersonal.fullName.trim();
+    const correoLimpio = formPersonal.email.trim();
+    const passLimpia = formPersonal.temporaryPassword.trim();
+
+    if (nombreLimpio.length < 2) {
+      setErrorPersonal('Escribe el nombre completo del colaborador (mínimo 2 caracteres).');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpio)) {
+      setErrorPersonal('Ingresa un correo electrónico válido.');
+      return;
+    }
+    if (passLimpia && passLimpia.length < 8) {
+      setErrorPersonal('La contraseña temporal debe tener al menos 8 caracteres (o déjala vacía para generarla automática).');
+      return;
+    }
+
     setCreandoPersonal(true);
     setErrorPersonal('');
+    setCopiadoCampo('');
     try {
       const res = await crearPersonal({
-        fullName: formPersonal.fullName.trim(),
-        email: formPersonal.email.trim(),
+        fullName: nombreLimpio,
+        email: correoLimpio,
         role: formPersonal.role,
         ...(ES_UUID_RE.test(String(sedeActivaId || '')) ? { branchId: sedeActivaId } : {}),
-        ...(formPersonal.temporaryPassword.trim()
-          ? { temporaryPassword: formPersonal.temporaryPassword.trim() }
-          : {}),
+        ...(passLimpia ? { temporaryPassword: passLimpia } : {}),
       });
       setPersonalCreado(res?.dato || null);
-      setMensajeFeedback(`Colaborador "${formPersonal.fullName.trim()}" agregado al equipo.`);
+      setMensajeFeedback(`Colaborador "${nombreLimpio}" agregado al equipo.`);
       setFormPersonal({ fullName: '', email: '', role: 'trainer', temporaryPassword: '' });
       await cargarPersonal();
     } catch (err) {
-      setErrorPersonal(err?.mensaje || 'No se pudo agregar el personal.');
+      const detalle = Array.isArray(err?.detalles) && err.detalles[0]?.mensaje;
+      setErrorPersonal(detalle || err?.mensaje || 'No se pudo agregar el personal.');
     } finally {
       setCreandoPersonal(false);
     }
@@ -362,12 +408,21 @@ export function EmpresaPersonalPagina({
       <ModalAccesible
         abierto={modalPersonalAbierto}
         onCerrar={() => setModalPersonalAbierto(false)}
-        titulo={personalCreado ? 'Personal agregado · Credenciales' : 'Agregar personal al equipo'}
+        titulo={personalCreado ? 'Personal agregado · Kit de acceso listo' : 'Agregar personal al equipo'}
         pie={
           personalCreado ? (
-            <Boton variante="primario" onClick={() => setModalPersonalAbierto(false)}>
-              Listo
-            </Boton>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Boton
+                variante="primario"
+                tamano="sm"
+                onClick={() => copiarTexto(construirKitPersonalTexto(personalCreado), 'kit')}
+              >
+                {copiadoCampo === 'kit' ? '✓ Kit copiado' : 'Copiar kit WhatsApp'}
+              </Boton>
+              <Boton variante="secundario" tamano="sm" onClick={() => setModalPersonalAbierto(false)}>
+                Listo
+              </Boton>
+            </div>
           ) : (
             <>
               <Boton variante="secundario" onClick={() => setModalPersonalAbierto(false)}>
@@ -386,31 +441,92 @@ export function EmpresaPersonalPagina({
       >
         {personalCreado ? (
           <div className="space-y-4">
-            <div className="space-y-3 rounded-xl border border-olive/35 bg-[#EEF3EE] p-4 text-xs text-[#334B37]">
+            <div className="rounded-xl border border-olive/35 bg-[#EEF3EE] p-3.5 text-xs text-[#334B37]">
               <p className="font-semibold">
-                {personalCreado.fullName} ({ROLES_PERSONAL[personalCreado.role] || personalCreado.role}) ya tiene acceso.
+                {personalCreado.fullName} ya tiene acceso al equipo.
               </p>
-              <p>
-                Correo: <span className="font-mono font-semibold">{personalCreado.email}</span>
+              <p className="mt-1">
+                Comparte el kit de acceso por WhatsApp o pídele que escanee el código QR para descargar la app y cambiar su contraseña.
               </p>
-              {personalCreado.temporaryPassword ? (
-                <p>
-                  Contraseña temporal:{' '}
-                  <span className="font-mono font-semibold text-accent">
-                    {personalCreado.temporaryPassword}
-                  </span>
-                </p>
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-line bg-paper p-4 text-xs">
+              <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
+                <span className="font-semibold uppercase tracking-wider text-muted">
+                  Cuenta de acceso del colaborador
+                </span>
+                <span className="rounded-full bg-surface px-2.5 py-0.5 font-semibold text-ink">
+                  {ROLES_PERSONAL[personalCreado.role] || personalCreado.role}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] text-muted">Correo de acceso</p>
+                  <p className="font-mono text-sm font-semibold text-ink">
+                    {personalCreado.email}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copiarTexto(personalCreado.email, 'email')}
+                  className="cursor-pointer rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-paper"
+                >
+                  {copiadoCampo === 'email' ? '✓ Copiado' : 'Copiar'}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] text-muted">Contraseña temporal</p>
+                  <p className="font-mono text-sm font-semibold text-accent">
+                    {personalCreado.temporaryPassword ||
+                      'Cuenta existente vinculada (conserva su contraseña)'}
+                  </p>
+                </div>
+                {personalCreado.temporaryPassword ? (
+                  <button
+                    type="button"
+                    onClick={() => copiarTexto(personalCreado.temporaryPassword, 'pass')}
+                    className="cursor-pointer rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-paper"
+                  >
+                    {copiadoCampo === 'pass' ? '✓ Copiado' : 'Copiar'}
+                  </button>
+                ) : null}
+              </div>
+
+              {personalCreado.passwordChangeUrl ? (
+                <div className="border-t border-line pt-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] text-muted">
+                      Enlace para cambiar contraseña (válido 48 h)
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => copiarTexto(personalCreado.passwordChangeUrl, 'resetLink')}
+                      className="cursor-pointer rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-paper"
+                    >
+                      {copiadoCampo === 'resetLink' ? '✓ Copiado' : 'Copiar enlace'}
+                    </button>
+                  </div>
+                  <p className="mt-1 break-all rounded-lg bg-surface p-2 font-mono text-[11px] text-ink">
+                    {personalCreado.passwordChangeUrl}
+                  </p>
+                </div>
               ) : null}
             </div>
+
             <TarjetaQrDescargaPwa
               url={
-                typeof window !== 'undefined' && window.location?.origin
+                personalCreado.passwordChangeUrl ||
+                (typeof window !== 'undefined' && window.location?.origin
                   ? `${window.location.origin}/?instalar=1`
-                  : 'https://app.sem.fit/?instalar=1'
+                  : 'https://app.sem.fit/?instalar=1')
               }
-              titulo="QR para descargar la app SEM en el teléfono"
-              descripcion="El entrenador o miembro del equipo puede escanear este QR para instalar la PWA en su móvil e iniciar sesión con sus credenciales."
+              titulo="QR para descargar la app y cambiar contraseña"
+              descripcion="Pide al colaborador que escanee este QR con su teléfono para instalar la PWA de SEM y elegir su contraseña personal si lo desea."
               tamano="sm"
+              mostrarEnlace={false}
             />
           </div>
         ) : (
@@ -468,14 +584,15 @@ export function EmpresaPersonalPagina({
             </div>
             <div>
               <label htmlFor="staff-pass" className="block text-xs font-semibold text-ink">
-                Contraseña temporal (opcional — se genera automática si la dejas vacía)
+                Contraseña temporal (opcional · mín. 8 caracteres; si la dejas vacía se genera automática)
               </label>
               <input
                 id="staff-pass"
                 type="text"
+                minLength={8}
                 value={formPersonal.temporaryPassword}
                 onChange={(e) => setFormPersonal((f) => ({ ...f, temporaryPassword: e.target.value }))}
-                placeholder="Automática (ej. Sem-AB12-xyz!)"
+                placeholder="Déjalo vacío para generar automática (ej. Sem-AB12-xyz!)"
                 className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 font-mono text-sm text-ink"
               />
             </div>

@@ -307,19 +307,9 @@ export function EmpresaResumenPagina({
     setErrorRegistro('');
     setCopiadoOk(false);
 
-    if (entrenadoresDisponibles.length === 0) {
-      setEnviando(false);
-      setErrorRegistro(
-        esEn
-          ? 'No active trainers available. Company administrators cannot receive clients; add or activate a trainer first.'
-          : 'No hay entrenadores activos disponibles. Los administradores de empresa no pueden recibir clientes; registra o activa un entrenador primero.',
-      );
-      return;
-    }
-
-    const entrenadorSeleccionadoId =
-      formEntrenadorId || entrenadoresDisponibles[0]?.id || '';
+    const entrenadorSeleccionadoId = String(formEntrenadorId || '').trim();
     if (
+      entrenadorSeleccionadoId &&
       !entrenadoresDisponibles.some(
         (persona) => String(persona.id) === String(entrenadorSeleccionadoId),
       )
@@ -362,8 +352,11 @@ export function EmpresaResumenPagina({
         membershipStatus: 'al_dia',
         membershipEndsAt: dato.membershipEndsAt || dato.validUntil || payload.validUntil,
         validUntil: dato.membershipEndsAt || dato.validUntil || payload.validUntil,
-        assignedTrainerId: entrenadorSeleccionadoId,
-        assignedTrainerName: dato.assignedTrainerName || entrenadorObj?.fullName || 'Entrenador asignado',
+        assignedTrainerId: entrenadorSeleccionadoId || '',
+        assignedTrainerName:
+          dato.assignedTrainerName ||
+          entrenadorObj?.fullName ||
+          (entrenadorSeleccionadoId ? 'Entrenador asignado' : 'Sin asignar'),
         onboardingState: 'day_zero',
         pendingDayZero: true,
       };
@@ -842,34 +835,31 @@ export function EmpresaResumenPagina({
 
             <div>
               <label htmlFor={entrenadorId} className="block text-xs font-semibold text-ink">
-                {esEn ? 'Assigned trainer' : 'Entrenador asignado'}
+                {esEn ? 'Assigned trainer (optional)' : 'Entrenador asignado (opcional)'}
               </label>
               <select
                 id={entrenadorId}
-                value={formEntrenadorId || entrenadoresDisponibles[0]?.id || ''}
+                value={formEntrenadorId}
                 onChange={(e) => setFormEntrenadorId(e.target.value)}
                 className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
               >
-                {entrenadoresDisponibles.length === 0 ? (
-                  <option value="">{esEn ? 'No trainers available' : 'Sin entrenadores disponibles'}</option>
-                ) : null}
+                <option value="">
+                  {esEn ? 'Unassigned (assign later)' : 'Sin asignar (asignar después)'}
+                </option>
                 {entrenadoresDisponibles.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.fullName}
                   </option>
                 ))}
               </select>
-              {entrenadoresDisponibles.length === 0 ? (
-                <p role="alert" className="mt-1.5 rounded-lg border border-clinical-red/40 bg-surface px-3 py-2 text-[11px] text-clinical-red">
-                  {esEn
-                    ? 'Company administrators cannot receive clients in Day 0. Add or activate at least one trainer.'
-                    : 'Los administradores de empresa no pueden recibir clientes en Estado Día 0. Registra o activa al menos un entrenador.'}
-                </p>
-              ) : null}
               <p className="mt-1.5 rounded-lg border border-line bg-paper px-3 py-2 text-[11px] text-muted">
-                {esEn
-                  ? 'The assigned trainer will receive this member in Day 0 State to perform physical evaluations and complete their biomechanical profile.'
-                  : 'Al entrenador seleccionado se le asignará el cliente en Estado Día 0 para realizar las mediciones físicas y completar su perfil biomecánico.'}
+                {entrenadoresDisponibles.length === 0
+                  ? esEn
+                    ? 'You can register this member now and assign a trainer later from this table or in Members.'
+                    : 'Puedes registrar al cliente ahora sin entrenador y asignarle uno después desde esta misma lista o en Miembros.'
+                  : esEn
+                    ? 'Optional: assign a trainer now to place the member in Day 0 State, or leave unassigned and assign later.'
+                    : 'Opcional: si seleccionas un entrenador, recibirá al cliente en Estado Día 0; si lo dejas sin asignar, podrás asignarlo después.'}
               </p>
             </div>
 

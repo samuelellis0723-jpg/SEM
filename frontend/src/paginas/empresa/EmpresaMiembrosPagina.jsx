@@ -178,6 +178,10 @@ export function EmpresaMiembrosPagina({
       setErrorManual('Completa al menos el nombre completo y el correo del miembro.');
       return;
     }
+    if (formMiembro.nationalId.trim().length < 3) {
+      setErrorManual('Ingresa la cédula o identificación del cliente (mínimo 3 caracteres).');
+      return;
+    }
     setCreandoMiembro(true);
     setErrorManual('');
     setEnlaceCreado('');
@@ -211,7 +215,8 @@ export function EmpresaMiembrosPagina({
       }
       await cargarMiembros();
     } catch (err) {
-      setErrorManual(err?.mensaje || 'No se pudo registrar el miembro.');
+      const detalle = Array.isArray(err?.detalles) && err.detalles[0]?.mensaje;
+      setErrorManual(detalle || err?.mensaje || 'No se pudo registrar el miembro.');
     } finally {
       setCreandoMiembro(false);
     }
@@ -315,7 +320,7 @@ export function EmpresaMiembrosPagina({
                           onChange={(e) => manejarAsignarEntrenadorFila(miembro.id, e.target.value)}
                           className="min-h-[34px] rounded-lg border border-line bg-paper px-2 py-1 text-xs text-ink"
                         >
-                          <option value="">Sin asignar</option>
+                          <option value="">Sin asignar (asignar después)</option>
                           {entrenadores.map((tr) => (
                             <option key={tr.id} value={tr.id}>
                               {tr.nombre}
@@ -414,11 +419,12 @@ export function EmpresaMiembrosPagina({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="miembro-manual-cedula" className="block text-xs font-semibold text-ink">
-                Cédula / ID
+                Cédula / ID <span className="text-accent">*</span>
               </label>
               <input
                 id="miembro-manual-cedula"
                 type="text"
+                required
                 value={formMiembro.nationalId}
                 onChange={(e) => setFormMiembro((f) => ({ ...f, nationalId: e.target.value }))}
                 placeholder="1-1234-5678"
@@ -464,7 +470,7 @@ export function EmpresaMiembrosPagina({
                 onChange={(e) => setFormMiembro((f) => ({ ...f, assignedTrainerId: e.target.value }))}
                 className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
               >
-                <option value="">Sin asignar</option>
+                <option value="">Sin asignar (asignar después)</option>
                 {entrenadores.map((tr) => (
                   <option key={tr.id} value={tr.id}>
                     {tr.nombre}
