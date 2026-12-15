@@ -4,7 +4,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 
 const { env } = require('../../config/env');
 const { getPool } = require('../../db/pool');
-const { sanitizePromptContext, wrapUntrustedData } = require('../../ai/aiProvider');
+const { sanitizePromptContext, stripEmojis, wrapUntrustedData } = require('../../ai/aiProvider');
 
 const BIOMECHANICS_DOCS_DIR = path.resolve(__dirname, '../../../../cerebro/02-Biomecanica-y-Evaluacion');
 const EXERCISES_CATALOG_PATH = path.resolve(__dirname, '../../data/exercises-catalog.json');
@@ -77,36 +77,64 @@ function rankDocuments(query, corpus, topK = 4) {
 function createBiomechanicalRagAgent({ config = env, anthropicClient = null } = {}) {
   const localCorpus = loadLocalKnowledgeCorpus();
 
-  async function loadScientificEvidenceFromDb() {
+  async function loadScientificEvidenceFromDb({ sourceIds = null } = {}) {
     if (config.IS_TEST || !config.DATABASE_URL) return [];
     try {
       const pool = getPool();
+      const params = [];
+      let filterSql = `WHERE review_status = 'published' AND is_active_in_prescription = true`;
+      if (Array.isArray(sourceIds) && sourceIds.length > 0) {
+        params.push(sourceIds);
+        filterSql = `WHERE id = ANY($1::uuid[])`;
+      }
       const { rows } = await pool.query(
-        `SELECT external_ref, source_api, title, journal, summary_markdown, citation_url
+        `SELECT id, external_ref, source_api, source_type, title, journal, summary_markdown,
+                raw_content_text, citation_url, pathology_tags_json, muscle_groups_json
            FROM public.scientific_evidence_docs
-          WHERE review_status = 'published'
+           ${filterSql}
           ORDER BY updated_at DESC
-          LIMIT 50`
+          LIMIT 60`,
+        params
       );
       return rows.map((r) => ({
+        dbId: r.id,
         id: r.external_ref,
         source: r.source_api,
+        sourceType: r.source_type || 'scientific_api',
         title: r.title,
         reference: r.journal ? `${r.journal} (${r.external_ref})` : r.external_ref,
         url: r.citation_url || null,
-        content: r.summary_markdown,
+        tags: [...(r.pathology_tags_json || []), ...(r.muscle_groups_json || [])],
+        content: [r.summary_markdown, r.raw_content_text ? String(r.raw_content_text).slice(0, 1200) : '']
+          .filter(Boolean)
+          .join('\n\n'),
       }));
     } catch {
       return [];
     }
   }
 
-  async function answerQuestion({ question, clientContext = {}, auth = null } = {}) {
+  async function retrieveEvidenceForPrescription({ queryText = '', topK = 4, sourceIds = null } = {}) {
+    const dbEvidence = await loadScientificEvidenceFromDb({ sourceIds });
+    if (dbEvidence.length === 0 && !queryText) return [];
+    const corpus = dbEvidence.length > 0 ? [...dbEvidence, ...localCorpus] : localCorpus;
+    const ranked = rankDocuments(queryText || 'biomechanics resistance training', corpus, topK);
+    return ranked.map((d) => ({
+      id: d.id,
+      source: d.source,
+      title: d.title,
+      reference: d.reference,
+      url: d.url || null,
+      excerpt: String(d.content || '').replace(/\s+/g, ' ').trim().slice(0, 650),
+    }));
+  }
+
+  async function answerQuestion({ question, clientContext = {}, sourceIds = null, auth = null } = {}) {
     const startedAt = Date.now();
     const clean = sanitizePromptContext({ question, clientContext });
-    const dbEvidence = await loadScientificEvidenceFromDb();
-    const corpus = [...dbEvidence, ...localCorpus];
-    const retrieved = rankDocuments(clean.question, corpus, 4);
+    const dbEvidence = await loadScientificEvidenceFromDb({ sourceIds });
+    const corpus = Array.isArray(sourceIds) && sourceIds.length > 0 ? dbEvidence : [...dbEvidence, ...localCorpus];
+    const retrieved = rankDocuments(clean.question, corpus, 5);
 
     const sources = retrieved.map((d) => ({
       id: d.id,
@@ -120,13 +148,13 @@ function createBiomechanicalRagAgent({ config = env, anthropicClient = null } = 
     const isMock = Boolean(config.MOCK_AI_MODE);
     let answer = '';
 
+    let usedModel = config.ANTHROPIC_MODEL_SONNET || 'claude-sonnet-4-6';
     if (!isMock && (anthropicClient || config.ANTHROPIC_API_KEY)) {
       const client = anthropicClient || new Anthropic({ apiKey: config.ANTHROPIC_API_KEY });
-      const response = await client.messages.create({
-        model: config.ANTHROPIC_MODEL_SONNET || 'claude-sonnet-4-5',
-        max_tokens: 900,
+      const requestPayload = {
+        max_tokens: 1200,
         system:
-          'Eres el Agente RAG Biomecánico y Científico de SEM. Responde basándote en las fuentes entregadas, explica el porqué biomecánico con claridad y cita explícitamente las fuentes. Nota: tu rol es informativo de apoyo, jamás restringes decisiones del entrenador.',
+          'Eres el Agente RAG Biomecánico y Científico de SEM. Responde en español claro y conciso en Markdown limpio (usa **negrita** para conceptos clave, subtítulos ### y listas con -, sin emojis ni tablas complejas), basándote en las fuentes entregadas, explicando el porqué biomecánico y citando las fuentes [1], [2]. Nota: tu rol es informativo de apoyo, jamás restringes decisiones del entrenador.',
         messages: [
           {
             role: 'user',
@@ -136,9 +164,20 @@ function createBiomechanicalRagAgent({ config = env, anthropicClient = null } = 
             ].join('\n'),
           },
         ],
-      });
+      };
+      let response;
+      try {
+        response = await client.messages.create({ model: usedModel, ...requestPayload });
+      } catch (err) {
+        if (err?.status === 404 || err?.error?.type === 'not_found_error') {
+          usedModel = config.ANTHROPIC_MODEL_HAIKU || 'claude-haiku-4-5';
+          response = await client.messages.create({ model: usedModel, ...requestPayload });
+        } else {
+          throw err;
+        }
+      }
       const textBlock = (response.content || []).find((b) => b.type === 'text');
-      answer = textBlock?.text || '';
+      answer = stripEmojis(textBlock?.text || '');
     } else {
       const refsText = sources.map((s) => `${s.title} [${s.reference}]`).join('; ');
       answer = `Con base en el conocimiento biomecánico y evidencia registrada en SEM (${refsText}), se recomienda priorizar variantes que respeten las palancas corporales y comodidad articular del cliente, ajustando progresivamente carga y volumen bajo supervisión del entrenador titular.`;
@@ -150,7 +189,7 @@ function createBiomechanicalRagAgent({ config = env, anthropicClient = null } = 
         await pool.query(
           `INSERT INTO public.ai_usage_logs (tenant_id, user_id, feature, model, input_tokens, output_tokens, latency_ms)
            VALUES ($1, $2, 'rag_biomechanics', $3, 320, 260, $4)`,
-          [auth.tenantId, auth.userId, config.ANTHROPIC_MODEL_SONNET || 'claude-sonnet-4-5', Date.now() - startedAt]
+          [auth.tenantId, auth.userId, usedModel, Date.now() - startedAt]
         );
       } catch {
         // non-blocking telemetry
@@ -171,6 +210,7 @@ function createBiomechanicalRagAgent({ config = env, anthropicClient = null } = 
 
   return {
     answerQuestion,
+    retrieveEvidenceForPrescription,
     loadLocalKnowledgeCorpus,
   };
 }

@@ -1,5 +1,11 @@
 const { Router } = require('express');
+const multer = require('multer');
 const { z } = require('zod');
+
+const researchUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 },
+});
 
 const { validate } = require('../middlewares/validate');
 const { authenticate, requireSuperAdmin } = require('../middlewares/auth');
@@ -88,11 +94,17 @@ const updateProspectBodySchema = z.object({
 
 const updateResearchBodySchema = z.object({
   reviewStatus: z.enum(['pending', 'published', 'discarded']).optional(),
+  isActiveInPrescription: z.boolean().optional(),
   title: z.string().trim().min(3).max(260).optional(),
   summaryMarkdown: z.string().trim().min(10).max(15000).optional(),
   prescriptionNotes: z.string().trim().max(4000).optional(),
   pathologyTags: z.array(z.string().trim()).optional(),
   muscleGroups: z.array(z.string().trim()).optional(),
+});
+
+const memoryChatBodySchema = z.object({
+  question: z.string().trim().min(2).max(2000),
+  sourceIds: z.array(uuidLike).optional(),
 });
 
 const createTenantBodySchema = z.object({
@@ -101,7 +113,13 @@ const createTenantBodySchema = z.object({
   tenantType: z.enum(['gym_b2b', 'independent']).optional().default('gym_b2b'),
   currency: z.enum(['CRC', 'USD']).optional().default('CRC'),
   branchQuota: z.coerce.number().int().min(1).max(50).optional().default(1),
-  graceDays: z.coerce.number().int().min(0).max(30).optional().default(3),
+  graceDays: z.coerce.number().int().min(0).max(3).optional().default(3),
+  branchName: z.string().trim().min(2).max(120).optional(),
+  ownerFullName: z.string().trim().min(2).max(160).optional(),
+  ownerEmail: z.string().trim().email('Correo electrónico inválido').optional(),
+  ownerPhone: z.string().trim().max(40).optional(),
+  ownerPassword: z.string().min(8, 'Mínimo 8 caracteres').max(128).optional().or(z.literal('')),
+  sendWelcomeEmail: z.boolean().optional().default(true),
 });
 
 const globalExerciseBodySchema = z.object({
@@ -220,7 +238,7 @@ function createSuperAdminRouter({ superAdminService, extendedOpsService = defaul
     }
   );
 
-  // IA Investigadora (curaduría y publicación de estudios científicos al RAG)
+  // IA Investigadora (curaduría, carga de fuentes NotebookLM y chat con memoria agéntica)
   router.get('/research', async (req, res, next) => {
     try {
       const dato = await extendedOpsService.listSuperAdminResearch({
@@ -232,6 +250,49 @@ function createSuperAdminRouter({ superAdminService, extendedOpsService = defaul
       next(err);
     }
   });
+
+  router.post('/research/upload', researchUpload.single('file'), async (req, res, next) => {
+    try {
+      const parseTags = (raw) => {
+        if (Array.isArray(raw)) return raw;
+        if (typeof raw === 'string' && raw.trim()) {
+          return raw
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean);
+        }
+        return [];
+      };
+      const dato = await extendedOpsService.uploadSuperAdminResearchSource({
+        file: req.file || null,
+        url: req.body?.url || null,
+        rawText: req.body?.rawText || null,
+        title: req.body?.title || null,
+        pathologyTags: parseTags(req.body?.pathologyTags),
+        muscleGroups: parseTags(req.body?.muscleGroups),
+      });
+      res.status(201).json({ dato });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/research/chat',
+    validate({ body: memoryChatBodySchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.chatWithAgenticMemory({
+          auth: req.auth,
+          question: req.body.question,
+          sourceIds: req.body.sourceIds,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.patch(
     '/research/:id',
@@ -258,6 +319,32 @@ function createSuperAdminRouter({ superAdminService, extendedOpsService = defaul
       try {
         const dato = await extendedOpsService.createSuperAdminTenant(req.body);
         res.status(201).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/tenants/:id/resend-invite',
+    validate({ params: tenantParamSchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.resendSuperAdminTenantInvite({ idOrSlug: req.params.id });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.delete(
+    '/tenants/:id',
+    validate({ params: tenantParamSchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.archiveSuperAdminTenant({ idOrSlug: req.params.id });
+        res.status(200).json({ dato });
       } catch (err) {
         next(err);
       }

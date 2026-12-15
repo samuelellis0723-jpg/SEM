@@ -22,6 +22,18 @@ export function GuardiaPinRecepcion({
   const esSesionKiosco = Boolean(
     sesion?.estaAutenticado && sesion?.tieneRol?.(['RECEPTION_KIOSK', 'RECEPTION']),
   );
+  const esAdminEmpresaDirecto = Boolean(
+    typeof validarPin !== 'function' &&
+      typeof pinEsperado !== 'string' &&
+      sesion?.estaAutenticado &&
+      sesion?.tieneRol?.([
+        'COMPANY_ADMIN',
+        'GYM_OWNER',
+        'ADMIN_GIMNASIO',
+        'BRANCH_MANAGER',
+        'ENCARGADO_SEDE',
+      ]),
+  );
 
   async function manejarValidacion(pinIngresado, branchIdOpcional) {
     if (typeof validarPin === 'function') {
@@ -66,7 +78,7 @@ export function GuardiaPinRecepcion({
     return true;
   }
 
-  if (!desbloqueado && !esSesionKiosco) {
+  if (!desbloqueado && !esSesionKiosco && !esAdminEmpresaDirecto) {
     return (
       <RecepcionPinPagina
         maxIntentos={maxIntentos}

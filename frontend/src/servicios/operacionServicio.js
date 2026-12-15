@@ -82,6 +82,14 @@ export function registrarMiembroEmpresa(payload, opciones = {}) {
   return solicitarApi('/api/v1/company/members', { ...opciones, method: 'POST', body: payload });
 }
 
+export function asignarEntrenadorMiembro(memberId, trainerId, opciones = {}) {
+  return solicitarApi(`/api/v1/company/members/${encodeURIComponent(memberId)}/trainer`, {
+    ...opciones,
+    method: 'PATCH',
+    body: { trainerId: trainerId || null },
+  });
+}
+
 export function actualizarDiasGracia(payload, opciones = {}) {
   return solicitarApi('/api/v1/company/settings/grace-days', {
     ...opciones,

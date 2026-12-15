@@ -147,6 +147,10 @@ const EntrenadorChatPagina = cargarPagina(
   () => import('../paginas/entrenador/EntrenadorChatPagina.jsx'),
   'EntrenadorChatPagina',
 );
+const EntrenadorEventosPagina = cargarPagina(
+  () => import('../paginas/entrenador/EntrenadorEventosPagina.jsx'),
+  'EntrenadorEventosPagina',
+);
 const EntrenadorPagosPagina = cargarPagina(
   () => import('../paginas/entrenador/EntrenadorPagosPagina.jsx'),
   'EntrenadorPagosPagina',
@@ -208,6 +212,7 @@ function renderSubrutasEntrenador() {
       <Route path="clientes/:clienteId" element={<EntrenadorFichaPagina />} />
       <Route path="bandeja-ia" element={<EntrenadorBandejaIaPagina />} />
       <Route path="agenda" element={<EntrenadorAgendaPagina />} />
+      <Route path="eventos" element={<EntrenadorEventosPagina />} />
       <Route path="chat" element={<EntrenadorChatPagina />} />
       <Route path="pagos" element={<EntrenadorPagosPagina />} />
     </>

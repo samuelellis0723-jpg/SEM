@@ -111,6 +111,15 @@ export function EmpresaPagosPagina({
   );
 
   useEffect(() => {
+    if (!mostrarModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMostrarModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mostrarModal]);
+
+  useEffect(() => {
     if (pagosIniciales) return undefined;
     const controlador = new AbortController();
     cargarDatos(controlador.signal);

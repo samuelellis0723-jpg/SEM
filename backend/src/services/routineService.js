@@ -7,6 +7,7 @@ const {
   applyDeterministicRampMode,
 } = require('../ai/biomechanicalPrefilter');
 const { createAiProvider } = require('../ai/aiProvider');
+const { defaultBiomechanicalRagAgent } = require('./agents/biomechanicalRagAgent');
 const brandMath = require('../utils/brandMath');
 const { getTenantDbContext } = require('../middlewares/auth');
 const { applyCopilotActions } = require('./copilotActions');
@@ -2956,8 +2957,42 @@ function createRoutineService({
       anthropometry,
     });
 
+    let clientClinicalContext = null;
+    if (typeof repo.getCopilotClientContext === 'function') {
+      const loaded = await repo
+        .getCopilotClientContext(ctx, { clientProfileId: profile.id, trainerUserId: auth.userId })
+        .catch(() => null);
+      if (loaded) {
+        clientClinicalContext = {
+          primaryGoal: loaded.profile?.primary_goal ?? profile.primary_goal ?? null,
+          medicalFlags: loaded.profile?.medical_flags_json ?? medicalFlags ?? {},
+          blockedPatterns: loaded.profile?.blocked_patterns_json ?? [],
+          onboardingState: loaded.profile?.onboarding_state ?? null,
+          anthropometry: loaded.anthropometry ?? anthropometry ?? null,
+          inbody: loaded.inbody ?? null,
+          physicalTests: loaded.physicalTests ?? [],
+          trainerObservations: (loaded.trainerNotes || []).map((n) => n.note_text),
+        };
+      }
+    }
+
+    const ragQuery = [
+      payload.goalText || profile.primary_goal || '',
+      payload.trainerDirective || '',
+      JSON.stringify(medicalFlags || {}),
+      JSON.stringify(jointFlags || []),
+      clientClinicalContext?.inbody?.clinical_conditions_note || '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const scientificEvidence = await defaultBiomechanicalRagAgent
+      .retrieveEvidenceForPrescription({ queryText: ragQuery, topK: 4 })
+      .catch(() => []);
+
     const aiResult = await aiProvider.generateInitialRoutine({
       clientRef: `client_${profile.id.slice(0, 8)}`,
+      ...(clientClinicalContext ? { clientClinicalContext } : {}),
+      ...(scientificEvidence.length > 0 ? { scientificEvidence } : {}),
       durationWeeks: payload.durationWeeks || 4,
       daysPerWeek: payload.daysPerWeek || 3,
       goalText: payload.goalText || '',
@@ -3080,6 +3115,18 @@ function createRoutineService({
         ? await repo.listCopilotRoster(getTenantDbContext(auth), { trainerUserId: auth.userId })
         : [];
 
+    const ragQueryCopilot = [
+      payload.message || '',
+      clientClinicalContext?.primaryGoal || '',
+      JSON.stringify(clientClinicalContext?.medicalFlags || {}),
+      clientClinicalContext?.inbody?.clinical_conditions_note || '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const scientificEvidence = await defaultBiomechanicalRagAgent
+      .retrieveEvidenceForPrescription({ queryText: ragQueryCopilot, topK: 3 })
+      .catch(() => []);
+
     const aiResult = await aiProvider.copilotChatOnDemand({
       message: payload.message,
       mode: payload.mode || 'quick_feedback',
@@ -3087,6 +3134,7 @@ function createRoutineService({
       activeClientProfileId: payload.clientProfileId || null,
       clientRoster,
       ...(clientClinicalContext ? { clientClinicalContext } : {}),
+      ...(scientificEvidence.length > 0 ? { scientificEvidence } : {}),
       ...(payload.trainerPrivateNotes !== undefined
         ? { trainerPrivateNotes: payload.trainerPrivateNotes }
         : {}),

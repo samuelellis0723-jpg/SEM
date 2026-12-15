@@ -147,13 +147,29 @@ export function EmpresaLayout({
             })}
           </div>
 
-          <Boton
-            variante="acento"
-            tamano="sm"
-            onClick={() => (alAbrirRecepcion ? alAbrirRecepcion() : navigate('/recepcion/pin'))}
+          <div
+            role="group"
+            aria-label={idioma === 'en' ? 'Operation mode' : 'Modo de operación'}
+            className="inline-flex items-center rounded-full border border-line bg-paper p-1"
           >
-            {te('comun.modoRecepcionBtn')}
-          </Boton>
+            <button
+              type="button"
+              aria-pressed="true"
+              className="min-h-[44px] cursor-default rounded-full bg-ink px-3 text-xs font-semibold text-paper"
+            >
+              {idioma === 'en' ? 'Company' : 'Empresa'}
+            </button>
+            <button
+              type="button"
+              aria-pressed="false"
+              onClick={() =>
+                alAbrirRecepcion ? alAbrirRecepcion() : navigate('/recepcion/kiosco')
+              }
+              className="min-h-[44px] cursor-pointer rounded-full bg-transparent px-3 text-xs font-semibold text-ink transition-colors hover:bg-surface"
+            >
+              {idioma === 'en' ? 'Kiosk' : 'Kiosco'}
+            </button>
+          </div>
 
           <SelectorIdioma />
 

@@ -171,6 +171,12 @@ function EntrenadorLayoutContenido({ children, modo, esModoPiso, cambiarModo }) 
       activo: rutaActual.includes('/agenda'),
     },
     {
+      id: 'events',
+      to: `${base}/eventos`,
+      label: esEn ? 'Events' : 'Eventos',
+      activo: rutaActual.includes('/eventos'),
+    },
+    {
       id: 'chat',
       to: `${base}/chat`,
       label: 'Chat',

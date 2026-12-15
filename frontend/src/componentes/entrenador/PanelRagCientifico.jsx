@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Boton } from '../ui/Boton.jsx';
+import { MarkdownRespuesta } from '../ui/MarkdownRespuesta.jsx';
 import { SelloHanko } from '../ui/SelloHanko.jsx';
 import { TarjetaWashi } from '../ui/TarjetaWashi.jsx';
 import { consultarRagBiomecanico } from '../../servicios/rutinasServicio.js';
@@ -62,8 +63,8 @@ export function PanelRagCientifico({ idioma = 'es', clientContext = {} }) {
       {error ? <p role="alert" className="text-xs text-clinical-red">{error}</p> : null}
 
       {resultado ? (
-        <div className="space-y-3 rounded-xl border border-line bg-paper p-4 text-xs">
-          <p className="leading-relaxed text-ink">{resultado.answer}</p>
+        <div className="space-y-3 rounded-xl border border-line bg-paper p-4 text-xs text-ink">
+          <MarkdownRespuesta contenido={resultado.answer} />
           {Array.isArray(resultado.sources) && resultado.sources.length > 0 ? (
             <div className="border-t border-line pt-2.5">
               <p className="mb-1.5 font-semibold text-muted">

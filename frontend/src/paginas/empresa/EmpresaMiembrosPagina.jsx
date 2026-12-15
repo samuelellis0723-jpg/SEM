@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useId, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { ImportadorCsvPreview } from '../../componentes/empresa/ImportadorCsvPreview.jsx';
+import { Boton } from '../../componentes/ui/Boton.jsx';
+import { ModalAccesible } from '../../componentes/ui/ModalAccesible.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
+  asignarEntrenadorMiembro,
   confirmarImportacionMiembros,
+  crearMiembro,
   listarMiembros,
+  listarPersonalEmpresa,
   previsualizarImportacionMiembros,
 } from '../../servicios/operacionServicio.js';
+
+const ES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ESTADO_PLAN = {
   up_to_date: 'Al día',
@@ -17,7 +25,10 @@ const ESTADO_PLAN = {
 
 function mapearMiembro(raw) {
   const vencimiento = raw.membershipEndsAt || raw.validUntil || raw.membershipExpiresAt || null;
-  const estadoPlan = ESTADO_PLAN[raw.paymentStatus] || raw.paymentStatus || 'Al día';
+  const estadoPlan =
+    !vencimiento && (raw.paymentStatus === 'overdue' || raw.paymentStatus === 'up_to_date' || !raw.paymentStatus)
+      ? 'Pendiente de plan'
+      : ESTADO_PLAN[raw.paymentStatus] || raw.paymentStatus || 'Al día';
   return {
     id: raw.id,
     cedula: raw.nationalId || raw.national_id || raw.cedula || '—',
@@ -26,6 +37,7 @@ function mapearMiembro(raw) {
     plan: vencimiento ? `${estadoPlan} · Vence ${String(vencimiento).slice(0, 10)}` : estadoPlan,
     email: raw.email || '—',
     telefono: raw.phone || '—',
+    assignedTrainerId: raw.assignedTrainerId || raw.assigned_trainer_id || '',
   };
 }
 
@@ -35,9 +47,26 @@ export function EmpresaMiembrosPagina({
   alReintentar,
 }) {
   const { te } = useEmpresaI18n();
+  const contexto = useOutletContext?.() || {};
+  const sedeActivaId = contexto.sedeActivaId;
   const busquedaId = useId();
   const [miembros, setMiembros] = useState(miembrosIniciales || []);
+  const [entrenadores, setEntrenadores] = useState([]);
   const [consulta, setConsulta] = useState('');
+  const [modalManualAbierto, setModalManualAbierto] = useState(false);
+  const [creandoMiembro, setCreandoMiembro] = useState(false);
+  const [errorManual, setErrorManual] = useState('');
+  const [avisoManual, setAvisoManual] = useState('');
+  const [enlaceCreado, setEnlaceCreado] = useState('');
+  const [copiadoEnlace, setCopiadoEnlace] = useState(false);
+  const [formMiembro, setFormMiembro] = useState({
+    fullName: '',
+    nationalId: '',
+    email: '',
+    phone: '',
+    assignedTrainerId: '',
+    membershipEndsAt: '',
+  });
   const [estadoCarga, setEstadoCarga] = useState(
     estadoVista === 'loading' ? 'loading' : 'success',
   );
@@ -47,10 +76,17 @@ export function EmpresaMiembrosPagina({
     setEstadoCarga('loading');
     setErrorCarga(false);
     try {
-      const respuesta = await listarMiembros({}, { signal });
+      const [respuesta, respPersonal] = await Promise.all([
+        listarMiembros({}, { signal }),
+        listarPersonalEmpresa({ signal }).catch(() => null),
+      ]);
       setMiembros(
         extraerListaRespuesta(respuesta, ['members', 'items']).map(mapearMiembro),
       );
+      const listaEntrenadores = extraerListaRespuesta(respPersonal, ['staff', 'items'])
+        .filter((p) => (p.role || 'trainer') === 'trainer' && p.id)
+        .map((p) => ({ id: p.id, nombre: p.fullName || p.nombre || 'Entrenador' }));
+      setEntrenadores(listaEntrenadores);
       setEstadoCarga('success');
     } catch (err) {
       if (err?.name === 'AbortError') return;
@@ -135,13 +171,90 @@ export function EmpresaMiembrosPagina({
           );
         });
 
+  async function manejarCrearMiembroManual(evento) {
+    if (evento?.preventDefault) evento.preventDefault();
+    if (!formMiembro.fullName.trim() || !formMiembro.email.trim()) {
+      setErrorManual('Completa al menos el nombre completo y el correo del miembro.');
+      return;
+    }
+    setCreandoMiembro(true);
+    setErrorManual('');
+    setEnlaceCreado('');
+    setCopiadoEnlace(false);
+    try {
+      const resp = await crearMiembro({
+        fullName: formMiembro.fullName.trim(),
+        nationalId: formMiembro.nationalId.trim() || undefined,
+        email: formMiembro.email.trim(),
+        phone: formMiembro.phone.trim() || undefined,
+        ...(ES_UUID_RE.test(String(formMiembro.assignedTrainerId || ''))
+          ? { assignedTrainerId: formMiembro.assignedTrainerId }
+          : {}),
+        ...(formMiembro.membershipEndsAt ? { membershipEndsAt: formMiembro.membershipEndsAt } : {}),
+        ...(ES_UUID_RE.test(String(sedeActivaId || '')) ? { branchId: sedeActivaId } : {}),
+      });
+      const link = resp?.dato?.activationLink || resp?.dato?.activationUrl || '';
+      setAvisoManual(`Miembro "${formMiembro.fullName.trim()}" agregado al directorio.`);
+      setFormMiembro({
+        fullName: '',
+        nationalId: '',
+        email: '',
+        phone: '',
+        assignedTrainerId: '',
+        membershipEndsAt: '',
+      });
+      if (link) {
+        setEnlaceCreado(link);
+      } else {
+        setModalManualAbierto(false);
+      }
+      await cargarMiembros();
+    } catch (err) {
+      setErrorManual(err?.mensaje || 'No se pudo registrar el miembro.');
+    } finally {
+      setCreandoMiembro(false);
+    }
+  }
+
+  async function manejarAsignarEntrenadorFila(miembroId, trainerId) {
+    try {
+      await asignarEntrenadorMiembro(miembroId, trainerId || null);
+      setMiembros((prev) =>
+        prev.map((m) => (m.id === miembroId ? { ...m, assignedTrainerId: trainerId || '' } : m)),
+      );
+      setAvisoManual('Entrenador asignado correctamente.');
+    } catch (err) {
+      setAvisoManual(err?.mensaje || 'No se pudo asignar el entrenador.');
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <header>
-        <p className="sem-meta text-xs font-semibold text-accent">DIRECTORIO · UPSERT</p>
-        <h1 className="sem-serif mt-0.5 text-3xl text-ink">{te('miembros.titulo')}</h1>
-        <p className="mt-1 text-sm text-muted">{te('miembros.subtitulo')}</p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="sem-meta text-xs font-semibold text-accent">DIRECTORIO · UPSERT</p>
+          <h1 className="sem-serif mt-0.5 text-3xl text-ink">{te('miembros.titulo')}</h1>
+          <p className="mt-1 text-sm text-muted">{te('miembros.subtitulo')}</p>
+        </div>
+        <Boton
+          variante="primario"
+          tamano="sm"
+          onClick={() => {
+            setErrorManual('');
+            setEnlaceCreado('');
+            setCopiadoEnlace(false);
+            setModalManualAbierto(true);
+          }}
+        >
+          + Agregar miembro
+        </Boton>
       </header>
+
+      {avisoManual ? (
+        <p role="status" className="rounded-xl border border-olive/35 bg-[#EEF3EE] px-4 py-2.5 text-sm text-[#334B37]">
+          {avisoManual}
+        </p>
+      ) : null}
 
       <ImportadorCsvPreview
         cedulasExistentes={miembros.map((m) => m.cedula)}
@@ -184,6 +297,7 @@ export function EmpresaMiembrosPagina({
                   <th scope="col" className="px-4 py-3">{te('miembros.colCedula')}</th>
                   <th scope="col" className="px-4 py-3">{te('miembros.colNombre')}</th>
                   <th scope="col" className="px-4 py-3">{te('miembros.colPlan')}</th>
+                  <th scope="col" className="px-4 py-3">Entrenador asignado</th>
                 </tr>
               </thead>
               <tbody>
@@ -192,6 +306,25 @@ export function EmpresaMiembrosPagina({
                     <td className="sem-tabular px-4 py-3 font-medium text-ink">{miembro.cedula}</td>
                     <td className="px-4 py-3 text-ink">{miembro.nombre}</td>
                     <td className="px-4 py-3 text-muted">{miembro.plan}</td>
+                    <td className="px-4 py-3">
+                      {entrenadores.length > 0 && ES_UUID_RE.test(String(miembro.id || '')) ? (
+                        <select
+                          aria-label={`Asignar entrenador a ${miembro.nombre}`}
+                          value={miembro.assignedTrainerId || ''}
+                          onChange={(e) => manejarAsignarEntrenadorFila(miembro.id, e.target.value)}
+                          className="min-h-[34px] rounded-lg border border-line bg-paper px-2 py-1 text-xs text-ink"
+                        >
+                          <option value="">Sin asignar</option>
+                          {entrenadores.map((tr) => (
+                            <option key={tr.id} value={tr.id}>
+                              {tr.nombre}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-xs text-muted">Sin asignar</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -199,6 +332,152 @@ export function EmpresaMiembrosPagina({
           </div>
         )}
       </section>
+
+      <ModalAccesible
+        abierto={modalManualAbierto}
+        onCerrar={() => setModalManualAbierto(false)}
+        titulo={enlaceCreado ? 'Miembro creado · Enlace de activación' : 'Agregar miembro manualmente'}
+        pie={
+          enlaceCreado ? (
+            <>
+              <Boton
+                variante="primario"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard?.writeText(enlaceCreado);
+                  } catch {
+                    // ignore
+                  }
+                  setCopiadoEnlace(true);
+                }}
+              >
+                {copiadoEnlace ? '✓ Enlace copiado' : 'Copiar enlace para WhatsApp'}
+              </Boton>
+              <Boton variante="secundario" onClick={() => setModalManualAbierto(false)}>
+                Listo
+              </Boton>
+            </>
+          ) : (
+            <>
+              <Boton variante="secundario" onClick={() => setModalManualAbierto(false)}>
+                Cancelar
+              </Boton>
+              <Boton
+                variante="primario"
+                disabled={creandoMiembro || !formMiembro.fullName.trim() || !formMiembro.email.trim()}
+                onClick={manejarCrearMiembroManual}
+              >
+                {creandoMiembro ? 'Guardando...' : 'Guardar miembro'}
+              </Boton>
+            </>
+          )
+        }
+      >
+        {enlaceCreado ? (
+          <div className="space-y-3 rounded-xl border border-olive/35 bg-[#EEF3EE] p-4 text-xs text-[#334B37]">
+            <p className="font-semibold">Comparte este enlace para que el cliente active su app SEM:</p>
+            <p className="break-all rounded-lg bg-surface p-2.5 font-mono text-[11px] text-ink">
+              {enlaceCreado}
+            </p>
+          </div>
+        ) : (
+        <form onSubmit={manejarCrearMiembroManual} className="space-y-3">
+          {errorManual ? (
+            <p role="alert" className="rounded-xl border border-accent/40 bg-[#FDF2F1] px-3 py-2 text-xs font-semibold text-accent">
+              {errorManual}
+            </p>
+          ) : null}
+          <div>
+            <label htmlFor="miembro-manual-nombre" className="block text-xs font-semibold text-ink">
+              Nombre completo <span className="text-accent">*</span>
+            </label>
+            <input
+              id="miembro-manual-nombre"
+              type="text"
+              required
+              value={formMiembro.fullName}
+              onChange={(e) => setFormMiembro((f) => ({ ...f, fullName: e.target.value }))}
+              placeholder="Ej. María Fernanda Castro"
+              className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="miembro-manual-cedula" className="block text-xs font-semibold text-ink">
+                Cédula / ID
+              </label>
+              <input
+                id="miembro-manual-cedula"
+                type="text"
+                value={formMiembro.nationalId}
+                onChange={(e) => setFormMiembro((f) => ({ ...f, nationalId: e.target.value }))}
+                placeholder="1-1234-5678"
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+            <div>
+              <label htmlFor="miembro-manual-tel" className="block text-xs font-semibold text-ink">
+                WhatsApp / Teléfono
+              </label>
+              <input
+                id="miembro-manual-tel"
+                type="tel"
+                value={formMiembro.phone}
+                onChange={(e) => setFormMiembro((f) => ({ ...f, phone: e.target.value }))}
+                placeholder="+506 8888-0000"
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="miembro-manual-email" className="block text-xs font-semibold text-ink">
+              Correo electrónico <span className="text-accent">*</span>
+            </label>
+            <input
+              id="miembro-manual-email"
+              type="email"
+              required
+              value={formMiembro.email}
+              onChange={(e) => setFormMiembro((f) => ({ ...f, email: e.target.value }))}
+              placeholder="cliente@correo.com"
+              className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="miembro-manual-trainer" className="block text-xs font-semibold text-ink">
+                Entrenador asignado
+              </label>
+              <select
+                id="miembro-manual-trainer"
+                value={formMiembro.assignedTrainerId}
+                onChange={(e) => setFormMiembro((f) => ({ ...f, assignedTrainerId: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              >
+                <option value="">Sin asignar</option>
+                {entrenadores.map((tr) => (
+                  <option key={tr.id} value={tr.id}>
+                    {tr.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="miembro-manual-vence" className="block text-xs font-semibold text-ink">
+                Fecha de vencimiento (opcional)
+              </label>
+              <input
+                id="miembro-manual-vence"
+                type="date"
+                value={formMiembro.membershipEndsAt}
+                onChange={(e) => setFormMiembro((f) => ({ ...f, membershipEndsAt: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+          </div>
+        </form>
+        )}
+      </ModalAccesible>
     </div>
   );
 }

@@ -236,17 +236,21 @@ export function EntrenadorFichaPagina({ modoForzado }) {
       : { texto: 'Plan Aprobado', oliva: true };
 
   const metaPrincipal =
-    ficha?.biomechanics?.goalText || ficha?.client?.primaryGoal || ficha?.primaryGoal || 'Fuerza y salud articular';
-  const nivelCliente = ficha?.client?.level || ficha?.biomechanics?.level || 'Intermedio';
-  const frecuenciaCliente = ficha?.client?.frequency || ficha?.biomechanics?.frequency || '4 días / sem';
-  const experienciaCliente = ficha?.client?.experience || ficha?.biomechanics?.experience || '1–3 años';
+    ficha?.biomechanics?.goalText || ficha?.client?.primaryGoal || ficha?.primaryGoal || 'Por definir';
+  const nivelCliente = ficha?.client?.level || ficha?.biomechanics?.level || 'Principiante';
+  const diasPorSemana = ficha?.client?.trainingDaysPerWeek || ficha?.client?.training_days_per_week;
+  const frecuenciaCliente =
+    ficha?.client?.frequency ||
+    ficha?.biomechanics?.frequency ||
+    (diasPorSemana ? `${diasPorSemana} días / sem` : '3 días / sem');
+  const experienciaCliente = ficha?.client?.experience || ficha?.biomechanics?.experience || 'Por definir';
 
   const banderasArticulares = useMemo(() => {
     const baseFlags = Array.isArray(ficha?.biomechanics?.jointFlags)
       ? ficha.biomechanics.jointFlags
       : Array.isArray(ficha?.medicalFlags?.jointFlags)
         ? ficha.medicalFlags.jointFlags
-        : ['Hombro derecho sensible'];
+        : [];
     const flagsTests = testsAsignados.flatMap((t) => (Array.isArray(t.jointFlags) ? t.jointFlags : []));
     return Array.from(new Set([...baseFlags, ...flagsTests])).filter(Boolean);
   }, [ficha?.biomechanics?.jointFlags, ficha?.medicalFlags?.jointFlags, testsAsignados]);

@@ -2,7 +2,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 
 const { env } = require('../../config/env');
 const { getPool } = require('../../db/pool');
-const { sanitizePromptContext } = require('../../ai/aiProvider');
+const { sanitizePromptContext, stripEmojis } = require('../../ai/aiProvider');
 
 function createRetentionAnalystAgent({ config = env, anthropicClient = null } = {}) {
   async function generateRetentionBrief({ metrics = {}, auth = null } = {}) {
@@ -26,14 +26,16 @@ function createRetentionAnalystAgent({ config = env, anthropicClient = null } = 
         model: config.ANTHROPIC_MODEL_HAIKU || 'claude-haiku-4-5',
         max_tokens: 700,
         system:
-          'Eres el Agente Analista de Retención de SEM. Recibes métricas agregadas anónimas (sin PII) y devuelves JSON: { "summary": "...", "recommendations": ["...", "...", "..."] }.',
+          'Eres el Agente Analista de Retención de SEM. Recibes métricas agregadas anónimas (sin PII) y devuelves JSON: { "summary": "...", "recommendations": ["...", "...", "..."] }. Prohibido usar emojis.',
         messages: [{ role: 'user', content: JSON.stringify(clean) }],
       });
       const textBlock = (response.content || []).find((b) => b.type === 'text');
       const rawText = String(textBlock?.text || '{}').replace(/^```(?:json)?\s*|\s*```$/gi, '');
       const parsed = JSON.parse(rawText);
-      summary = parsed.summary || 'Resumen operativo generado.';
-      recommendations = Array.isArray(parsed.recommendations) ? parsed.recommendations.slice(0, 3) : [];
+      summary = stripEmojis(parsed.summary || 'Resumen operativo generado.');
+      recommendations = Array.isArray(parsed.recommendations)
+        ? parsed.recommendations.slice(0, 3).map((r) => stripEmojis(r))
+        : [];
     } else {
       const retentionPct =
         clean.totalClients > 0

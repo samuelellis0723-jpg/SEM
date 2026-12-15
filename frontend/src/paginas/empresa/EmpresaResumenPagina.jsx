@@ -10,6 +10,7 @@ import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
+  asignarEntrenadorMiembro,
   listarMiembrosEmpresa,
   listarPersonalEmpresa,
   listarReportesMaquinas,
@@ -34,6 +35,14 @@ function formatearVencimiento(valor, esEn = false) {
 }
 
 function normalizarEstadoMembresia(miembro) {
+  const vencimiento =
+    miembro?.membershipEndsAt ||
+    miembro?.membership_ends_at ||
+    miembro?.periodEnd ||
+    miembro?.validUntil ||
+    miembro?.membershipExpiresAt ||
+    miembro?.fechaVencimiento ||
+    null;
   const raw = String(
     miembro?.membershipStatus ||
       miembro?.paymentStatus ||
@@ -45,7 +54,7 @@ function normalizarEstadoMembresia(miembro) {
 
   if (raw.includes('grac') || raw === 'amber' || raw === 'ambar') return 'en_gracia';
   if (raw.includes('venc') || raw.includes('over') || raw.includes('expir') || raw === 'red' || raw === 'voided') {
-    return 'vencido';
+    return vencimiento ? 'vencido' : 'al_dia';
   }
   return 'al_dia';
 }
@@ -93,6 +102,7 @@ function normalizarPersonal(raw) {
     id: raw.id || raw.userId || raw.staffId,
     fullName: raw.fullName || raw.nombre || raw.name || 'Entrenador SEM',
     role: raw.role || 'trainer',
+    shiftStatus: raw.shiftStatus || raw.shift_status || 'off_duty',
   };
 }
 
@@ -172,7 +182,7 @@ export function EmpresaResumenPagina({
       const aforoActual = Number(
         respPiso?.dato?.activeCount ?? respPiso?.activeCount ?? 0,
       );
-      const entrenadoresTurno = listaPersonal.length;
+      const entrenadoresTurno = listaPersonal.filter((p) => p.shiftStatus === 'on_duty').length;
 
       setMetricasReales({
         aforoActual,
@@ -380,8 +390,11 @@ export function EmpresaResumenPagina({
       });
 
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://app.sem.fit';
-      const tokenDemo = dato.activationToken || dato.token || `inv-${Date.now().toString(36)}`;
-      const linkFinal = dato.activationUrl || `${origin}/activar/${tokenDemo}`;
+      const tokenDemo = dato.activationToken || dato.token || '';
+      const linkFinal =
+        dato.activationLink ||
+        dato.activationUrl ||
+        (tokenDemo ? `${origin}/activar/${tokenDemo}` : '');
       setEnlaceActivacion(linkFinal);
 
       setFormNombre('');
@@ -640,7 +653,37 @@ export function EmpresaResumenPagina({
                         {formatearVencimiento(m.validUntil, esEn)}
                       </td>
                       <td className="px-4 py-3 text-xs text-ink">
-                        <span className="font-medium">{m.assignedTrainerName}</span>
+                        {entrenadoresDisponibles.length > 0 && ES_UUID_RE.test(String(m.id || '')) ? (
+                          <select
+                            aria-label={`${esEn ? 'Assign trainer to' : 'Asignar entrenador a'} ${m.fullName}`}
+                            value={m.assignedTrainerId || ''}
+                            onChange={async (e) => {
+                              const nuevoId = e.target.value || null;
+                              try {
+                                await asignarEntrenadorMiembro(m.id, nuevoId);
+                                setMiembrosRaw((prev) =>
+                                  prev.map((item) =>
+                                    String(item.id || item.clientProfileId) === String(m.id)
+                                      ? { ...item, assignedTrainerId: nuevoId }
+                                      : item,
+                                  ),
+                                );
+                              } catch {
+                                // mantener estado previo si falla
+                              }
+                            }}
+                            className="min-h-[34px] max-w-[190px] rounded-lg border border-line bg-paper px-2 py-1 text-xs font-medium text-ink"
+                          >
+                            <option value="">{esEn ? 'Unassigned' : 'Sin asignar'}</option>
+                            {entrenadoresDisponibles.map((tr) => (
+                              <option key={tr.id} value={tr.id}>
+                                {tr.fullName}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="font-medium">{m.assignedTrainerName}</span>
+                        )}
                         {m.pendienteDiaCero ? (
                           <span className="mt-0.5 block text-[11px] font-medium text-[#7D5318]">
                             {esEn ? 'Pending Day 0 evaluation' : 'Pendiente de evaluación Día 0'}

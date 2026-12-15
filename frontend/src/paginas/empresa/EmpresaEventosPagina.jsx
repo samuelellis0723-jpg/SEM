@@ -4,6 +4,7 @@ import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
   crearEventoEmpresa,
+  eliminarEventoEmpresa,
   listarEventosEmpresa,
 } from '../../servicios/operacionServicio.js';
 
@@ -80,8 +81,10 @@ export function EmpresaEventosPagina({
   const [titulo, setTitulo] = useState('');
   const [categoria, setCategoria] = useState('Evento');
   const [fecha, setFecha] = useState('2026-12-20');
+  const [hora, setHora] = useState('09:00');
   const [alcance, setAlcance] = useState('todas');
   const [descripcion, setDescripcion] = useState('');
+  const [eliminandoId, setEliminandoId] = useState(null);
 
   const cargarEventos = useCallback(
     async (signal) => {
@@ -150,11 +153,15 @@ export function EmpresaEventosPagina({
     setErrorPublicacion('');
     try {
       const branchId = ES_UUID_RE.test(String(alcance)) ? alcance : null;
+      const fechaLocal = new Date(`${fecha}T${hora || '09:00'}:00`);
+      const startsAtIso = Number.isNaN(fechaLocal.getTime())
+        ? `${fecha}T09:00:00.000Z`
+        : fechaLocal.toISOString();
       const resp = await crearEventoEmpresa({
         title: titulo.trim(),
         description: descripcion.trim(),
         eventType: CATEGORIA_A_BACKEND[categoria] || 'event',
-        startsAt: `${fecha}T09:00:00.000Z`,
+        startsAt: startsAtIso,
         endsAt: null,
         branchId,
       });
@@ -235,14 +242,24 @@ export function EmpresaEventosPagina({
                 <label htmlFor="ev-fecha" className="block text-xs text-muted">
                   {te('eventos.campoFecha')}
                 </label>
-                <input
-                  id="ev-fecha"
-                  type="date"
-                  value={fecha}
-                  onChange={(e) => setFecha(e.target.value)}
-                  required
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
-                />
+                <div className="mt-1 grid grid-cols-2 gap-2">
+                  <input
+                    id="ev-fecha"
+                    type="date"
+                    value={fecha}
+                    onChange={(e) => setFecha(e.target.value)}
+                    required
+                    className="min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
+                  />
+                  <input
+                    id="ev-hora"
+                    type="time"
+                    aria-label="Hora del evento"
+                    value={hora}
+                    onChange={(e) => setHora(e.target.value)}
+                    className="min-h-[44px] w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
+                  />
+                </div>
               </div>
             </div>
 
@@ -342,6 +359,26 @@ export function EmpresaEventosPagina({
                 <h3 className="mt-1 text-lg text-ink">{ev.titulo}</h3>
                 <p className="mt-1 text-xs text-muted">{ev.alcance}</p>
                 <p className="mt-2 text-sm text-muted">{ev.descripcion}</p>
+                {ES_UUID_RE.test(String(ev.id || '')) ? (
+                  <div className="mt-3 flex justify-end border-t border-line pt-2.5">
+                    <button
+                      type="button"
+                      disabled={eliminandoId === ev.id}
+                      onClick={async () => {
+                        setEliminandoId(ev.id);
+                        try {
+                          await eliminarEventoEmpresa(ev.id);
+                          setEventos((prev) => prev.filter((item) => item.id !== ev.id));
+                        } finally {
+                          setEliminandoId(null);
+                        }
+                      }}
+                      className="cursor-pointer text-xs font-semibold text-accent hover:underline disabled:opacity-50"
+                    >
+                      {eliminandoId === ev.id ? 'Eliminando...' : 'Eliminar'}
+                    </button>
+                  </div>
+                ) : null}
               </article>
             ))}
           </div>

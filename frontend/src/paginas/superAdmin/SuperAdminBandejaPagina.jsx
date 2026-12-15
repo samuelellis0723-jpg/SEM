@@ -199,12 +199,34 @@ export function SuperAdminBandejaPagina() {
                   ) : null}
                 </div>
 
-                <Link
-                  to={`/super-admin/estudio-marca/${encodeURIComponent(destinoEstudio)}`}
-                  className="inline-flex min-h-[44px] items-center rounded-full border border-line bg-paper px-4 text-xs font-semibold text-ink hover:bg-surface"
-                >
-                  {t('superAdmin.bandeja.abrirEstudio')}
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to="/super-admin/tenants"
+                    state={{
+                      prefill: {
+                        name: nombreNegocio,
+                        ownerFullName: nombreContacto,
+                        ownerEmail: correoContacto,
+                        ownerPhone: telefonoContacto,
+                        tenantType:
+                          solicitud.requesterType === 'independent' ||
+                          solicitud.requester_type === 'independent'
+                            ? 'independent'
+                            : 'gym_b2b',
+                        branchQuota: sedesEstimadas || 1,
+                      },
+                    }}
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-accent px-4 text-xs font-semibold text-paper hover:opacity-95"
+                  >
+                    {idioma === 'en' ? 'Create beta profile' : 'Crear perfil beta'}
+                  </Link>
+                  <Link
+                    to={`/super-admin/estudio-marca/${encodeURIComponent(destinoEstudio)}`}
+                    className="inline-flex min-h-[44px] items-center rounded-full border border-line bg-paper px-4 text-xs font-semibold text-ink hover:bg-surface"
+                  >
+                    {t('superAdmin.bandeja.abrirEstudio')}
+                  </Link>
+                </div>
               </div>
 
               {solicitud.existingAccountDetected ? (

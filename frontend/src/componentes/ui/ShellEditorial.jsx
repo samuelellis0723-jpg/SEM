@@ -20,7 +20,7 @@ export function ShellEditorial({
   maxWidthClass = 'max-w-6xl',
   children,
 }) {
-  const enlacesMoviles = enlaces.slice(0, 5);
+  const enlacesMoviles = enlaces.slice(0, 6);
 
   return (
     <div className="flex min-h-[100dvh] bg-paper text-ink">

@@ -604,9 +604,18 @@ export function ClientePerfilPagina() {
           </form>
         </AcordeonPerfil>
 
-        {/* Buzón del gimnasio */}
+        {/* Buzón del gimnasio / comentarios al entrenador */}
         <AcordeonPerfil
-          titulo={idioma === 'en' ? 'Gym mailbox' : 'Buzón del gimnasio'}
+          titulo={
+            sesion?.entornoActivo?.tenantType === 'independent' ||
+            sesion?.entornoActivo?.tenant_type === 'independent'
+              ? idioma === 'en'
+                ? 'Feedback for your coach'
+                : 'Comentarios para tu entrenador'
+              : idioma === 'en'
+                ? 'Gym mailbox'
+                : 'Buzón del gimnasio'
+          }
           subtitulo={tf('cliente.perfil.buzonNota')}
           abierto={buzonAbierto}
           onToggle={() => setBuzonAbierto((v) => !v)}

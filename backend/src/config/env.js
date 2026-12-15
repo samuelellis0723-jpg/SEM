@@ -42,7 +42,7 @@ const rawEnvSchema = z.object({
   QR_HMAC_MASTER_SECRET: z.string().trim().optional().default(''),
   BIOMETRIC_ADAPTER_SECRET: z.string().trim().optional().default(''),
   ANTHROPIC_API_KEY: z.string().trim().optional().default(''),
-  ANTHROPIC_MODEL_SONNET: z.string().trim().default('claude-sonnet-4-5'),
+  ANTHROPIC_MODEL_SONNET: z.string().trim().default('claude-sonnet-4-6'),
   ANTHROPIC_MODEL_HAIKU: z.string().trim().default('claude-haiku-4-5'),
   RESEND_API_KEY: z.string().trim().optional().default(''),
   RESEND_FROM_EMAIL: z.string().trim().default('no-reply@sem.fit'),

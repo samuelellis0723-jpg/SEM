@@ -222,6 +222,43 @@ export function actualizarEstudioInvestigacion(studyId, payload = {}, opciones =
   });
 }
 
+export function subirFuenteMemoriaAgentica({ file, url, rawText, title, pathologyTags, muscleGroups } = {}, opciones = {}) {
+  if (file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (title) formData.append('title', title);
+    if (pathologyTags) formData.append('pathologyTags', pathologyTags);
+    if (muscleGroups) formData.append('muscleGroups', muscleGroups);
+    return solicitarApi('/api/v1/super-admin/research/upload', {
+      ...opciones,
+      method: 'POST',
+      body: formData,
+    });
+  }
+  return solicitarApi('/api/v1/super-admin/research/upload', {
+    ...opciones,
+    method: 'POST',
+    body: {
+      url: url || undefined,
+      rawText: rawText || undefined,
+      title: title || undefined,
+      pathologyTags: pathologyTags || undefined,
+      muscleGroups: muscleGroups || undefined,
+    },
+  });
+}
+
+export function consultarChatMemoriaAgentica({ question, sourceIds } = {}, opciones = {}) {
+  return solicitarApi('/api/v1/super-admin/research/chat', {
+    ...opciones,
+    method: 'POST',
+    body: {
+      question,
+      ...(Array.isArray(sourceIds) && sourceIds.length > 0 ? { sourceIds } : {}),
+    },
+  });
+}
+
 export function listarProspectosIa(query = {}, opciones = {}) {
   return solicitarApi('/api/v1/super-admin/prospects', {
     ...opciones,
@@ -251,6 +288,20 @@ export function crearTenantSuperAdmin(payload = {}, opciones = {}) {
     ...opciones,
     method: 'POST',
     body: payload,
+  });
+}
+
+export function reenviarInvitacionTenant(tenantId, opciones = {}) {
+  return solicitarApi(`/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}/resend-invite`, {
+    ...opciones,
+    method: 'POST',
+  });
+}
+
+export function archivarTenantSuperAdmin(tenantId, opciones = {}) {
+  return solicitarApi(`/api/v1/super-admin/tenants/${encodeURIComponent(tenantId)}`, {
+    ...opciones,
+    method: 'DELETE',
   });
 }
 

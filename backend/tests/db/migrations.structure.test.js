@@ -97,6 +97,7 @@ const EXPECTED_MIGRATION_VERSIONS = [
   '0009',
   '0010',
   '0011',
+  '0012',
 ];
 
 describe('Estructura de migraciones SQL, RLS, pool, Storage y catálogo SEM', () => {
@@ -104,9 +105,9 @@ describe('Estructura de migraciones SQL, RLS, pool, Storage y catálogo SEM', ()
   const allUpSql = pairs.map((p) => p.upSql).join('\n\n');
   const rlsSql = (pairs.find((p) => p.version === '0008') || {}).upSql || '';
 
-  describe('1. Pares de migraciones reversibles (0001..0011)', () => {
-    test('existen exactamente 11 pares .up.sql y .down.sql ordenados', () => {
-      expect(pairs).toHaveLength(11);
+  describe('1. Pares de migraciones reversibles (0001..0012)', () => {
+    test('existen exactamente 12 pares .up.sql y .down.sql ordenados', () => {
+      expect(pairs).toHaveLength(12);
       expect(pairs.map((p) => p.version)).toEqual(EXPECTED_MIGRATION_VERSIONS);
       for (const pair of pairs) {
         expect(pair.upSql.trim().length).toBeGreaterThan(20);

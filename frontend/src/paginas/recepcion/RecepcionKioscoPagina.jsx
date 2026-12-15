@@ -327,14 +327,45 @@ export function RecepcionKioscoPagina({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {!pinSalida && typeof validarPinSalida !== 'function' ? (
+              <div
+                role="group"
+                aria-label="Modo de operación"
+                className="inline-flex items-center rounded-full border border-line bg-paper p-1"
+              >
+                <button
+                  type="button"
+                  aria-pressed="false"
+                  onClick={() => {
+                    if (sesion?.tieneRol?.(['RECEPTION_KIOSK', 'RECEPTION'])) {
+                      setMostrarModalPin(true);
+                    } else {
+                      navigate('/empresa/resumen');
+                    }
+                  }}
+                  className="min-h-[40px] cursor-pointer rounded-full bg-transparent px-3 text-xs font-semibold text-ink transition-colors hover:bg-surface"
+                >
+                  Empresa
+                </button>
+                <button
+                  type="button"
+                  aria-pressed="true"
+                  className="min-h-[40px] cursor-default rounded-full bg-ink px-3 text-xs font-semibold text-paper"
+                >
+                  Kiosco
+                </button>
+              </div>
+            ) : null}
             <SelectorIdioma />
-            <Boton
-              variante="secundario"
-              tamano="sm"
-              onClick={() => setMostrarModalPin(true)}
-            >
-              {te('recepcion.salirGerenciaBtn')}
-            </Boton>
+            {pinSalida || typeof validarPinSalida === 'function' ? (
+              <Boton
+                variante="secundario"
+                tamano="sm"
+                onClick={() => setMostrarModalPin(true)}
+              >
+                {te('recepcion.salirGerenciaBtn')}
+              </Boton>
+            ) : null}
           </div>
         </div>
       </header>

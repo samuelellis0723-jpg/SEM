@@ -144,12 +144,14 @@ export function SuperAdminLayout({ children }) {
   ];
 
   const nombreUsuario = sesion?.usuario?.fullName || 'Samuel · Founder SEM';
-  const iniciales = nombreUsuario
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() || '')
-    .join('') || 'SM';
+  const iniciales =
+    nombreUsuario
+      .replace(/[^a-zA-ZÁÉÍÓÚÑáéíóúñ\s]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || '')
+      .join('') || 'SM';
 
   const contenidoSidebar = (
     <div className="flex h-full flex-col justify-between gap-6">
@@ -297,7 +299,7 @@ export function SuperAdminLayout({ children }) {
 
         <main
           id="super-admin-contenido"
-          className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
         >
           <div className="mx-auto max-w-6xl">{children || <Outlet />}</div>
         </main>

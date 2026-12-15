@@ -294,6 +294,29 @@ function createCompanyRouter({ companyService, extendedOpsService = defaultExten
   );
 
   router.patch(
+    '/members/:id/trainer',
+    requireRoles('company_admin', 'branch_manager'),
+    validate({
+      params: idParamSchema,
+      body: z.object({
+        trainerId: uuidLike.nullable(),
+      }),
+    }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.assignMemberTrainer({
+          auth: req.auth,
+          clientProfileId: req.params.id,
+          trainerId: req.body.trainerId,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
     '/settings/grace-days',
     requireRoles('company_admin'),
     validate({ body: z.object({ graceDays: z.coerce.number().int().min(1).max(3) }) }),

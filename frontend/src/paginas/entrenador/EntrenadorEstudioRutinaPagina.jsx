@@ -1390,8 +1390,77 @@ export function EntrenadorEstudioRutinaPagina({ mesocicloInicial = MESOCICLO_BAS
     notificarEstado(`✦ Rutina y calentamiento generados con IA para ${diaActivo.label}.`);
   }
 
-  function aplicarComandoCopiloto(comando) {
+  function aplicarComandoCopiloto(comando, datoIa = null) {
     if (!diaActivo) return null;
+
+    // 1. Si el backend de Claude devolvió proposedExercises reales, sincronizarlos con el día activo respetando candados
+    const propuestos = Array.isArray(datoIa?.proposedExercises) ? datoIa.proposedExercises : [];
+    const huboCambioDesdeIa =
+      propuestos.length > 0 &&
+      (propuestos.length !== (diaActivo.items || []).length ||
+        propuestos.some((p, idx) => {
+          const prev = (diaActivo.items || [])[idx];
+          if (!prev) return true;
+          return (
+            Number(p.sets_count ?? p.sets ?? prev.sets) !== Number(prev.sets) ||
+            String(p.target_reps ?? p.reps ?? prev.targetReps) !== String(prev.targetReps) ||
+            Number(p.rest_seconds ?? p.restSeconds ?? prev.restSeconds) !== Number(prev.restSeconds) ||
+            String(p.name_es || p.nameEs || '') !== String(prev.nameEs || '')
+          );
+        }));
+
+    if (huboCambioDesdeIa) {
+      const idsUsados = new Set(
+        (diaActivo.items || [])
+          .filter((it) => it.isLocked && ES_UUID_RE.test(String(it.exerciseId || '')))
+          .map((it) => it.exerciseId),
+      );
+      actualizarDiaActivo((d) => {
+        const bloqueadosPrev = (d.items || []).filter((it) => it.isLocked);
+        const mapaPrevPorId = new Map((d.items || []).map((it) => [String(it.id), it]));
+        const resueltos = propuestos.map((p, idx) => {
+          const prevMatch = p.id ? mapaPrevPorId.get(String(p.id)) : null;
+          if (prevMatch?.isLocked) return prevMatch;
+
+          const candidato = {
+            exerciseId: p.exercise_id || p.exerciseId || `ai-ex-${idx}`,
+            nameEs: p.name_es || p.nameEs || p.name || `Ejercicio ${idx + 1}`,
+            primaryMuscle: p.primary_muscle_group || p.primaryMuscle || 'General',
+            sets: Math.max(1, Math.min(8, Number(p.sets_count ?? p.sets) || 3)),
+            targetWeightKg: Math.max(0, Number(p.target_weight_kg ?? p.targetWeightKg) || 15),
+            targetReps: String(p.target_reps ?? p.targetReps ?? '10'),
+            restSeconds: Math.max(15, Math.min(300, Number(p.rest_seconds ?? p.restSeconds) || 75)),
+            whyNote: p.why_capsule_es || p.why || 'Propuesto por Copiloto IA según expediente clínico.',
+          };
+          const limpio = resolverEjercicioCatalogoReal(
+            candidato,
+            catalogoDbRef.current,
+            idsUsados,
+          );
+          return {
+            id: prevMatch?.id || `ai-${Date.now()}-${idx}`,
+            ...limpio,
+            name: limpio.nameEs,
+            weightKg: limpio.targetWeightKg,
+            restDisplay: `${limpio.restSeconds}s`,
+            rir: prevMatch?.rir || '2',
+            tempo: prevMatch?.tempo || '3010',
+            why: limpio.whyNote,
+            isLocked: false,
+            isPrivate: false,
+            gifUrl: limpio.gifUrl || null,
+          };
+        });
+
+        // Asegurar que ningún ejercicio bloqueado desaparezca
+        const idsFinales = new Set(resueltos.map((it) => String(it.id)));
+        const faltantesBloqueados = bloqueadosPrev.filter((b) => !idsFinales.has(String(b.id)));
+        return { ...d, items: [...faltantesBloqueados, ...resueltos] };
+      });
+      setMesociclo((prev) => ({ ...prev, status: 'ai_proposal' }));
+      return datoIa?.reply || `Propuesta aplicada (${propuestos.length} ejercicios).`;
+    }
+
     const lower = String(comando || '').toLowerCase();
 
     if (

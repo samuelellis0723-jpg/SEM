@@ -283,7 +283,7 @@ function createScientificResearchAgent({
         model: config.ANTHROPIC_MODEL_HAIKU || 'claude-haiku-4-5',
         max_tokens: 1400,
         system:
-          'Eres el Agente Investigador Científico de SEM. Sintetiza estudios en JSON: { "docs": [{ "externalRef", "sourceApi", "title", "journal", "publishedAt", "pathologyTags", "muscleGroups", "keyFindings", "prescriptionNotes", "citationUrl" }] }. Solo informativo, jamás restrictivo.',
+          'Eres el Agente Investigador Científico de SEM. Sintetiza estudios en JSON: { "docs": [{ "externalRef", "sourceApi", "title", "journal", "publishedAt", "pathologyTags", "muscleGroups", "keyFindings", "prescriptionNotes", "citationUrl" }] }. Solo informativo, jamás restrictivo. Prohibido usar emojis.',
         messages: [
           {
             role: 'user',

@@ -1,7 +1,7 @@
 const Anthropic = require('@anthropic-ai/sdk');
 
 const { env } = require('../../config/env');
-const { wrapUntrustedData } = require('../../ai/aiProvider');
+const { stripEmojis, wrapUntrustedData } = require('../../ai/aiProvider');
 
 function parseJsonSafe(rawText) {
   const trimmed = String(rawText || '').trim();
@@ -134,7 +134,7 @@ function createProspectingAgent({ config = env, anthropicClient = null } = {}) {
           'Eres el Agente de Prospección Comercial B2B/B2C de SEM (plataforma SaaS de prescripción biomecánica y marca blanca para gimnasios y entrenadores independientes, fundada por Samuel).',
           'Responde SIEMPRE en JSON válido con la estructura exacta:',
           '{ "prospects": [{ "name": string, "prospectType": "gym_b2b" | "independent_coach", "city": string, "country": string, "estimatedClients": number, "estimatedTrainers": number, "matchScore": number (70-98), "contactEmail": string | null, "contactWhatsapp": string | null, "instagramHandle": string | null, "websiteUrl": string | null, "aiReasons": [string, string], "aiDraftMessage": string }] }',
-          'Genera perfiles realistas y accionables para el mercado solicitado, con borradores de mensaje comercial en español cercano, profesional y conciso (firmado por Samuel de SEM).',
+          'Genera perfiles realistas y accionables para el mercado solicitado, con borradores de mensaje comercial en español cercano, profesional y conciso (firmado por Samuel de SEM). Prohibido usar emojis.',
         ].join('\n'),
         messages: [
           {
@@ -166,8 +166,8 @@ function createProspectingAgent({ config = env, anthropicClient = null } = {}) {
         contactWhatsapp: p.contactWhatsapp ? String(p.contactWhatsapp).trim().slice(0, 40) : null,
         instagramHandle: p.instagramHandle ? String(p.instagramHandle).trim().slice(0, 80) : null,
         websiteUrl: p.websiteUrl ? String(p.websiteUrl).trim().slice(0, 200) : null,
-        aiReasons: Array.isArray(p.aiReasons) ? p.aiReasons.map(String).slice(0, 4) : [],
-        aiDraftMessage: String(p.aiDraftMessage || '').trim().slice(0, 1500),
+        aiReasons: Array.isArray(p.aiReasons) ? p.aiReasons.map((r) => stripEmojis(r)).slice(0, 4) : [],
+        aiDraftMessage: stripEmojis(p.aiDraftMessage || '').slice(0, 1500),
       }));
 
       return {
