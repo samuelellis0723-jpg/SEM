@@ -11,7 +11,9 @@ import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
+  actualizarMiembro,
   asignarEntrenadorMiembro,
+  eliminarMiembro,
   listarMiembrosEmpresa,
   listarPersonalEmpresa,
   listarReportesMaquinas,
@@ -148,10 +150,17 @@ export function EmpresaResumenPagina({
   const [formCorreo, setFormCorreo] = useState('');
   const [formVencimiento, setFormVencimiento] = useState('2027-01-31');
   const [formEntrenadorId, setFormEntrenadorId] = useState('');
+  const [formPasswordTemporal, setFormPasswordTemporal] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [errorRegistro, setErrorRegistro] = useState('');
   const [enlaceActivacion, setEnlaceActivacion] = useState('');
+  const [credencialesCreadas, setCredencialesCreadas] = useState(null);
   const [copiadoOk, setCopiadoOk] = useState(false);
+  const [miembroEditando, setMiembroEditando] = useState(null);
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [errorEdicion, setErrorEdicion] = useState('');
+  const [miembroEliminando, setMiembroEliminando] = useState(null);
+  const [eliminandoMiembro, setEliminandoMiembro] = useState(false);
 
   const cargarDatosEmpresa = useCallback(
     async (signal) => {
@@ -322,6 +331,17 @@ export function EmpresaResumenPagina({
       );
       return;
     }
+    const passLimpia = formPasswordTemporal.trim();
+    if (passLimpia && passLimpia.length < 8) {
+      setEnviando(false);
+      setErrorRegistro(
+        esEn
+          ? 'Temporary password must be at least 8 characters (or leave empty to auto-generate).'
+          : 'La contraseña temporal debe tener al menos 8 caracteres (o déjala vacía para generarla automática).',
+      );
+      return;
+    }
+
     const esUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       sedeActivaId || '',
     );
@@ -335,6 +355,7 @@ export function EmpresaResumenPagina({
       membershipExpiresAt: formVencimiento,
       assignedTrainerId: entrenadorSeleccionadoId || undefined,
       branchId: esUuid ? sedeActivaId : undefined,
+      ...(passLimpia ? { temporaryPassword: passLimpia } : {}),
     };
 
     try {
@@ -390,11 +411,18 @@ export function EmpresaResumenPagina({
         dato.activationUrl ||
         (tokenDemo ? `${origin}/activar/${tokenDemo}` : '');
       setEnlaceActivacion(linkFinal);
+      setCredencialesCreadas({
+        fullName: dato.member?.fullName || payload.fullName,
+        email: dato.member?.email || payload.email,
+        temporaryPassword: dato.temporaryPassword || null,
+        activationLink: linkFinal,
+      });
 
       setFormNombre('');
       setFormCedula('');
       setFormTelefono('');
       setFormCorreo('');
+      setFormPasswordTemporal('');
     } catch (err) {
       setErrorRegistro(
         err?.mensaje || err?.message || (esEn ? 'Could not register member.' : 'No se pudo registrar al cliente.'),
@@ -406,11 +434,65 @@ export function EmpresaResumenPagina({
 
   async function copiarEnlaceActivacion() {
     if (!enlaceActivacion) return;
+    const texto = credencialesCreadas?.temporaryPassword
+      ? `Acceso SEM:\nCorreo: ${credencialesCreadas.email}\nContraseña temporal: ${credencialesCreadas.temporaryPassword}\nEnlace de activación: ${enlaceActivacion}`
+      : enlaceActivacion;
     try {
-      await navigator.clipboard?.writeText?.(enlaceActivacion);
+      await navigator.clipboard?.writeText?.(texto);
       setCopiadoOk(true);
     } catch {
       setCopiadoOk(true);
+    }
+  }
+
+  async function manejarGuardarEdicion(evento) {
+    if (evento?.preventDefault) evento.preventDefault();
+    if (!miembroEditando) return;
+    if (!miembroEditando.fullName.trim() || miembroEditando.fullName.trim().length < 2) {
+      setErrorEdicion(esEn ? 'Full name must have at least 2 characters.' : 'El nombre completo debe tener al menos 2 caracteres.');
+      return;
+    }
+    if (!miembroEditando.nationalId.trim() || miembroEditando.nationalId.trim().length < 3) {
+      setErrorEdicion(esEn ? 'National ID must have at least 3 characters.' : 'La cédula debe tener al menos 3 caracteres.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(miembroEditando.email.trim())) {
+      setErrorEdicion(esEn ? 'Enter a valid email.' : 'Ingresa un correo electrónico válido.');
+      return;
+    }
+    setGuardandoEdicion(true);
+    setErrorEdicion('');
+    try {
+      await actualizarMiembro(miembroEditando.id, {
+        fullName: miembroEditando.fullName.trim(),
+        nationalId: miembroEditando.nationalId.trim(),
+        phone: miembroEditando.phone.trim() || null,
+        email: miembroEditando.email.trim(),
+        assignedTrainerId: miembroEditando.assignedTrainerId || null,
+      });
+      setMiembroEditando(null);
+      await cargarDatosEmpresa();
+    } catch (err) {
+      const detalle = Array.isArray(err?.detalles) && err.detalles[0]?.mensaje;
+      setErrorEdicion(detalle || err?.mensaje || (esEn ? 'Could not update member.' : 'No se pudieron guardar los cambios.'));
+    } finally {
+      setGuardandoEdicion(false);
+    }
+  }
+
+  async function manejarConfirmarEliminar() {
+    if (!miembroEliminando) return;
+    setEliminandoMiembro(true);
+    try {
+      await eliminarMiembro(miembroEliminando.id);
+      setMiembrosRaw((prev) =>
+        prev.filter((item) => String(item.id || item.clientProfileId) !== String(miembroEliminando.id)),
+      );
+      setMiembroEliminando(null);
+    } catch {
+      setMiembroEliminando(null);
+    } finally {
+      setEliminandoMiembro(false);
     }
   }
 
@@ -625,6 +707,7 @@ export function EmpresaResumenPagina({
                   <th scope="col" className="px-4 py-3">{esEn ? 'Status' : 'Estado'}</th>
                   <th scope="col" className="px-4 py-3">{esEn ? 'Expiration' : 'Vencimiento'}</th>
                   <th scope="col" className="px-4 py-3">{esEn ? 'Assigned trainer' : 'Entrenador asignado'}</th>
+                  <th scope="col" className="px-4 py-3 text-right">{esEn ? 'Actions' : 'Acciones'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -684,6 +767,36 @@ export function EmpresaResumenPagina({
                           </span>
                         ) : null}
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        {ES_UUID_RE.test(String(m.id || '')) ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setErrorEdicion('');
+                                setMiembroEditando({
+                                  id: m.id,
+                                  fullName: m.fullName === 'Cliente SEM' ? '' : m.fullName,
+                                  nationalId: m.cedula === '—' ? '' : m.cedula,
+                                  phone: m.phone === '—' ? '' : m.phone,
+                                  email: m.email === '—' ? '' : m.email,
+                                  assignedTrainerId: m.assignedTrainerId || '',
+                                });
+                              }}
+                              className="cursor-pointer rounded-lg border border-line bg-paper px-2.5 py-1 text-xs font-semibold text-ink hover:border-ink/40"
+                            >
+                              {esEn ? 'Edit' : 'Editar'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMiembroEliminando(m)}
+                              className="cursor-pointer rounded-lg border border-accent/35 bg-paper px-2.5 py-1 text-xs font-semibold text-accent hover:bg-[#FDF2F1]"
+                            >
+                              {esEn ? 'Delete' : 'Eliminar'}
+                            </button>
+                          </div>
+                        ) : null}
+                      </td>
                     </tr>
                   );
                 })}
@@ -724,6 +837,18 @@ export function EmpresaResumenPagina({
               <p className="mt-2 break-all rounded-lg border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
                 {enlaceActivacion}
               </p>
+              {credencialesCreadas?.temporaryPassword ? (
+                <div className="mt-2.5 space-y-1 rounded-lg border border-line bg-paper px-3 py-2 text-xs">
+                  <p>
+                    <span className="text-muted">{esEn ? 'Email: ' : 'Correo: '}</span>
+                    <strong className="font-mono text-ink">{credencialesCreadas.email}</strong>
+                  </p>
+                  <p>
+                    <span className="text-muted">{esEn ? 'Temporary password: ' : 'Contraseña temporal: '}</span>
+                    <strong className="font-mono text-accent">{credencialesCreadas.temporaryPassword}</strong>
+                  </p>
+                </div>
+              ) : null}
             </div>
 
             <TarjetaQrDescargaPwa
@@ -863,6 +988,23 @@ export function EmpresaResumenPagina({
               </p>
             </div>
 
+            <div>
+              <label htmlFor="resumen-pass-temporal" className="block text-xs font-semibold text-ink">
+                {esEn
+                  ? 'Temporary password (optional · min. 8 chars; auto-generated if blank)'
+                  : 'Contraseña temporal (opcional · mín. 8 caracteres; automática si se deja vacía)'}
+              </label>
+              <input
+                id="resumen-pass-temporal"
+                type="text"
+                minLength={8}
+                value={formPasswordTemporal}
+                onChange={(e) => setFormPasswordTemporal(e.target.value)}
+                placeholder={esEn ? 'Leave blank to auto-generate' : 'Déjala vacía para generar automática (ej. Sem-AB12-xyz!)'}
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 font-mono text-sm text-ink"
+              />
+            </div>
+
             {errorRegistro ? (
               <p role="alert" className="text-xs font-medium text-clinical-red">
                 {errorRegistro}
@@ -879,6 +1021,127 @@ export function EmpresaResumenPagina({
             </div>
           </form>
         )}
+      </ModalAccesible>
+
+      <ModalAccesible
+        abierto={Boolean(miembroEditando)}
+        onCerrar={() => setMiembroEditando(null)}
+        titulo={esEn ? 'Edit member details' : 'Editar datos del cliente'}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setMiembroEditando(null)}>
+              {te('comun.cancelar')}
+            </Boton>
+            <Boton variante="primario" cargando={guardandoEdicion} onClick={manejarGuardarEdicion}>
+              {esEn ? 'Save changes' : 'Guardar cambios'}
+            </Boton>
+          </>
+        }
+      >
+        {miembroEditando ? (
+          <form onSubmit={manejarGuardarEdicion} className="space-y-3">
+            {errorEdicion ? (
+              <p role="alert" className="rounded-xl border border-accent/40 bg-[#FDF2F1] px-3 py-2 text-xs font-semibold text-accent">
+                {errorEdicion}
+              </p>
+            ) : null}
+            <div>
+              <label htmlFor="resumen-edit-nombre" className="block text-xs font-semibold text-ink">
+                {esEn ? 'Full name' : 'Nombre completo'} <span className="text-accent">*</span>
+              </label>
+              <input
+                id="resumen-edit-nombre"
+                type="text"
+                required
+                value={miembroEditando.fullName}
+                onChange={(e) => setMiembroEditando((p) => ({ ...p, fullName: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="resumen-edit-cedula" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'National ID' : 'Cédula / ID'} <span className="text-accent">*</span>
+                </label>
+                <input
+                  id="resumen-edit-cedula"
+                  type="text"
+                  required
+                  value={miembroEditando.nationalId}
+                  onChange={(e) => setMiembroEditando((p) => ({ ...p, nationalId: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+                />
+              </div>
+              <div>
+                <label htmlFor="resumen-edit-tel" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Phone / WhatsApp' : 'Teléfono / WhatsApp'}
+                </label>
+                <input
+                  id="resumen-edit-tel"
+                  type="tel"
+                  value={miembroEditando.phone}
+                  onChange={(e) => setMiembroEditando((p) => ({ ...p, phone: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="resumen-edit-email" className="block text-xs font-semibold text-ink">
+                {esEn ? 'Email' : 'Correo electrónico'} <span className="text-accent">*</span>
+              </label>
+              <input
+                id="resumen-edit-email"
+                type="email"
+                required
+                value={miembroEditando.email}
+                onChange={(e) => setMiembroEditando((p) => ({ ...p, email: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+            <div>
+              <label htmlFor="resumen-edit-trainer" className="block text-xs font-semibold text-ink">
+                {esEn ? 'Assigned trainer' : 'Entrenador asignado'}
+              </label>
+              <select
+                id="resumen-edit-trainer"
+                value={miembroEditando.assignedTrainerId || ''}
+                onChange={(e) => setMiembroEditando((p) => ({ ...p, assignedTrainerId: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              >
+                <option value="">{esEn ? 'Unassigned' : 'Sin asignar'}</option>
+                {entrenadoresDisponibles.map((tr) => (
+                  <option key={tr.id} value={tr.id}>
+                    {tr.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </form>
+        ) : null}
+      </ModalAccesible>
+
+      <ModalAccesible
+        abierto={Boolean(miembroEliminando)}
+        onCerrar={() => setMiembroEliminando(null)}
+        titulo={esEn ? 'Delete member' : 'Eliminar cliente del gimnasio'}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setMiembroEliminando(null)}>
+              {te('comun.cancelar')}
+            </Boton>
+            <Boton variante="acento" cargando={eliminandoMiembro} onClick={manejarConfirmarEliminar}>
+              {esEn ? 'Yes, delete member' : 'Sí, eliminar cliente'}
+            </Boton>
+          </>
+        }
+      >
+        {miembroEliminando ? (
+          <p className="text-sm text-ink">
+            {esEn
+              ? `Confirm removing ${miembroEliminando.fullName} (${miembroEliminando.email}) from this gym? Their access will be revoked.`
+              : `¿Confirmas que deseas eliminar a ${miembroEliminando.fullName} (${miembroEliminando.email}) de este gimnasio? Su acceso quedará revocado.`}
+          </p>
+        ) : null}
       </ModalAccesible>
 
       {/* Agente 9: Analista de Retención y Adherencia (agregados anónimos sin PII) */}

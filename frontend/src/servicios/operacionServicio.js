@@ -90,6 +90,21 @@ export function asignarEntrenadorMiembro(memberId, trainerId, opciones = {}) {
   });
 }
 
+export function actualizarMiembro(memberId, payload, opciones = {}) {
+  return solicitarApi(`/api/v1/company/members/${encodeURIComponent(memberId)}`, {
+    ...opciones,
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+export function eliminarMiembro(memberId, opciones = {}) {
+  return solicitarApi(`/api/v1/company/members/${encodeURIComponent(memberId)}`, {
+    ...opciones,
+    method: 'DELETE',
+  });
+}
+
 export function actualizarDiasGracia(payload, opciones = {}) {
   return solicitarApi('/api/v1/company/settings/grace-days', {
     ...opciones,

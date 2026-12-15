@@ -157,6 +157,172 @@ function createExtendedOpsService() {
     });
   }
 
+  async function updateMemberDetails({
+    auth,
+    clientProfileId,
+    fullName,
+    nationalId,
+    phone,
+    email,
+    assignedTrainerId,
+    primaryGoal,
+    requireIndependentForTrainer = false,
+  }) {
+    const ctx = getTenantDbContext(auth);
+    const verified = await withTenantTransaction(ctx, async (client) => {
+      const { rows } = await client.query(
+        `SELECT cp.id, cp.user_id, cp.national_id, cp.assigned_trainer_id, cp.primary_goal,
+                u.full_name, u.email, u.phone, t.tenant_type
+           FROM public.client_profiles cp
+           JOIN public.users u ON u.id = cp.user_id
+           JOIN public.tenants t ON t.id = cp.tenant_id
+          WHERE cp.id = $1 AND cp.tenant_id = $2 AND cp.deleted_at IS NULL
+          LIMIT 1`,
+        [clientProfileId, ctx.tenantId]
+      );
+      if (!rows[0]) {
+        throw new ErrorAplicacion({
+          statusCode: 404,
+          codigo: ERROR_CODES.NO_ENCONTRADO,
+          mensaje: 'Cliente no encontrado en este espacio.',
+        });
+      }
+      if (
+        requireIndependentForTrainer &&
+        auth.role === 'trainer' &&
+        rows[0].tenant_type !== 'independent'
+      ) {
+        throw new ErrorAplicacion({
+          statusCode: 403,
+          codigo: ERROR_CODES.PROHIBIDO,
+          mensaje: 'Solo entrenadores independientes o la administración del gimnasio pueden editar datos del cliente.',
+        });
+      }
+      return rows[0];
+    });
+
+    const pool = getPool();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const nextFullName = fullName !== undefined ? String(fullName).trim() : verified.full_name;
+      const nextPhone = phone !== undefined ? (phone ? String(phone).trim() : null) : verified.phone;
+      const nextEmail = email !== undefined ? String(email).trim().toLowerCase() : verified.email;
+
+      await client.query(
+        `UPDATE public.users
+            SET full_name = $2,
+                phone = $3,
+                email = $4,
+                updated_at = now()
+          WHERE id = $1 AND deleted_at IS NULL`,
+        [verified.user_id, nextFullName, nextPhone, nextEmail]
+      );
+
+      const nextNationalId = nationalId !== undefined ? String(nationalId).trim() : verified.national_id;
+      const nextTrainerId =
+        assignedTrainerId !== undefined ? assignedTrainerId || null : verified.assigned_trainer_id;
+      const nextGoal = primaryGoal !== undefined ? (primaryGoal ? String(primaryGoal).trim() : null) : verified.primary_goal;
+
+      await client.query(
+        `UPDATE public.client_profiles
+            SET national_id = $3,
+                assigned_trainer_id = $4,
+                primary_goal = $5,
+                updated_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [verified.id, ctx.tenantId, nextNationalId, nextTrainerId, nextGoal]
+      );
+
+      await client.query('COMMIT');
+
+      return {
+        id: verified.id,
+        userId: verified.user_id,
+        fullName: nextFullName,
+        email: nextEmail,
+        phone: nextPhone,
+        nationalId: nextNationalId,
+        cedula: nextNationalId,
+        assignedTrainerId: nextTrainerId,
+        primaryGoal: nextGoal,
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      if (err?.code === '23505') {
+        throw new ErrorAplicacion({
+          statusCode: 409,
+          codigo: ERROR_CODES.CONFLICTO,
+          mensaje: 'Ya existe otro usuario registrado con ese correo o cédula.',
+        });
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function deleteMember({ auth, clientProfileId, requireIndependentForTrainer = false }) {
+    const ctx = getTenantDbContext(auth);
+    const verified = await withTenantTransaction(ctx, async (client) => {
+      const { rows } = await client.query(
+        `SELECT cp.id, cp.user_id, t.tenant_type
+           FROM public.client_profiles cp
+           JOIN public.tenants t ON t.id = cp.tenant_id
+          WHERE cp.id = $1 AND cp.tenant_id = $2 AND cp.deleted_at IS NULL
+          LIMIT 1`,
+        [clientProfileId, ctx.tenantId]
+      );
+      if (!rows[0]) {
+        throw new ErrorAplicacion({
+          statusCode: 404,
+          codigo: ERROR_CODES.NO_ENCONTRADO,
+          mensaje: 'Cliente no encontrado en este espacio.',
+        });
+      }
+      if (
+        requireIndependentForTrainer &&
+        auth.role === 'trainer' &&
+        rows[0].tenant_type !== 'independent'
+      ) {
+        throw new ErrorAplicacion({
+          statusCode: 403,
+          codigo: ERROR_CODES.PROHIBIDO,
+          mensaje: 'Solo entrenadores independientes o la administración del gimnasio pueden eliminar clientes.',
+        });
+      }
+      return rows[0];
+    });
+
+    const pool = getPool();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE public.client_profiles
+            SET deleted_at = now(),
+                updated_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [verified.id, ctx.tenantId]
+      );
+      await client.query(
+        `UPDATE public.tenant_memberships
+            SET status = 'revoked',
+                updated_at = now()
+          WHERE tenant_id = $1 AND user_id = $2 AND role = 'client'`,
+        [ctx.tenantId, verified.user_id]
+      );
+      await client.query('COMMIT');
+      return { id: verified.id, deleted: true };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   async function updateGraceDays({ auth, graceDays }) {
     const ctx = getTenantDbContext(auth);
     return withTenantTransaction(ctx, async (client) => {
@@ -1259,6 +1425,8 @@ function createExtendedOpsService() {
     setReceptionPin,
     createStaffMember,
     assignMemberTrainer,
+    updateMemberDetails,
+    deleteMember,
     updateGraceDays,
     getSaturationAnalytics,
     getRetentionAnalytics,

@@ -4,8 +4,8 @@ const { z } = require('zod');
 const { validate } = require('../middlewares/validate');
 const { authenticate, requireRoles } = require('../middlewares/auth');
 const { createTrainerController } = require('../controllers/trainerController');
-const { PHYSICAL_TEST_CATEGORIES } = require('../services/biomechanicsService');
 const { defaultExtendedOpsService } = require('../services/extendedOpsService');
+const { PHYSICAL_TEST_CATEGORIES } = require('../services/biomechanicsService');
 
 const uuidLike = z
   .string()
@@ -33,7 +33,10 @@ const createTrainerClientSchema = z.object({
   nationalId: z.string().trim().max(50).optional(),
   primaryGoal: z.string().trim().max(500).optional(),
   goalText: z.string().trim().max(500).optional(),
-  temporaryPassword: z.string().trim().min(6).max(100).optional(),
+  temporaryPassword: z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? undefined : typeof val === 'string' ? val.trim() : val),
+    z.string().min(6, 'La contraseña temporal debe tener al menos 6 caracteres.').max(100).optional()
+  ),
 }).passthrough();
 
 const appointmentSchema = z.object({
@@ -250,6 +253,50 @@ function createTrainerRouter({ biomechanicsService, routineService, trainerServi
     requireRoles('trainer', 'company_admin'),
     validate({ params: clientIdParam }),
     controller.getClientProfile
+  );
+  router.patch(
+    '/clients/:clientId',
+    requireRoles('trainer', 'company_admin'),
+    validate({
+      params: clientIdParam,
+      body: z.object({
+        fullName: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres.').max(160).optional(),
+        nationalId: z.string().trim().min(3, 'La cédula debe tener al menos 3 caracteres.').max(40).optional(),
+        phone: z.string().trim().max(40).optional().nullable(),
+        email: z.string().trim().email('Ingresa un correo electrónico válido.').max(200).optional(),
+        primaryGoal: z.string().trim().max(500).optional().nullable(),
+      }),
+    }),
+    async (req, res, next) => {
+      try {
+        const dato = await defaultExtendedOpsService.updateMemberDetails({
+          auth: req.auth,
+          clientProfileId: req.params.clientId,
+          requireIndependentForTrainer: true,
+          ...req.body,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+  router.delete(
+    '/clients/:clientId',
+    requireRoles('trainer', 'company_admin'),
+    validate({ params: clientIdParam }),
+    async (req, res, next) => {
+      try {
+        const dato = await defaultExtendedOpsService.deleteMember({
+          auth: req.auth,
+          clientProfileId: req.params.clientId,
+          requireIndependentForTrainer: true,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
   );
   router.get('/inbox', requireRoles('trainer', 'company_admin'), controller.getInbox);
   router.get(

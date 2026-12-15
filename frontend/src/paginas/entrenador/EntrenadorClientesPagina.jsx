@@ -11,7 +11,9 @@ import { useConsultaApi } from '../../hooks/useConsultaApi.js';
 import { useEntrenamientoI18n } from '../../i18n/entrenamientoTextos.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
+  actualizarClienteEntrenador,
   crearClienteEntrenador,
+  eliminarClienteEntrenador,
   listarBandejaIaEntrenador,
   listarClientesEntrenador,
   obtenerPisoEnVivoEntrenador,
@@ -111,8 +113,14 @@ export function EntrenadorClientesPagina() {
   const [nuevoCorreo, setNuevoCorreo] = useState('');
   const [nuevoTelefono, setNuevoTelefono] = useState('');
   const [nuevaMeta, setNuevaMeta] = useState('');
+  const [nuevaPassword, setNuevaPassword] = useState('');
   const [creando, setCreando] = useState(false);
   const [avisoNuevo, setAvisoNuevo] = useState('');
+  const [clienteEditando, setClienteEditando] = useState(null);
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [errorEdicion, setErrorEdicion] = useState('');
+  const [clienteEliminando, setClienteEliminando] = useState(null);
+  const [eliminandoCliente, setEliminandoCliente] = useState(false);
 
   const { estado, datos, error, recargar, setDatos } = useConsultaApi(
     async (signal) => {
@@ -247,6 +255,7 @@ export function EntrenadorClientesPagina() {
       email: nuevoCorreo.trim() || undefined,
       phone: nuevoTelefono.trim() || undefined,
       primaryGoal: nuevaMeta.trim() || 'Fuerza y salud articular',
+      ...(nuevaPassword.trim() ? { temporaryPassword: nuevaPassword.trim() } : {}),
     };
 
     try {
@@ -270,10 +279,74 @@ export function EntrenadorClientesPagina() {
       setNuevoCorreo('');
       setNuevoTelefono('');
       setNuevaMeta('');
+      setNuevaPassword('');
       setModalLocalAbierto(false);
       setClienteQr(creado);
     } finally {
       setCreando(false);
+    }
+  }
+
+  async function manejarGuardarEdicionCliente(evento) {
+    if (evento?.preventDefault) evento.preventDefault();
+    if (!clienteEditando) return;
+    if (!clienteEditando.fullName.trim() || clienteEditando.fullName.trim().length < 2) {
+      setErrorEdicion(esEn ? 'Full name must have at least 2 characters.' : 'El nombre completo debe tener al menos 2 caracteres.');
+      return;
+    }
+    if (clienteEditando.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEditando.email.trim())) {
+      setErrorEdicion(esEn ? 'Enter a valid email.' : 'Ingresa un correo electrónico válido.');
+      return;
+    }
+    setGuardandoEdicion(true);
+    setErrorEdicion('');
+    try {
+      const resp = await actualizarClienteEntrenador(clienteEditando.id, {
+        fullName: clienteEditando.fullName.trim(),
+        ...(clienteEditando.nationalId.trim() ? { nationalId: clienteEditando.nationalId.trim() } : {}),
+        phone: clienteEditando.phone.trim() || null,
+        ...(clienteEditando.email.trim() ? { email: clienteEditando.email.trim() } : {}),
+        primaryGoal: clienteEditando.primaryGoal.trim() || null,
+      });
+      const actualizado = resp?.dato || {};
+      setDatos((prev) =>
+        (Array.isArray(prev) ? prev : []).map((item) =>
+          String(item.id) === String(clienteEditando.id)
+            ? {
+                ...item,
+                fullName: actualizado.fullName || clienteEditando.fullName.trim(),
+                name: actualizado.fullName || clienteEditando.fullName.trim(),
+                email: actualizado.email || clienteEditando.email.trim() || item.email,
+                phone: actualizado.phone ?? clienteEditando.phone.trim(),
+                nationalId: actualizado.nationalId || clienteEditando.nationalId.trim() || item.nationalId,
+                primaryGoal: actualizado.primaryGoal ?? clienteEditando.primaryGoal.trim(),
+              }
+            : item,
+        ),
+      );
+      setAvisoNuevo(esEn ? 'Client updated.' : 'Datos del cliente actualizados.');
+      setClienteEditando(null);
+    } catch (err) {
+      const detalle = Array.isArray(err?.detalles) && err.detalles[0]?.mensaje;
+      setErrorEdicion(detalle || err?.mensaje || (esEn ? 'Could not update client.' : 'No se pudieron guardar los cambios.'));
+    } finally {
+      setGuardandoEdicion(false);
+    }
+  }
+
+  async function manejarEliminarCliente() {
+    if (!clienteEliminando) return;
+    setEliminandoCliente(true);
+    try {
+      await eliminarClienteEntrenador(clienteEliminando.id);
+      setDatos((prev) => (Array.isArray(prev) ? prev : []).filter((item) => String(item.id) !== String(clienteEliminando.id)));
+      setAvisoNuevo(esEn ? 'Client removed.' : 'Cliente eliminado de tu cartera.');
+      setClienteEliminando(null);
+    } catch (err) {
+      setAvisoNuevo(err?.mensaje || (esEn ? 'Could not delete client.' : 'No se pudo eliminar el cliente.'));
+      setClienteEliminando(null);
+    } finally {
+      setEliminandoCliente(false);
     }
   }
 
@@ -568,6 +641,38 @@ export function EntrenadorClientesPagina() {
                     >
                       {selloTexto}
                     </span>
+                    {!esGimnasio ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setErrorEdicion('');
+                            setClienteEditando({
+                              id: cliente.id,
+                              fullName: nombre,
+                              email: cliente.email || '',
+                              phone: cliente.phone || cliente.telefono || '',
+                              nationalId: cliente.nationalId || cliente.cedula || '',
+                              primaryGoal: cliente.primaryGoal || '',
+                            });
+                          }}
+                          className="cursor-pointer rounded-lg border border-line bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink/40"
+                        >
+                          {esEn ? 'Edit' : 'Editar'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setClienteEliminando({ id: cliente.id, fullName: nombre, email: cliente.email || '' });
+                          }}
+                          className="cursor-pointer rounded-lg border border-accent/35 bg-paper px-2.5 py-1 text-[11px] font-semibold text-accent hover:bg-[#FDF2F1]"
+                        >
+                          {esEn ? 'Delete' : 'Eliminar'}
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 </TarjetaWashi>
               );
@@ -642,6 +747,21 @@ export function EntrenadorClientesPagina() {
             />
           </div>
 
+          <div>
+            <label htmlFor="trainer-cli-pass" className="block text-xs font-semibold text-ink">
+              Contraseña temporal (opcional · mín. 6 caracteres; automática si se deja vacía)
+            </label>
+            <input
+              id="trainer-cli-pass"
+              type="text"
+              minLength={6}
+              value={nuevaPassword}
+              onChange={(e) => setNuevaPassword(e.target.value)}
+              placeholder="Déjala vacía para generar automática"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 font-mono text-sm text-ink"
+            />
+          </div>
+
           <div className="flex justify-end gap-2 pt-2">
             <Boton variante="secundario" onClick={() => setModalLocalAbierto(false)}>
               Cancelar
@@ -658,6 +778,119 @@ export function EntrenadorClientesPagina() {
         onCerrar={() => setClienteQr(null)}
         cliente={clienteQr}
       />
+
+      <ModalAccesible
+        abierto={Boolean(clienteEditando)}
+        onCerrar={() => setClienteEditando(null)}
+        titulo={esEn ? 'Edit client' : 'Editar datos del cliente'}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setClienteEditando(null)}>
+              {esEn ? 'Cancel' : 'Cancelar'}
+            </Boton>
+            <Boton variante="primario" cargando={guardandoEdicion} onClick={manejarGuardarEdicionCliente}>
+              {esEn ? 'Save changes' : 'Guardar cambios'}
+            </Boton>
+          </>
+        }
+      >
+        {clienteEditando ? (
+          <form onSubmit={manejarGuardarEdicionCliente} className="space-y-3">
+            {errorEdicion ? (
+              <p role="alert" className="rounded-xl border border-accent/40 bg-[#FDF2F1] px-3 py-2 text-xs font-semibold text-accent">
+                {errorEdicion}
+              </p>
+            ) : null}
+            <div>
+              <label htmlFor="tr-edit-nombre" className="block text-xs font-semibold text-ink">
+                {esEn ? 'Full name' : 'Nombre completo'} <span className="text-accent">*</span>
+              </label>
+              <input
+                id="tr-edit-nombre"
+                type="text"
+                required
+                value={clienteEditando.fullName}
+                onChange={(e) => setClienteEditando((p) => ({ ...p, fullName: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="tr-edit-tel" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Phone / WhatsApp' : 'Teléfono / WhatsApp'}
+                </label>
+                <input
+                  id="tr-edit-tel"
+                  type="tel"
+                  value={clienteEditando.phone}
+                  onChange={(e) => setClienteEditando((p) => ({ ...p, phone: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+                />
+              </div>
+              <div>
+                <label htmlFor="tr-edit-cedula" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'National ID' : 'Cédula / ID'}
+                </label>
+                <input
+                  id="tr-edit-cedula"
+                  type="text"
+                  value={clienteEditando.nationalId}
+                  onChange={(e) => setClienteEditando((p) => ({ ...p, nationalId: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="tr-edit-email" className="block text-xs font-semibold text-ink">
+                {esEn ? 'Email' : 'Correo electrónico'}
+              </label>
+              <input
+                id="tr-edit-email"
+                type="email"
+                value={clienteEditando.email}
+                onChange={(e) => setClienteEditando((p) => ({ ...p, email: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+            <div>
+              <label htmlFor="tr-edit-meta" className="block text-xs font-semibold text-ink">
+                {esEn ? 'Primary goal' : 'Objetivo principal'}
+              </label>
+              <input
+                id="tr-edit-meta"
+                type="text"
+                value={clienteEditando.primaryGoal}
+                onChange={(e) => setClienteEditando((p) => ({ ...p, primaryGoal: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+          </form>
+        ) : null}
+      </ModalAccesible>
+
+      <ModalAccesible
+        abierto={Boolean(clienteEliminando)}
+        onCerrar={() => setClienteEliminando(null)}
+        titulo={esEn ? 'Delete client' : 'Eliminar cliente'}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setClienteEliminando(null)}>
+              {esEn ? 'Cancel' : 'Cancelar'}
+            </Boton>
+            <Boton variante="acento" cargando={eliminandoCliente} onClick={manejarEliminarCliente}>
+              {esEn ? 'Yes, delete client' : 'Sí, eliminar cliente'}
+            </Boton>
+          </>
+        }
+      >
+        {clienteEliminando ? (
+          <p className="text-sm text-ink">
+            {esEn
+              ? `Confirm removing ${clienteEliminando.fullName} from your roster? Their access will be revoked.`
+              : `¿Confirmas que deseas eliminar a ${clienteEliminando.fullName} de tu cartera? Su acceso quedará revocado.`}
+          </p>
+        ) : null}
+      </ModalAccesible>
     </div>
   );
 }

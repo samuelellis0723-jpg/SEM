@@ -238,6 +238,7 @@ function createCompanyService({
     membershipExpiresAt,
     periodEnd,
     paymentStatus = 'up_to_date',
+    temporaryPassword,
   }) {
     const ctx = getTenantDbContext(auth);
     const resolvedNationalId = String(nationalId || cedula || '').trim();
@@ -249,9 +250,14 @@ function createCompanyService({
         ? await repo.findUserByEmailForLinking(normalizedEmail)
         : null;
 
+    const plainPassword =
+      temporaryPassword && String(temporaryPassword).trim()
+        ? String(temporaryPassword).trim()
+        : `Sem-${crypto.randomBytes(2).toString('hex').toUpperCase()}-${crypto.randomBytes(2).toString('hex')}!`;
+
     const tempPasswordHash = existingUser
       ? null
-      : await bcrypt.hash(crypto.randomBytes(24).toString('base64url'), 10);
+      : await bcrypt.hash(plainPassword, 10);
 
     const { tenant, memberRow } = await repo.createMemberWithProfile(ctx, {
       existingUser,
@@ -302,6 +308,8 @@ function createCompanyService({
     return {
       member: formattedMember,
       activationLink,
+      temporaryPassword: existingUser ? null : plainPassword,
+      existingUserReused: Boolean(existingUser),
     };
   }
 

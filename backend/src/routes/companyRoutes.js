@@ -45,6 +45,10 @@ const createMemberSchema = z
     membershipExpiresAt: optionalDateOnly,
     periodEnd: optionalDateOnly,
     paymentStatus: z.enum(['up_to_date', 'in_grace', 'overdue']).optional().default('up_to_date'),
+    temporaryPassword: z.preprocess(
+      (val) => (typeof val === 'string' && val.trim() === '' ? undefined : typeof val === 'string' ? val.trim() : val),
+      z.string().min(8, 'La contraseña temporal debe tener al menos 8 caracteres.').max(100).optional()
+    ),
   })
   .refine((data) => Boolean(data.nationalId || data.cedula), {
     message: 'nationalId es obligatorio.',
@@ -314,6 +318,54 @@ function createCompanyRouter({ companyService, extendedOpsService = defaultExten
           auth: req.auth,
           clientProfileId: req.params.id,
           trainerId: req.body.trainerId,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/members/:id',
+    requireRoles('company_admin', 'branch_manager', 'receptionist'),
+    validate({
+      params: idParamSchema,
+      body: z.object({
+        fullName: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres.').max(160).optional(),
+        nationalId: z.string().trim().min(3, 'La cédula debe tener al menos 3 caracteres.').max(40).optional(),
+        phone: z.string().trim().max(40).optional().nullable(),
+        email: z.string().trim().email('Ingresa un correo electrónico válido.').max(200).optional(),
+        assignedTrainerId: z.preprocess(
+          (val) => (typeof val === 'string' && val.trim() === '' ? null : val),
+          uuidLike.optional().nullable()
+        ),
+        primaryGoal: z.string().trim().max(500).optional().nullable(),
+      }),
+    }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.updateMemberDetails({
+          auth: req.auth,
+          clientProfileId: req.params.id,
+          ...req.body,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.delete(
+    '/members/:id',
+    requireRoles('company_admin', 'branch_manager', 'receptionist'),
+    validate({ params: idParamSchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.deleteMember({
+          auth: req.auth,
+          clientProfileId: req.params.id,
         });
         res.status(200).json({ dato });
       } catch (err) {

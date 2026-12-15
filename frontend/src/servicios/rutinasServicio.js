@@ -207,6 +207,21 @@ export function crearClienteEntrenador(payload, opciones = {}) {
   });
 }
 
+export function actualizarClienteEntrenador(clientId, payload, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}`, {
+    ...opciones,
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+export function eliminarClienteEntrenador(clientId, opciones = {}) {
+  return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}`, {
+    ...opciones,
+    method: 'DELETE',
+  });
+}
+
 export function obtenerFichaClienteEntrenador(clientId, opciones = {}) {
   return solicitarApi(`/api/v1/trainer/clients/${encodeURIComponent(clientId)}/profile`, {
     ...opciones,
