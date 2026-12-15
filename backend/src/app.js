@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
@@ -39,7 +40,7 @@ function buildHelmetCspDirectives(config = env) {
 
   const imgSrc = ["'self'", 'data:', 'blob:'];
   const mediaSrc = ["'self'", 'blob:'];
-  const connectSrc = ["'self'"];
+  const connectSrc = ["'self'", 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
   if (supabaseOrigin) {
     imgSrc.push(supabaseOrigin);
@@ -53,11 +54,13 @@ function buildHelmetCspDirectives(config = env) {
   return {
     defaultSrc: ["'self'"],
     scriptSrc: ["'self'"],
-    styleSrc: ["'self'", "'unsafe-inline'"],
+    styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
     imgSrc,
     mediaSrc,
     connectSrc,
-    fontSrc: ["'self'"],
+    fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+    workerSrc: ["'self'"],
+    manifestSrc: ["'self'"],
     objectSrc: ["'none'"],
     baseUri: ["'self'"],
     frameAncestors: ["'none'"],
@@ -116,9 +119,15 @@ function createApp(config = env, deps = {}) {
     });
   });
 
+  const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
+  const frontendDistIndex = path.join(frontendDistDir, 'index.html');
+  const iconsDir = fs.existsSync(path.join(frontendDistDir, 'icons'))
+    ? path.join(frontendDistDir, 'icons')
+    : path.resolve(__dirname, '../../frontend/public/icons');
+
   app.use(
     '/icons',
-    express.static(path.resolve(__dirname, '../../frontend/public/icons'), {
+    express.static(iconsDir, {
       maxAge: '1d',
       immutable: false,
     })
@@ -140,6 +149,39 @@ function createApp(config = env, deps = {}) {
   });
 
   app.use('/api/v1', createApiV1Router({ ...deps, config }));
+
+  // En despliegues unificados (p. ej. Railway), Express sirve el build estático de Vite PWA
+  // en el mismo origen HTTPS para garantizar cookies HttpOnly SameSite=Lax y manifiestos PWA.
+  const shouldServeFrontend =
+    !config?.IS_TEST &&
+    config?.NODE_ENV !== 'test' &&
+    fs.existsSync(frontendDistIndex);
+
+  if (shouldServeFrontend) {
+    app.use('/api', notFoundHandler);
+
+    app.use(
+      express.static(frontendDistDir, {
+        index: false,
+        setHeaders(res, filePath) {
+          const base = path.basename(filePath);
+          if (base.endsWith('.webmanifest')) {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (base === 'sw.js' || base === 'registerSW.js' || base === 'index.html') {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
+
+    app.get(/^\/(?!api(?:\/|$)|socket\.io(?:\/|$)).*/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(frontendDistIndex);
+    });
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);
