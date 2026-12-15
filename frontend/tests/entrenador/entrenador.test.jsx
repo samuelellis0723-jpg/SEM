@@ -96,8 +96,8 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
     expect(within(navEstudio).getByRole('link', { name: /Agenda/i })).toBeInTheDocument();
     expect(within(navEstudio).getByRole('link', { name: /Chat\s*1/i })).toBeInTheDocument();
     expect(within(navEstudio).getByRole('link', { name: /Pagos/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Modo Estudio Desktop/i })).toHaveTextContent('Estudio');
-    expect(screen.getByRole('button', { name: /Modo Piso PWA/i })).toHaveTextContent('Piso');
+    expect(screen.getByRole('button', { name: /Modo Estudio Desktop/i })).toHaveTextContent(/Ver interfaz web/i);
+    expect(screen.getByRole('button', { name: /Modo Piso PWA/i })).toHaveTextContent(/Ver interfaz móvil/i);
 
     // Selector de turno Disponible -> En Evaluación muestra banner oscuro
     const selectorTurno = screen.getByLabelText(/Estado de turno/i);
@@ -320,9 +320,13 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
       await screen.findByText(/Noté que cambiaste las repes en "Peso muerto rumano con mancuernas"/i),
     ).toBeInTheDocument();
 
-    // Chip del Copiloto IA actualiza filas libres respetando candado 🔒 de Prensa inclinada 45°
-    await user.click(screen.getByRole('button', { name: /✦ Descansos a 60s/i }));
-    expect(screen.getByLabelText(/Descanso Peso muerto rumano con mancuernas/i)).toHaveValue('60s');
+    // Comando del Copiloto IA actualiza filas libres respetando candado 🔒 de Prensa inclinada 45°
+    const inputCopiloto = screen.getByPlaceholderText(/Pide un ajuste de volumen, carga o descanso/i);
+    await user.type(inputCopiloto, 'Descansos a 60s');
+    await user.click(screen.getByRole('button', { name: /Consultar Copiloto IA/i }));
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Descanso Peso muerto rumano con mancuernas/i)).toHaveValue('60s');
+    });
     expect(screen.getByLabelText(/Descanso Prensa inclinada 45°/i)).toHaveValue('90s');
 
     // + Añadir día abre ModalAccesible (sin window.prompt) y crea tab con role="tab"
@@ -336,7 +340,7 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
     // Volver al Día 1 y consultar Copiloto IA bajo demanda -> envía lockedExerciseIds
     await user.click(screen.getByRole('tab', { name: /Día 1 · Tren Inferior/i }));
     await user.type(
-      screen.getByPlaceholderText(/Sugiere ajuste de volumen/i),
+      screen.getByPlaceholderText(/Pide un ajuste de volumen, carga o descanso/i),
       'Ajustar volumen de isquiosurales',
     );
     await user.click(screen.getByRole('button', { name: /Consultar Copiloto IA/i }));
@@ -795,10 +799,12 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
     expect(within(modalQr).getByText(/Descarga e ingreso a la PWA/i)).toBeInTheDocument();
     await user.click(within(modalQr).getByRole('button', { name: /Listo/i }));
 
-    // Modal InBody + Simular OCR InBody (sin warning uncontrolled->controlled)
+    // Modal InBody con captura manual controlada (sin warning uncontrolled->controlled)
     await user.click(screen.getByRole('button', { name: /InBody/i }));
     const modalInbody = screen.getByRole('dialog');
-    await user.click(within(modalInbody).getByRole('button', { name: /✦ Simular OCR InBody/i }));
+    const pesoInput = within(modalInbody).getByLabelText(/Peso total \(lb\)/i);
+    await user.clear(pesoInput);
+    await user.type(pesoInput, '154.5');
     await user.click(within(modalInbody).getByRole('button', { name: /✓ Guardar InBody/i }));
     expect(await screen.findByText(/Datos de InBody guardados en el perfil/i)).toBeInTheDocument();
 
@@ -1801,8 +1807,12 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
     expect(await screen.findByText('Sentadilla frontal real')).toBeInTheDocument();
 
     // Generar estado sucio, consulta al Copiloto IA y error 422 en PATCH
-    await user.click(screen.getByRole('button', { name: /Subir a 6 ejercicios y bajar a 8 repes/i }));
-    expect(screen.getByTestId('estudio-dia-sucio')).toBeInTheDocument();
+    await user.type(
+      screen.getByPlaceholderText(/Pide un ajuste de volumen, carga o descanso/i),
+      'Subir a 6 ejercicios y bajar a 8 repes',
+    );
+    await user.click(screen.getByRole('button', { name: /Consultar Copiloto IA/i }));
+    expect(await screen.findByTestId('estudio-dia-sucio')).toBeInTheDocument();
     const logCopiloto = screen.getByRole('log', { name: /Historial del Copiloto IA/i });
     expect(within(logCopiloto).getByText(/Subir a 6 ejercicios y bajar a 8 repes/i)).toBeInTheDocument();
 

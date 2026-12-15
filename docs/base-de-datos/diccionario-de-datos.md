@@ -1,6 +1,6 @@
-# Diccionario de Datos — SEM (43 Tablas de Negocio)
+# Diccionario de Datos — SEM (44 Tablas de Negocio)
 
-Motor: **PostgreSQL 15+ (Supabase)** · Migraciones reversibles `0001..0010` en `backend/src/db/migrations/`. Todas las tablas de negocio tienen `ENABLE` y `FORCE ROW LEVEL SECURITY` para `sem_app_role` y privilegios revocados para `anon`.
+Motor: **PostgreSQL 15+ (Supabase)** · Migraciones reversibles `0001..0012` en `backend/src/db/migrations/`. Todas las tablas de negocio tienen `ENABLE` y `FORCE ROW LEVEL SECURITY` para `sem_app_role` y privilegios revocados para `anon`.
 
 ## Dominio A · Tenants, Sedes y Concierge (`0002`)
 | Tabla | PK | Relaciones (FK) | Propósito y reglas clave |
@@ -60,9 +60,9 @@ Motor: **PostgreSQL 15+ (Supabase)** · Migraciones reversibles `0001..0010` en 
 | `company_inbox` | `id (UUID)` | `tenant_id`, `branch_id`, `sender_user_id` | Buzón de sugerencias y denuncias anónimas (`CHECK (NOT is_anonymous OR sender_user_id IS NULL)`). |
 | `gym_events` | `id (UUID)` | `tenant_id`, `branch_id`, `created_by_user_id` | Eventos, retos y avisos del gimnasio. |
 | `appointments` | `id (UUID)` | `tenant_id`, `branch_id`, `trainer_user_id`, `client_profile_id` | Agenda con `EXCLUDE USING gist` sin solapamiento inter-tenant y RPC ciega `get_trainer_busy_slots`. |
-| `ai_usage_logs` | `id (UUID)` | `tenant_id`, `user_id` | Bitácora de consumo, modelo, tokens y latencia de los 9 agentes de IA. |
+| `ai_usage_logs` | `id (UUID)` | `tenant_id`, `user_id` | Bitácora de consumo, proveedor, modelo, tokens, costo estimado y latencia de los 10 agentes de IA (incluido `prospecting_agent`). |
 
-## Dominio G · Roles, Seguridad, Ley N.° 8968, Integraciones y Evidencia Científica (`0010`)
+## Dominio G · Roles, Seguridad, Ley N.° 8968, Integraciones, Memoria Agéntica y Prospección (`0010`–`0012`)
 | Tabla | PK | Relaciones (FK) | Propósito y reglas clave |
 |---|---|---|---|
 | `roles` | `code (TEXT)` | Referenciada por `tenant_memberships(role)` | Catálogo relacional oficial de los 6 roles de SEM. |
@@ -71,4 +71,5 @@ Motor: **PostgreSQL 15+ (Supabase)** · Migraciones reversibles `0001..0010` en 
 | `legal_acceptances` | `id (UUID)` | `user_id -> users`, `tenant_id -> tenants` | Registro auditable de aceptación de Política de Privacidad y Términos (Ley N.° 8968). |
 | `data_deletion_requests` | `id (UUID)` | `user_id -> users`, `tenant_id -> tenants` | Bitácora de solicitudes de baja y anonimización con nota de retención contable legal. |
 | `integration_logs` | `id (UUID)` | `tenant_id -> tenants` | Bitácora de integraciones externas (n8n, BCCR, Resend, APIs científicas). |
-| `scientific_evidence_docs` | `id (UUID)` | — | Documentos estandarizados Markdown/JSON del Agente Investigador Científico consumidos por el Agente RAG. |
+| `scientific_evidence_docs` | `id (UUID)` | `reviewed_by_user_id -> users` (`0011`) | Memoria Agéntica multi-formato (`0010`, `0011`, `0012`): artículos científicos (`pubmed`, `europe_pmc`, `semantic_scholar`, `openalex`, `bjsm_rss`, `sem_internal`) y fuentes cargadas estilo NotebookLM (`upload_pdf`, `upload_markdown`, `upload_pptx`, `web_url`, `manual_text`). Incluye curaduría (`review_status`: `pending`/`published`/`discarded`, `reviewed_at`), metadatos de archivo (`source_type`, `file_name`, `mime_type`, `file_size_bytes`, `raw_content_text`) y toggle granular `is_active_in_prescription` consumido por Copiloto IA, Generador de Mesociclos y Agente RAG. |
+| `super_admin_prospects` | `id (UUID)` | `created_by_user_id -> users` (`0011`) | Pipeline comercial del Agente #10 (`prospecting_agent`): leads `gym_b2b` e `independent_coach`, `match_score` (0–100), etapa (`discovered`, `contacted`, `demo`, `converted`, `discarded`), razones IA (`ai_reasons_json`) y borrador comercial (`ai_draft_message`). Política RLS `super_admin_prospects_super_admin_all` exclusiva para `platform_super_admin`. |

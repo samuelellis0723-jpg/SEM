@@ -2,6 +2,18 @@ const { defaultPushService } = require('../services/pushService');
 
 function createOpsController(pushService = defaultPushService) {
   return {
+    async getVapidPublicKey(_req, res, next) {
+      try {
+        const dato =
+          typeof pushService.getVapidPublicKey === 'function'
+            ? pushService.getVapidPublicKey()
+            : { publicKey: null, configured: false };
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     async subscribePush(req, res, next) {
       try {
         const sub = await pushService.subscribe({

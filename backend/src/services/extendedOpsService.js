@@ -449,8 +449,9 @@ function createExtendedOpsService() {
     };
   }
 
-  async function discoverSuperAdminProspects({ userId, prospectType = 'all', city = 'San José', country = 'Costa Rica', niche, count = 3 } = {}) {
+  async function discoverSuperAdminProspects({ auth = null, userId, prospectType = 'all', city = 'San José', country = 'Costa Rica', niche, count = 3 } = {}) {
     const discovery = await defaultProspectingAgent.discoverProspects({
+      auth: auth || (userId ? { userId, role: 'platform_super_admin', isSuperAdmin: true } : null),
       prospectType,
       city,
       country,

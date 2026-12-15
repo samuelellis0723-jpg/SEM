@@ -1,6 +1,7 @@
 const Anthropic = require('@anthropic-ai/sdk');
 
 const { env } = require('../../config/env');
+const { withTenantTransaction } = require('../../db/pool');
 const { stripEmojis, wrapUntrustedData } = require('../../ai/aiProvider');
 
 function parseJsonSafe(rawText) {
@@ -103,8 +104,92 @@ function buildFallbackProspects({ prospectType = 'all', city = 'San José', coun
   return filtered.slice(0, Math.max(1, Math.min(count, filtered.length)));
 }
 
-function createProspectingAgent({ config = env, anthropicClient = null } = {}) {
+function createProspectingAgent({ config = env, anthropicClient = null, usageLogger = null } = {}) {
+  async function recordAiUsage({
+    auth = null,
+    provider = 'mock',
+    model = 'mock',
+    inputTokens = 0,
+    outputTokens = 0,
+    latencyMs = 1,
+    status = 'success',
+  }) {
+    const normalizedProvider = provider === 'anthropic' ? 'anthropic' : 'mock';
+    const normalizedStatus = status === 'error' ? 'error' : 'success';
+    const estimatedCostUsd =
+      normalizedProvider === 'anthropic'
+        ? Number(((inputTokens * 0.0000008 + outputTokens * 0.000004)).toFixed(6))
+        : 0;
+
+    const entry = {
+      feature: 'prospecting_agent',
+      provider: normalizedProvider,
+      model: model || config.ANTHROPIC_MODEL_HAIKU || 'claude-haiku-4-5',
+      inputTokens: Math.max(0, Math.round(Number(inputTokens) || 0)),
+      outputTokens: Math.max(0, Math.round(Number(outputTokens) || 0)),
+      estimatedCostUsd,
+      latencyMs: Math.max(1, Math.round(Number(latencyMs) || 1)),
+      status: normalizedStatus,
+    };
+
+    if (typeof usageLogger === 'function') {
+      try {
+        await usageLogger({ auth, ...entry });
+      } catch {
+        // Telemetría no bloqueante
+      }
+      return;
+    }
+
+    if (config.IS_TEST || !config.DATABASE_URL) {
+      return;
+    }
+
+    const dbCtx = {
+      userId: auth?.userId || null,
+      tenantId: auth?.tenantId || null,
+      role: auth?.role || 'platform_super_admin',
+      branchId: auth?.branchId || null,
+      isSuperAdmin: Boolean(auth?.isSuperAdmin || auth?.role === 'platform_super_admin' || !auth?.tenantId),
+    };
+
+    try {
+      await withTenantTransaction(dbCtx, async (client) => {
+        let resolvedTenantId = dbCtx.tenantId;
+        if (!resolvedTenantId) {
+          const { rows } = await client.query(
+            `SELECT id FROM public.tenants ORDER BY created_at ASC LIMIT 1`
+          );
+          resolvedTenantId = rows[0]?.id || null;
+        }
+        if (!resolvedTenantId) return;
+
+        await client.query(
+          `INSERT INTO public.ai_usage_logs
+             (tenant_id, user_id, feature, provider, model, input_tokens, output_tokens,
+              estimated_cost_usd, latency_ms, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [
+            resolvedTenantId,
+            dbCtx.userId,
+            entry.feature,
+            entry.provider,
+            entry.model,
+            entry.inputTokens,
+            entry.outputTokens,
+            entry.estimatedCostUsd,
+            entry.latencyMs,
+            entry.status,
+          ]
+        );
+      });
+    } catch {
+      // Telemetría no bloqueante (nunca interrumpe el flujo de prospección ni viola RLS)
+    }
+  }
+
   async function discoverProspects({
+    auth = null,
     prospectType = 'all',
     city = 'San José',
     country = 'Costa Rica',
@@ -113,22 +198,33 @@ function createProspectingAgent({ config = env, anthropicClient = null } = {}) {
   } = {}) {
     const startedAt = Date.now();
     const safeCount = Math.max(1, Math.min(Number(count) || 3, 6));
+    const model = config.ANTHROPIC_MODEL_HAIKU || 'claude-haiku-4-5';
     const isMock = config.MOCK_AI_MODE || config.IS_TEST || (!anthropicClient && !config.ANTHROPIC_API_KEY);
 
     if (isMock) {
       const items = buildFallbackProspects({ prospectType, city, country, count: safeCount });
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      await recordAiUsage({
+        auth,
+        provider: 'mock',
+        model,
+        inputTokens: 210,
+        outputTokens: 320,
+        latencyMs,
+        status: 'success',
+      });
       return {
         agent: 'prospecting_agent',
         provider: 'mock',
         items,
-        telemetry: { provider: 'mock', latencyMs: Math.max(1, Date.now() - startedAt) },
+        telemetry: { provider: 'mock', model, latencyMs },
       };
     }
 
     try {
       const client = anthropicClient || new Anthropic({ apiKey: config.ANTHROPIC_API_KEY });
       const response = await client.messages.create({
-        model: config.ANTHROPIC_MODEL_HAIKU || 'claude-haiku-4-5',
+        model,
         max_tokens: 1800,
         system: [
           'Eres el Agente de Prospección Comercial B2B/B2C de SEM (plataforma SaaS de prescripción biomecánica y marca blanca para gimnasios y entrenadores independientes, fundada por Samuel).',
@@ -170,20 +266,43 @@ function createProspectingAgent({ config = env, anthropicClient = null } = {}) {
         aiDraftMessage: stripEmojis(p.aiDraftMessage || '').slice(0, 1500),
       }));
 
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      const inputTokens = response.usage?.input_tokens ?? 280;
+      const outputTokens = response.usage?.output_tokens ?? 450;
+      await recordAiUsage({
+        auth,
+        provider: 'anthropic',
+        model,
+        inputTokens,
+        outputTokens,
+        latencyMs,
+        status: 'success',
+      });
+
       return {
         agent: 'prospecting_agent',
         provider: 'anthropic',
         items,
-        telemetry: { provider: 'anthropic', latencyMs: Math.max(1, Date.now() - startedAt) },
+        telemetry: { provider: 'anthropic', model, inputTokens, outputTokens, latencyMs },
       };
     } catch (err) {
       console.warn('[prospectingAgent] Fallback activado:', err?.message || err);
       const items = buildFallbackProspects({ prospectType, city, country, count: safeCount });
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      await recordAiUsage({
+        auth,
+        provider: 'mock',
+        model,
+        inputTokens: 0,
+        outputTokens: 0,
+        latencyMs,
+        status: 'error',
+      });
       return {
         agent: 'prospecting_agent',
         provider: 'fallback',
         items,
-        telemetry: { provider: 'fallback', latencyMs: Math.max(1, Date.now() - startedAt) },
+        telemetry: { provider: 'fallback', model, latencyMs },
       };
     }
   }

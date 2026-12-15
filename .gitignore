@@ -20,3 +20,11 @@ Thumbs.db
 .obsidian/workspace-mobile.json
 **/.obsidian/workspace.json
 **/.obsidian/workspace-mobile.json
+
+# Artefactos temporales, PWA dev-dist y exportaciones locales
+frontend/dev-dist/
+.stitch/
+stitch-export/
+app cliente/
+interfaces/*.zip
+sem-acceso-telefono.png

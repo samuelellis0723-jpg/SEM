@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -80,7 +80,8 @@ describe('SEM Frontend — PWA Cliente (Día 0, Entreno y Accesibilidad)', () =>
     expect(screen.queryByText(/Comenzar entrenamiento/i)).not.toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('link', { name: /Entreno/i }));
+    const navPwa = screen.getByRole('navigation', { name: /Navegación Cliente PWA/i });
+    await user.click(within(navPwa).getByRole('link', { name: /Entreno/i }));
 
     expect(await screen.findByTestId('entreno-bloqueado-dia-cero')).toBeInTheDocument();
     expect(screen.getByText(/Sesión bloqueada en Estado Día 0/i)).toBeInTheDocument();
@@ -1069,7 +1070,8 @@ describe('SEM Frontend — PWA Cliente (Día 0, Entreno y Accesibilidad)', () =>
     expect(screen.getByText('Siguiente')).toBeInTheDocument();
 
     // Indicador de nav y :focus-visible sin focus rectangular por defecto
-    const tabInicio = screen.getByRole('link', { name: /Inicio/i });
+    const navPwa = screen.getByRole('navigation', { name: /Navegación Cliente PWA/i });
+    const tabInicio = within(navPwa).getByRole('link', { name: /Inicio/i });
     expect(tabInicio.className).toContain('focus:outline-none');
     expect(tabInicio.className).toContain('focus-visible:ring-accent');
 

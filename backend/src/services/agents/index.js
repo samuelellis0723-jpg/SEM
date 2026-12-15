@@ -1,5 +1,5 @@
 /**
- * Catálogo unificado de los 9 Agentes de IA de SEM dentro de backend/src/services/agents/.
+ * Catálogo unificado de los 10 Agentes de IA de SEM dentro de backend/src/services/agents/.
  * Todos validan rol en backend, eliminan PII antes del proveedor y registran en ai_usage_logs.
  */
 const { createAiProvider } = require('../../ai/aiProvider');

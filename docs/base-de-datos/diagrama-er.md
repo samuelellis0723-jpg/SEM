@@ -1,6 +1,6 @@
 # Diagrama Entidad–Relación (ER) — SEM (PostgreSQL + RLS)
 
-Modelo relacional normalizado (3FN) con **43 tablas de negocio** organizadas en **7 dominios (A–G)** más `schema_migrations`, protegido en su totalidad con `ENABLE` y `FORCE ROW LEVEL SECURITY` para el rol `sem_app_role`.
+Modelo relacional normalizado (3FN) con **44 tablas de negocio** organizadas en **7 dominios (A–G)** (`0001..0012`, incluyendo Prospección IA `0011` y Memoria Agéntica multi-formato `0012`) más `schema_migrations`, protegido en su totalidad con `ENABLE` y `FORCE ROW LEVEL SECURITY` para el rol `sem_app_role`.
 
 ```mermaid
 erDiagram
@@ -14,6 +14,8 @@ erDiagram
   USERS ||--o{ LEGAL_ACCEPTANCES : "Ley 8968"
   USERS ||--o{ DATA_DELETION_REQUESTS : "baja cuenta"
   USERS ||--o{ PUSH_SUBSCRIPTIONS : "web push"
+  USERS ||--o{ SUPER_ADMIN_PROSPECTS : "prospeccion IA (0011)"
+  USERS ||--o{ SCIENTIFIC_EVIDENCE_DOCS : "curaduria review_status (0011)"
   TENANTS ||--o{ PWA_INVITE_TOKENS : "invitaciones"
   TENANTS ||--o{ CONCIERGE_REQUESTS : "onboarding"
 
@@ -47,7 +49,7 @@ erDiagram
   TENANTS ||--o{ COMPANY_INBOX : "buzon anonimo"
   TENANTS ||--o{ GYM_EVENTS : "eventos"
   TENANTS ||--o{ APPOINTMENTS : "citas sin solape"
-  TENANTS ||--o{ AI_USAGE_LOGS : "bitacora IA"
+  TENANTS ||--o{ AI_USAGE_LOGS : "bitacora 10 agentes IA"
   TENANTS ||--o{ INTEGRATION_LOGS : "bitacora integraciones"
-  SCIENTIFIC_EVIDENCE_DOCS ||--o{ AI_USAGE_LOGS : "respalda RAG"
+  SCIENTIFIC_EVIDENCE_DOCS ||--o{ AI_USAGE_LOGS : "memoria agentica RAG (0012)"
 ```

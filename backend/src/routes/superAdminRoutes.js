@@ -1,11 +1,75 @@
+const path = require('path');
 const { Router } = require('express');
 const multer = require('multer');
 const { z } = require('zod');
 
+const { ErrorAplicacion, ERROR_CODES } = require('../utils/errors');
+
+const ALLOWED_RESEARCH_EXTENSIONS = new Set([
+  '.pdf',
+  '.md',
+  '.markdown',
+  '.txt',
+  '.pptx',
+  '.csv',
+  '.json',
+]);
+
+const ALLOWED_RESEARCH_MIME_TYPES = new Set([
+  'application/pdf',
+  'text/markdown',
+  'text/x-markdown',
+  'text/plain',
+  'text/csv',
+  'application/csv',
+  'application/json',
+  'text/json',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/octet-stream',
+]);
+
 const researchUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024 },
+  limits: { fileSize: 15 * 1024 * 1024, files: 1 },
+  fileFilter(_req, file, cb) {
+    const ext = path.extname(String(file?.originalname || '')).toLowerCase();
+    const mime = String(file?.mimetype || '').toLowerCase();
+    const extAllowed = ALLOWED_RESEARCH_EXTENSIONS.has(ext);
+    const mimeAllowed = !mime || ALLOWED_RESEARCH_MIME_TYPES.has(mime);
+
+    if (!extAllowed || !mimeAllowed) {
+      return cb(
+        new ErrorAplicacion({
+          statusCode: 422,
+          codigo: ERROR_CODES.VALIDACION_FALLIDA,
+          mensaje:
+            'Tipo de archivo no permitido. Usa únicamente PDF, Markdown (.md), texto (.txt), PPTX, CSV o JSON.',
+        })
+      );
+    }
+    return cb(null, true);
+  },
 });
+
+function handleResearchFileUpload(req, res, next) {
+  researchUpload.single('file')(req, res, (err) => {
+    if (!err) return next();
+    if (err instanceof ErrorAplicacion) return next(err);
+    if (err.name === 'MulterError') {
+      const isTooLarge = err.code === 'LIMIT_FILE_SIZE';
+      return next(
+        new ErrorAplicacion({
+          statusCode: isTooLarge ? 413 : 422,
+          codigo: ERROR_CODES.VALIDACION_FALLIDA,
+          mensaje: isTooLarge
+            ? 'El archivo excede el tamaño máximo permitido (15 MB).'
+            : `Error al cargar archivo: ${err.message}`,
+        })
+      );
+    }
+    return next(err);
+  });
+}
 
 const { validate } = require('../middlewares/validate');
 const { authenticate, requireSuperAdmin } = require('../middlewares/auth');
@@ -100,6 +164,39 @@ const updateResearchBodySchema = z.object({
   prescriptionNotes: z.string().trim().max(4000).optional(),
   pathologyTags: z.array(z.string().trim()).optional(),
   muscleGroups: z.array(z.string().trim()).optional(),
+});
+
+const researchTagsFieldSchema = z
+  .union([
+    z.array(z.string().trim().min(1).max(80)).max(30),
+    z
+      .string()
+      .max(1000)
+      .transform((raw) =>
+        raw
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .slice(0, 30)
+      ),
+  ])
+  .optional()
+  .default([]);
+
+const uploadResearchBodySchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine(
+      (value) => !value || /^https?:\/\/.+/i.test(value),
+      'La URL debe iniciar con http:// o https://'
+    )
+    .optional(),
+  rawText: z.string().trim().max(100_000).optional(),
+  title: z.string().trim().max(260).optional(),
+  pathologyTags: researchTagsFieldSchema,
+  muscleGroups: researchTagsFieldSchema,
 });
 
 const memoryChatBodySchema = z.object({
@@ -212,6 +309,7 @@ function createSuperAdminRouter({ superAdminService, extendedOpsService = defaul
     async (req, res, next) => {
       try {
         const dato = await extendedOpsService.discoverSuperAdminProspects({
+          auth: req.auth,
           userId: req.auth?.userId,
           ...req.body,
         });
@@ -251,31 +349,33 @@ function createSuperAdminRouter({ superAdminService, extendedOpsService = defaul
     }
   });
 
-  router.post('/research/upload', researchUpload.single('file'), async (req, res, next) => {
-    try {
-      const parseTags = (raw) => {
-        if (Array.isArray(raw)) return raw;
-        if (typeof raw === 'string' && raw.trim()) {
-          return raw
-            .split(',')
-            .map((t) => t.trim())
-            .filter(Boolean);
+  router.post(
+    '/research/upload',
+    handleResearchFileUpload,
+    validate({ body: uploadResearchBodySchema }),
+    async (req, res, next) => {
+      try {
+        if (!req.file && !req.body.url && !req.body.rawText) {
+          throw new ErrorAplicacion({
+            statusCode: 422,
+            codigo: ERROR_CODES.VALIDACION_FALLIDA,
+            mensaje: 'Debes adjuntar un archivo, una URL o texto clínico para indexar.',
+          });
         }
-        return [];
-      };
-      const dato = await extendedOpsService.uploadSuperAdminResearchSource({
-        file: req.file || null,
-        url: req.body?.url || null,
-        rawText: req.body?.rawText || null,
-        title: req.body?.title || null,
-        pathologyTags: parseTags(req.body?.pathologyTags),
-        muscleGroups: parseTags(req.body?.muscleGroups),
-      });
-      res.status(201).json({ dato });
-    } catch (err) {
-      next(err);
+        const dato = await extendedOpsService.uploadSuperAdminResearchSource({
+          file: req.file || null,
+          url: req.body.url || null,
+          rawText: req.body.rawText || null,
+          title: req.body.title || null,
+          pathologyTags: req.body.pathologyTags,
+          muscleGroups: req.body.muscleGroups,
+        });
+        res.status(201).json({ dato });
+      } catch (err) {
+        next(err);
+      }
     }
-  });
+  );
 
   router.post(
     '/research/chat',

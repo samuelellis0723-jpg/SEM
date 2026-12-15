@@ -44,6 +44,35 @@ function createPushRouter({ pushService } = {}) {
   return router;
 }
 
+function createNotificationsRouter({ pushService } = {}) {
+  const router = Router();
+  const controller = createOpsController(pushService);
+
+  router.use(authenticate);
+
+  router.get(
+    '/vapid-public-key',
+    requireRoles(
+      'platform_super_admin',
+      'company_admin',
+      'branch_manager',
+      'receptionist',
+      'trainer',
+      'client'
+    ),
+    controller.getVapidPublicKey
+  );
+
+  router.post(
+    '/push-subscriptions',
+    requireRoles('company_admin', 'branch_manager', 'trainer', 'client'),
+    validate({ body: subscribePushSchema }),
+    controller.subscribePush
+  );
+
+  return router;
+}
+
 function createAppointmentsRouter({ pushService } = {}) {
   const router = Router();
   const controller = createOpsController(pushService);
@@ -68,5 +97,6 @@ function createAppointmentsRouter({ pushService } = {}) {
 
 module.exports = {
   createPushRouter,
+  createNotificationsRouter,
   createAppointmentsRouter,
 };

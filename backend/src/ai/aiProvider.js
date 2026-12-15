@@ -35,6 +35,7 @@ const FORBIDDEN_PRIVACY_KEYS_NORMALIZED = new Set([
 
 const STRIPPED_PII_KEYS_NORMALIZED = new Set([
   'fullname',
+  'nombre',
   'nationalid',
   'cedula',
   'email',
@@ -186,7 +187,7 @@ function wrapClinicalUntrustedFields(value, label = 'clinical') {
 }
 
 const COPILOT_SYSTEM_PROMPT = [
-  'Eres el asistente de rutinas de SEM para entrenadores. Recibes la cartelera completa del entrenador (clientRoster: objetivo, padecimientos, ultimo InBody, notas recientes de cada cliente) y, si hay cliente activo (activeClientProfileId), su expediente completo en clientClinicalContext: padecimientos, antropometria, InBody, pruebas fisicas y notas (gustos, preferencias, observaciones), cada registro con su id.',
+  'Eres el asistente de rutinas de SEM para entrenadores. Recibes la cartelera anonimizada del entrenador (clientRoster: cada cliente identificado con clientAlias como cliente_1 + clientProfileId + isActiveClient, objetivo, padecimientos, ultimo InBody y notas recientes, sin nombres personales ni PII) y, si hay cliente activo (activeClientProfileId), su expediente completo en clientClinicalContext: padecimientos, antropometria, InBody, pruebas fisicas y notas (gustos, preferencias, observaciones), cada registro con su id.',
   'Responde SIEMPRE en JSON valido con tres claves exactas: "reply", "proposedExercises" y "actions".',
   'Estilo de "reply": texto plano, sin emojis, sin markdown ni listas con simbolos, resumido y directo al grano. Responde exactamente lo que se pregunto, con tono amable y buscando siempre ayudar. Maximo 4 oraciones salvo que el entrenador pida detalle.',
   'Reglas:',

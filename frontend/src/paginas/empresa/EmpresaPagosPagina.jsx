@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
+import { SelectorMoneda } from '../../componentes/ui/SelectorMoneda.jsx';
 import { useEmpresaI18n } from '../../i18n/empresaTextos.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
@@ -271,27 +272,14 @@ export function EmpresaPagosPagina({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {!contexto.setMoneda ? (
-            <div
-              role="group"
-              aria-label={te('comun.monedaEtiqueta')}
-              className="inline-flex rounded-full border border-line bg-surface p-1"
-            >
-              {['CRC', 'USD'].map((cod) => (
-                <button
-                  key={cod}
-                  type="button"
-                  aria-pressed={monedaActiva === cod}
-                  onClick={() => setMonedaLocal(cod)}
-                  className={`min-h-[44px] cursor-pointer rounded-full px-3 text-xs font-semibold ${
-                    monedaActiva === cod ? 'bg-ink text-surface' : 'text-ink'
-                  }`}
-                >
-                  {cod === 'CRC' ? 'CRC ₡' : 'USD $'}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <SelectorMoneda
+            valor={monedaActiva}
+            onChange={(cod) => {
+              setMonedaLocal(cod);
+              contexto.setMoneda?.(cod);
+            }}
+            mostrarTipoCambio
+          />
 
           <button
             type="button"
