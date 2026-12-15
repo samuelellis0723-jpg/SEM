@@ -434,8 +434,21 @@ export function EmpresaResumenPagina({
 
   async function copiarEnlaceActivacion() {
     if (!enlaceActivacion) return;
-    const texto = credencialesCreadas?.temporaryPassword
-      ? `Acceso SEM:\nCorreo: ${credencialesCreadas.email}\nContraseña temporal: ${credencialesCreadas.temporaryPassword}\nEnlace de activación: ${enlaceActivacion}`
+    const origen = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://app.sem.fit';
+    const texto = credencialesCreadas
+      ? [
+          `¡Hola ${credencialesCreadas.fullName || 'Cliente'}!`,
+          `Tu perfil en SEM ya está activo (Cliente).`,
+          '',
+          `🔗 Acceso web: ${origen}/login`,
+          `📧 Correo: ${credencialesCreadas.email || '—'}`,
+          credencialesCreadas.temporaryPassword
+            ? `🔑 Contraseña temporal: ${credencialesCreadas.temporaryPassword}`
+            : `🔑 Tu cuenta previa en SEM quedó vinculada (conservas tu contraseña actual).`,
+          `🛡️ Activar cuenta / cambiar contraseña (válido 48 h): ${enlaceActivacion}`,
+          '',
+          '— Equipo SEM',
+        ].join('\n')
       : enlaceActivacion;
     try {
       await navigator.clipboard?.writeText?.(texto);
@@ -867,11 +880,11 @@ export function EmpresaResumenPagina({
               <Boton variante="oliva" onClick={copiarEnlaceActivacion}>
                 {copiadoOk
                   ? esEn
-                    ? 'Link copied'
-                    : 'Enlace copiado'
+                    ? '✓ Kit copied'
+                    : '✓ Kit copiado'
                   : esEn
-                    ? 'Copy activation link'
-                    : 'Copiar enlace'}
+                    ? 'Copy WhatsApp kit'
+                    : 'Copiar kit WhatsApp'}
               </Boton>
               <Boton variante="secundario" onClick={() => setModalAbierto(false)}>
                 {te('comun.cerrar')}

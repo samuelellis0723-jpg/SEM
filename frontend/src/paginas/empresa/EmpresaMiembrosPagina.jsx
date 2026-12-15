@@ -196,18 +196,23 @@ export function EmpresaMiembrosPagina({
   function construirKitMiembro(kit) {
     if (!kit) return '';
     const origen = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://app.sem.fit';
-    const lineas = [
-      `Hola ${kit.fullName}, ya está lista tu cuenta en SEM:`,
-      `Correo: ${kit.email}`,
-    ];
-    if (kit.temporaryPassword) {
-      lineas.push(`Contraseña temporal: ${kit.temporaryPassword}`);
-    }
-    if (kit.activationLink) {
-      lineas.push(`Activar cuenta y descargar app: ${kit.activationLink}`);
-    }
-    lineas.push(`Iniciar sesión: ${origen}/login`);
-    return lineas.join('\n');
+    return [
+      `¡Hola ${kit.fullName}!`,
+      `Tu perfil en SEM ya está activo (Cliente).`,
+      '',
+      `🔗 Acceso web: ${origen}/login`,
+      `📧 Correo: ${kit.email}`,
+      kit.temporaryPassword
+        ? `🔑 Contraseña temporal: ${kit.temporaryPassword}`
+        : `🔑 Tu cuenta previa en SEM quedó vinculada (conservas tu contraseña actual).`,
+      kit.activationLink
+        ? `🛡️ Activar cuenta / cambiar contraseña (válido 48 h): ${kit.activationLink}`
+        : '',
+      '',
+      '— Equipo SEM',
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 
   async function manejarCrearMiembroManual(evento) {

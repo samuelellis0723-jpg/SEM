@@ -558,7 +558,7 @@ describe('Panel Empresa Multi-Sede Adaptativo — SEM', () => {
       await user.click(within(dialogo).getByRole('button', { name: /Registrar y generar enlace/i }));
 
       expect(await screen.findByText('https://sem.fit/activar/tok-99')).toBeInTheDocument();
-      expect(within(dialogo).getByRole('button', { name: /Copiar enlace/i })).toBeInTheDocument();
+      expect(within(dialogo).getByRole('button', { name: /Copiar kit WhatsApp/i })).toBeInTheDocument();
       await user.click(within(dialogo).getByRole('button', { name: /^Cerrar$/i }));
 
       // Lista y Donut actualizados (2 al día de 4 = 50%)

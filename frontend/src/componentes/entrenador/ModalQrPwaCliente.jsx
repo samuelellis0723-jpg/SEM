@@ -79,7 +79,21 @@ export function ModalQrPwaCliente({ abierto, onCerrar, cliente }) {
   }, [credenciales.inviteUrl]);
 
   async function manejarCopiarAcceso() {
-    const texto = `Acceso SEM PWA:\nUsuario: ${credenciales.username}\nContraseña temporal: ${credenciales.password}\nEnlace directo: ${credenciales.inviteUrl}`;
+    const origen =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://app.sem.fit';
+    const texto = [
+      `¡Hola ${credenciales.nombre}!`,
+      `Tu perfil en SEM ya está activo (Cliente).`,
+      '',
+      `🔗 Acceso web: ${origen}/login`,
+      `📧 Correo: ${credenciales.username}`,
+      `🔑 Contraseña temporal: ${credenciales.password}`,
+      `🛡️ Activar cuenta / cambiar contraseña (válido 48 h): ${credenciales.inviteUrl}`,
+      '',
+      '— Equipo SEM',
+    ].join('\n');
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(texto);
@@ -156,7 +170,7 @@ export function ModalQrPwaCliente({ abierto, onCerrar, cliente }) {
             onClick={manejarCopiarAcceso}
             className="sword-ink min-h-[44px] cursor-pointer rounded-xl border border-ink bg-surface px-4 py-2 text-xs font-semibold text-ink transition hover:bg-ink hover:text-surface"
           >
-            📋 Copiar acceso
+            {copiado ? '✓ Kit WhatsApp copiado' : 'Copiar kit WhatsApp'}
           </button>
           <button
             type="button"

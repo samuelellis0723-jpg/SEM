@@ -253,18 +253,23 @@ export function EmpresaPersonalPagina({
         ? window.location.origin
         : 'https://app.sem.fit';
     const rolEtiqueta = ROLES_PERSONAL[creado.role] || creado.role;
-    const lineas = [
-      `Hola ${creado.fullName}, ya está listo tu acceso como ${rolEtiqueta} en ${creado.tenantName || 'SEM'}:`,
-      `Correo: ${creado.email}`,
-    ];
-    if (creado.temporaryPassword) {
-      lineas.push(`Contraseña temporal: ${creado.temporaryPassword}`);
-    }
-    if (creado.passwordChangeUrl) {
-      lineas.push(`Cambiar contraseña y descargar app (válido 48 h): ${creado.passwordChangeUrl}`);
-    }
-    lineas.push(`Acceso directo: ${origen}/login`);
-    return lineas.join('\n');
+    return [
+      `¡Hola ${creado.fullName}!`,
+      `Tu perfil en SEM ya está activo (${creado.tenantName || 'SEM'} · ${rolEtiqueta}).`,
+      '',
+      `🔗 Acceso web: ${origen}/login`,
+      `📧 Correo: ${creado.email}`,
+      creado.temporaryPassword
+        ? `🔑 Contraseña temporal: ${creado.temporaryPassword}`
+        : `🔑 Tu cuenta previa en SEM quedó vinculada (conservas tu contraseña actual).`,
+      creado.passwordChangeUrl
+        ? `🛡️ Cambiar contraseña (válido 48 h): ${creado.passwordChangeUrl}`
+        : '',
+      '',
+      '— Equipo SEM',
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 
   async function manejarCrearPersonal(evento) {

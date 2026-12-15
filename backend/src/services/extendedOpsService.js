@@ -120,7 +120,7 @@ function createExtendedOpsService() {
         [created.id, tokenHash, expiresAt]
       );
       const baseFrontend = (env.FRONTEND_ORIGINS && env.FRONTEND_ORIGINS[0]) || 'http://localhost:5173';
-      passwordChangeUrl = `${baseFrontend.replace(/\/+$/, '')}/recuperar-contrasena/${rawResetToken}`;
+      passwordChangeUrl = `${baseFrontend.replace(/\/+$/, '')}/restablecer-contrasena/${rawResetToken}`;
     } catch {
       // Si falla el token de cambio opcional, no bloquea el alta del colaborador
       passwordChangeUrl = null;
