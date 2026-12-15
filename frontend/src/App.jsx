@@ -1,4 +1,5 @@
 import { BrowserRouter } from 'react-router-dom';
+import { ActualizacionPwaBanner } from './componentes/ui/ActualizacionPwaBanner.jsx';
 import { I18nProveedor } from './contextos/I18nContexto.jsx';
 import { OfflineProveedor } from './contextos/OfflineContexto.jsx';
 import { SesionProveedor, useSesionOpcional } from './contextos/SesionContexto.jsx';
@@ -27,6 +28,7 @@ export function App({ omitirRestauracion = false } = {}) {
             <TiempoRealAutenticado>
               <BrowserRouter>
                 <EnrutadorApp />
+                <ActualizacionPwaBanner />
               </BrowserRouter>
             </TiempoRealAutenticado>
           </OfflineProveedor>

@@ -8,10 +8,6 @@ const CACHE_ANIMACIONES = 'sem-animaciones-v1';
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
-});
-
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
@@ -82,8 +78,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(datos.title, {
       body: datos.body,
-      icon: '/icons/sem-icon.svg',
-      badge: '/icons/sem-icon.svg',
+      icon: '/icons/sem-icon-192.png',
+      badge: '/icons/sem-icon-192.png',
       vibrate: [120, 60, 120],
       data: { url: datos.url },
     }),
