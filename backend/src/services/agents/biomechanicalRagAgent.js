@@ -84,6 +84,7 @@ function createBiomechanicalRagAgent({ config = env, anthropicClient = null } = 
       const { rows } = await pool.query(
         `SELECT external_ref, source_api, title, journal, summary_markdown, citation_url
            FROM public.scientific_evidence_docs
+          WHERE review_status = 'published'
           ORDER BY updated_at DESC
           LIMIT 50`
       );

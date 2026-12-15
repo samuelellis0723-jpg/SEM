@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
 import { EstadoVista } from '../../componentes/ui/EstadoVista.jsx';
+import { ModalAccesible } from '../../componentes/ui/ModalAccesible.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { useConsultaApi } from '../../hooks/useConsultaApi.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
+  crearTenantSuperAdmin,
   listarTenantsSuperAdmin,
   reactivarTenant,
   suspenderTenant,
@@ -18,6 +20,16 @@ export function SuperAdminTenantsPagina() {
   const [procesandoId, setProcesandoId] = useState(null);
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('all');
+  const [modalNuevoAbierto, setModalNuevoAbierto] = useState(false);
+  const [creandoTenant, setCreandoTenant] = useState(false);
+  const [avisoTenant, setAvisoTenant] = useState('');
+  const [formTenant, setFormTenant] = useState({
+    name: '',
+    slug: '',
+    tenantType: 'gym_b2b',
+    currency: 'CRC',
+    branchQuota: 1,
+  });
 
   const { estado, datos, error, recargar, setDatos } = useConsultaApi(
     async (signal) => {
@@ -58,6 +70,30 @@ export function SuperAdminTenantsPagina() {
     }
   }
 
+  async function manejarCrearTenant(evento) {
+    evento.preventDefault();
+    if (!formTenant.name.trim()) return;
+    setCreandoTenant(true);
+    setAvisoTenant('');
+    try {
+      await crearTenantSuperAdmin({
+        name: formTenant.name.trim(),
+        slug: formTenant.slug.trim() || undefined,
+        tenantType: formTenant.tenantType,
+        currency: formTenant.currency,
+        branchQuota: Number(formTenant.branchQuota) || 1,
+      });
+      setModalNuevoAbierto(false);
+      setFormTenant({ name: '', slug: '', tenantType: 'gym_b2b', currency: 'CRC', branchQuota: 1 });
+      setAvisoTenant('Tenant creado y activado correctamente.');
+      recargar();
+    } catch (err) {
+      setAvisoTenant(err?.mensaje || 'No se pudo crear el tenant.');
+    } finally {
+      setCreandoTenant(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -66,8 +102,19 @@ export function SuperAdminTenantsPagina() {
           <h1 className="sem-serif mt-0.5 text-3xl text-ink">{t('superAdmin.tenants.titulo')}</h1>
           <p className="mt-1 text-sm text-muted">{t('superAdmin.tenants.subtitulo')}</p>
         </div>
-        <SelloHanko tono="oliva">{t('superAdmin.tenants.pagosSinIa')}</SelloHanko>
+        <div className="flex flex-wrap items-center gap-2">
+          <SelloHanko tono="oliva">{t('superAdmin.tenants.pagosSinIa')}</SelloHanko>
+          <Boton variante="primario" tamano="sm" onClick={() => setModalNuevoAbierto(true)}>
+            {idioma === 'en' ? '+ New Tenant' : '+ Nuevo Tenant'}
+          </Boton>
+        </div>
       </div>
+
+      {avisoTenant ? (
+        <p role="status" className="rounded-xl border border-olive/30 bg-[#EEF3EE] px-4 py-2.5 text-sm text-[#334B37]">
+          {avisoTenant}
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
         <input
@@ -203,6 +250,102 @@ export function SuperAdminTenantsPagina() {
           })}
         </div>
       </EstadoVista>
+
+      <ModalAccesible
+        abierto={modalNuevoAbierto}
+        onCerrar={() => setModalNuevoAbierto(false)}
+        titulo={idioma === 'en' ? 'Register new tenant' : 'Dar de alta nuevo tenant'}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setModalNuevoAbierto(false)}>
+              {t('comun.cancelar')}
+            </Boton>
+            <Boton
+              variante="primario"
+              disabled={creandoTenant || !formTenant.name.trim()}
+              onClick={manejarCrearTenant}
+            >
+              {creandoTenant ? 'Creando...' : 'Crear tenant'}
+            </Boton>
+          </>
+        }
+      >
+        <form onSubmit={manejarCrearTenant} className="space-y-3">
+          <div>
+            <label htmlFor="nuevo-tenant-nombre" className="block text-xs font-semibold text-ink">
+              Nombre del gimnasio o coach
+            </label>
+            <input
+              id="nuevo-tenant-nombre"
+              type="text"
+              required
+              value={formTenant.name}
+              onChange={(e) => setFormTenant((f) => ({ ...f, name: e.target.value }))}
+              placeholder="Ej. Estudio Fuerza Norte"
+              className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="nuevo-tenant-slug" className="block text-xs font-semibold text-ink">
+                Slug / subruta (/g/slug)
+              </label>
+              <input
+                id="nuevo-tenant-slug"
+                type="text"
+                value={formTenant.slug}
+                onChange={(e) => setFormTenant((f) => ({ ...f, slug: e.target.value }))}
+                placeholder="estudio-fuerza-norte"
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+            <div>
+              <label htmlFor="nuevo-tenant-tipo" className="block text-xs font-semibold text-ink">
+                Tipo de organización
+              </label>
+              <select
+                id="nuevo-tenant-tipo"
+                value={formTenant.tenantType}
+                onChange={(e) => setFormTenant((f) => ({ ...f, tenantType: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              >
+                <option value="gym_b2b">Gimnasio B2B</option>
+                <option value="independent">Coach Independiente</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="nuevo-tenant-moneda" className="block text-xs font-semibold text-ink">
+                Moneda
+              </label>
+              <select
+                id="nuevo-tenant-moneda"
+                value={formTenant.currency}
+                onChange={(e) => setFormTenant((f) => ({ ...f, currency: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              >
+                <option value="CRC">CRC (Colones)</option>
+                <option value="USD">USD (Dólares)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="nuevo-tenant-sedes" className="block text-xs font-semibold text-ink">
+                Cuota de sedes
+              </label>
+              <input
+                id="nuevo-tenant-sedes"
+                type="number"
+                min={1}
+                max={50}
+                value={formTenant.branchQuota}
+                onChange={(e) => setFormTenant((f) => ({ ...f, branchQuota: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+          </div>
+        </form>
+      </ModalAccesible>
     </div>
   );
 }

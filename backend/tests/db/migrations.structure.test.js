@@ -69,6 +69,7 @@ const EXPECTED_36_TABLES = [
   'data_deletion_requests',
   'integration_logs',
   'scientific_evidence_docs',
+  'super_admin_prospects',
 ];
 
 const EXPECTED_10_MOVEMENT_PATTERNS = [
@@ -95,6 +96,7 @@ const EXPECTED_MIGRATION_VERSIONS = [
   '0008',
   '0009',
   '0010',
+  '0011',
 ];
 
 describe('Estructura de migraciones SQL, RLS, pool, Storage y catálogo SEM', () => {
@@ -102,9 +104,9 @@ describe('Estructura de migraciones SQL, RLS, pool, Storage y catálogo SEM', ()
   const allUpSql = pairs.map((p) => p.upSql).join('\n\n');
   const rlsSql = (pairs.find((p) => p.version === '0008') || {}).upSql || '';
 
-  describe('1. Pares de migraciones reversibles (0001..0010)', () => {
-    test('existen exactamente 10 pares .up.sql y .down.sql ordenados', () => {
-      expect(pairs).toHaveLength(10);
+  describe('1. Pares de migraciones reversibles (0001..0011)', () => {
+    test('existen exactamente 11 pares .up.sql y .down.sql ordenados', () => {
+      expect(pairs).toHaveLength(11);
       expect(pairs.map((p) => p.version)).toEqual(EXPECTED_MIGRATION_VERSIONS);
       for (const pair of pairs) {
         expect(pair.upSql.trim().length).toBeGreaterThan(20);
@@ -135,8 +137,8 @@ describe('Estructura de migraciones SQL, RLS, pool, Storage y catálogo SEM', ()
     });
   });
 
-  describe('2. Cobertura exacta de las 43 tablas y RLS obligatorio', () => {
-    test('crea exactamente las 43 tablas de negocio definidas en esquema-bd.md + Dominio G', () => {
+  describe('2. Cobertura exacta de las 44 tablas y RLS obligatorio', () => {
+    test('crea exactamente las 44 tablas de negocio definidas en esquema-bd.md + Dominio G', () => {
       const createdBusinessTables = [];
       const tableRegex = /CREATE TABLE\s+(?:IF NOT EXISTS\s+)?public\.([a-z0-9_]+)\s*\(/gi;
       let match;
@@ -147,11 +149,11 @@ describe('Estructura de migraciones SQL, RLS, pool, Storage y catálogo SEM', ()
         }
       }
 
-      expect(createdBusinessTables).toHaveLength(43);
+      expect(createdBusinessTables).toHaveLength(44);
       expect([...createdBusinessTables].sort()).toEqual([...EXPECTED_36_TABLES].sort());
     });
 
-    test('las 43 tablas tienen ENABLE ROW LEVEL SECURITY y FORCE ROW LEVEL SECURITY', () => {
+    test('las 44 tablas tienen ENABLE ROW LEVEL SECURITY y FORCE ROW LEVEL SECURITY', () => {
       for (const table of EXPECTED_36_TABLES) {
         expect(allUpSql).toMatch(
           new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY;`, 'i')

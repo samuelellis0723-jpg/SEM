@@ -31,6 +31,18 @@ const SuperAdminTenantsPagina = cargarPagina(
   () => import('../paginas/superAdmin/SuperAdminTenantsPagina.jsx'),
   'SuperAdminTenantsPagina',
 );
+const SuperAdminEstadisticasPagina = cargarPagina(
+  () => import('../paginas/superAdmin/SuperAdminEstadisticasPagina.jsx'),
+  'SuperAdminEstadisticasPagina',
+);
+const SuperAdminProspeccionPagina = cargarPagina(
+  () => import('../paginas/superAdmin/SuperAdminProspeccionPagina.jsx'),
+  'SuperAdminProspeccionPagina',
+);
+const SuperAdminInvestigadoraPagina = cargarPagina(
+  () => import('../paginas/superAdmin/SuperAdminInvestigadoraPagina.jsx'),
+  'SuperAdminInvestigadoraPagina',
+);
 const SuperAdminEstudioMarcaPagina = cargarPagina(
   () => import('../paginas/superAdmin/SuperAdminEstudioMarcaPagina.jsx'),
   'SuperAdminEstudioMarcaPagina',
@@ -298,7 +310,10 @@ export function EnrutadorApp() {
       {/* Consola Super-Admin ("Nosotros") */}
       <Route element={<RutaProtegida rolesPermitidos={['PLATFORM_SUPER_ADMIN']} />}>
         <Route path="/super-admin" element={<SuperAdminLayout />}>
-          <Route index element={<Navigate to="bandeja" replace />} />
+          <Route index element={<Navigate to="estadisticas" replace />} />
+          <Route path="estadisticas" element={<SuperAdminEstadisticasPagina />} />
+          <Route path="prospeccion" element={<SuperAdminProspeccionPagina />} />
+          <Route path="investigadora" element={<SuperAdminInvestigadoraPagina />} />
           <Route path="bandeja" element={<SuperAdminBandejaPagina />} />
           <Route path="tenants" element={<SuperAdminTenantsPagina />} />
           <Route path="estudio-marca" element={<SuperAdminEstudioMarcaPagina />} />

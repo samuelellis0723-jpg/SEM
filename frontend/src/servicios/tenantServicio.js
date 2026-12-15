@@ -17,10 +17,11 @@ export function enviarSolicitudConcierge(payload, opciones = {}) {
   });
 }
 
-export function obtenerResumenSuperAdmin(opciones = {}) {
+export function obtenerResumenSuperAdmin(query = {}, opciones = {}) {
   return solicitarApi('/api/v1/super-admin/dashboard', {
     ...opciones,
     method: 'GET',
+    query,
   });
 }
 
@@ -202,5 +203,77 @@ export function sincronizarEvidenciaCientifica(payload = {}, opciones = {}) {
       persist: true,
       ...payload,
     },
+  });
+}
+
+export function listarEstudiosInvestigacion(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/super-admin/research', {
+    ...opciones,
+    method: 'GET',
+    query,
+  });
+}
+
+export function actualizarEstudioInvestigacion(studyId, payload = {}, opciones = {}) {
+  return solicitarApi(`/api/v1/super-admin/research/${encodeURIComponent(studyId)}`, {
+    ...opciones,
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+export function listarProspectosIa(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/super-admin/prospects', {
+    ...opciones,
+    method: 'GET',
+    query,
+  });
+}
+
+export function descubrirProspectosIa(payload = {}, opciones = {}) {
+  return solicitarApi('/api/v1/super-admin/prospects/discover', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function actualizarProspectoIa(prospectId, payload = {}, opciones = {}) {
+  return solicitarApi(`/api/v1/super-admin/prospects/${encodeURIComponent(prospectId)}`, {
+    ...opciones,
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+export function crearTenantSuperAdmin(payload = {}, opciones = {}) {
+  return solicitarApi('/api/v1/super-admin/tenants', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function listarEjerciciosGlobalesSuperAdmin(query = {}, opciones = {}) {
+  return solicitarApi('/api/v1/super-admin/exercises', {
+    ...opciones,
+    method: 'GET',
+    query,
+  });
+}
+
+export function crearEjercicioGlobalSuperAdmin(payload = {}, opciones = {}) {
+  return solicitarApi('/api/v1/super-admin/exercises', {
+    ...opciones,
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function actualizarEjercicioGlobalSuperAdmin(exerciseId, payload = {}, opciones = {}) {
+  return solicitarApi(`/api/v1/super-admin/exercises/${encodeURIComponent(exerciseId)}`, {
+    ...opciones,
+    method: 'PATCH',
+    body: payload,
   });
 }

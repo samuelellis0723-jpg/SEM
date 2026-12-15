@@ -71,6 +71,63 @@ const rejectAnimationBodySchema = z.object({
   reason: z.string().trim().min(3).max(1000),
 });
 
+const discoverProspectsBodySchema = z.object({
+  prospectType: z.enum(['all', 'gym_b2b', 'independent_coach']).optional().default('all'),
+  city: z.string().trim().min(2).max(80).optional().default('San José'),
+  country: z.string().trim().min(2).max(80).optional().default('Costa Rica'),
+  niche: z.string().trim().max(240).optional(),
+  count: z.coerce.number().int().min(1).max(6).optional().default(3),
+});
+
+const updateProspectBodySchema = z.object({
+  stage: z.enum(['discovered', 'contacted', 'demo', 'converted', 'discarded']).optional(),
+  aiDraftMessage: z.string().trim().max(2000).optional(),
+  contactEmail: z.string().trim().max(160).nullable().optional(),
+  contactWhatsapp: z.string().trim().max(40).nullable().optional(),
+});
+
+const updateResearchBodySchema = z.object({
+  reviewStatus: z.enum(['pending', 'published', 'discarded']).optional(),
+  title: z.string().trim().min(3).max(260).optional(),
+  summaryMarkdown: z.string().trim().min(10).max(15000).optional(),
+  prescriptionNotes: z.string().trim().max(4000).optional(),
+  pathologyTags: z.array(z.string().trim()).optional(),
+  muscleGroups: z.array(z.string().trim()).optional(),
+});
+
+const createTenantBodySchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  slug: z.string().trim().min(2).max(60).optional(),
+  tenantType: z.enum(['gym_b2b', 'independent']).optional().default('gym_b2b'),
+  currency: z.enum(['CRC', 'USD']).optional().default('CRC'),
+  branchQuota: z.coerce.number().int().min(1).max(50).optional().default(1),
+  graceDays: z.coerce.number().int().min(0).max(30).optional().default(3),
+});
+
+const globalExerciseBodySchema = z.object({
+  nameEs: z.string().trim().min(2).max(160),
+  nameEn: z.string().trim().min(2).max(160).optional(),
+  primaryMuscleGroup: z.string().trim().min(2).max(80),
+  movementPattern: z.enum([
+    'push_horizontal',
+    'push_vertical',
+    'pull_horizontal',
+    'pull_vertical',
+    'knee_dominant',
+    'hip_hinge',
+    'core_stability',
+    'cardio',
+    'mobility_corrective',
+    'isolation',
+  ]),
+  equipmentType: z.string().trim().min(2).max(80).optional().default('bodyweight'),
+  difficultyLevel: z.enum(['beginner', 'intermediate', 'advanced']).optional().default('intermediate'),
+  gifStoragePath: z.string().trim().max(500).nullable().optional(),
+  contraindications: z.array(z.string().trim()).optional(),
+});
+
+const updateGlobalExerciseBodySchema = globalExerciseBodySchema.partial();
+
 function createSuperAdminRouter({ superAdminService, extendedOpsService = defaultExtendedOpsService } = {}) {
   const router = Router();
   const controller = createSuperAdminController(superAdminService);
@@ -106,14 +163,148 @@ function createSuperAdminRouter({ superAdminService, extendedOpsService = defaul
     validate({ params: tenantParamSchema, body: tenantStatusBodySchema }),
     controller.updateTenantStatus
   );
-  router.get('/dashboard', async (_req, res, next) => {
+  router.get('/dashboard', async (req, res, next) => {
     try {
-      const dato = await extendedOpsService.getSuperAdminDashboard();
+      const range = ['30d', '90d', '1y'].includes(req.query.range) ? req.query.range : '30d';
+      const dato = await extendedOpsService.getSuperAdminDashboard({ range });
       res.status(200).json({ dato });
     } catch (err) {
       next(err);
     }
   });
+
+  // Prospección IA (buscador de gimnasios y coaches)
+  router.get('/prospects', async (req, res, next) => {
+    try {
+      const dato = await extendedOpsService.listSuperAdminProspects({
+        type: req.query.type,
+        city: req.query.city,
+        stage: req.query.stage,
+        search: req.query.search,
+      });
+      res.status(200).json({ dato });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/prospects/discover',
+    validate({ body: discoverProspectsBodySchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.discoverSuperAdminProspects({
+          userId: req.auth?.userId,
+          ...req.body,
+        });
+        res.status(201).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/prospects/:id',
+    validate({ params: idParamSchema, body: updateProspectBodySchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.updateSuperAdminProspect({
+          id: req.params.id,
+          ...req.body,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  // IA Investigadora (curaduría y publicación de estudios científicos al RAG)
+  router.get('/research', async (req, res, next) => {
+    try {
+      const dato = await extendedOpsService.listSuperAdminResearch({
+        status: req.query.status,
+        topic: req.query.topic,
+      });
+      res.status(200).json({ dato });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch(
+    '/research/:id',
+    validate({ params: idParamSchema, body: updateResearchBodySchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.updateSuperAdminResearch({
+          id: req.params.id,
+          userId: req.auth?.userId,
+          ...req.body,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  // Creación directa de Tenant desde Consola Super-Admin
+  router.post(
+    '/tenants',
+    validate({ body: createTenantBodySchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.createSuperAdminTenant(req.body);
+        res.status(201).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  // Catálogo Global de Ejercicios y Animaciones
+  router.get('/exercises', async (req, res, next) => {
+    try {
+      const dato = await extendedOpsService.listGlobalExercises({
+        pattern: req.query.pattern,
+        search: req.query.search,
+      });
+      res.status(200).json({ dato });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/exercises',
+    validate({ body: globalExerciseBodySchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.createGlobalExercise(req.body);
+        res.status(201).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/exercises/:id',
+    validate({ params: idParamSchema, body: updateGlobalExerciseBodySchema }),
+    async (req, res, next) => {
+      try {
+        const dato = await extendedOpsService.updateGlobalExercise({
+          id: req.params.id,
+          ...req.body,
+        });
+        res.status(200).json({ dato });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.get('/tenants/:id', validate({ params: tenantParamSchema }), async (req, res, next) => {
     try {

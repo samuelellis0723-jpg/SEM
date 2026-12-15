@@ -6,6 +6,7 @@ const { createAiProvider } = require('../../ai/aiProvider');
 const { defaultScientificResearchAgent, createScientificResearchAgent } = require('./scientificResearchAgent');
 const { defaultBiomechanicalRagAgent, createBiomechanicalRagAgent } = require('./biomechanicalRagAgent');
 const { defaultRetentionAnalystAgent, createRetentionAnalystAgent } = require('./retentionAnalystAgent');
+const { defaultProspectingAgent, createProspectingAgent } = require('./prospectingAgent');
 
 const AGENT_CATALOG = Object.freeze([
   { id: 'routine_generator', name: 'Generador de Rutina Inicial', endpoint: 'POST /api/v1/ai/routines/generate', roles: ['trainer'] },
@@ -17,6 +18,7 @@ const AGENT_CATALOG = Object.freeze([
   { id: 'scientific_research_agent', name: 'Agente Investigador Científico Automatizado', endpoint: 'POST /api/v1/ai/research/ingest', roles: ['platform_super_admin'] },
   { id: 'biomechanical_rag_agent', name: 'Agente RAG Biomecánico con Evidencia Científica', endpoint: 'POST /api/v1/ai/rag/biomechanics', roles: ['trainer', 'client', 'company_admin'] },
   { id: 'retention_analyst_agent', name: 'Agente Analista de Retención y Adherencia', endpoint: 'POST /api/v1/ai/analytics/retention-brief', roles: ['company_admin', 'branch_manager'] },
+  { id: 'prospecting_agent', name: 'Agente de Prospección Comercial B2B/Coaches', endpoint: 'POST /api/v1/super-admin/prospects/discover', roles: ['platform_super_admin'] },
 ]);
 
 module.exports = {
@@ -28,4 +30,6 @@ module.exports = {
   defaultBiomechanicalRagAgent,
   createRetentionAnalystAgent,
   defaultRetentionAnalystAgent,
+  createProspectingAgent,
+  defaultProspectingAgent,
 };
