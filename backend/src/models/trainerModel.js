@@ -250,6 +250,10 @@ function createPgTrainerRepository() {
                   cp.user_id,
                   u.full_name,
                   u.email,
+                  u.phone,
+                  cp.age,
+                  cp.biological_sex,
+                  cp.emergency_phone,
                   cp.onboarding_state,
                   cp.assigned_trainer_id,
                   cp.last_attendance_at,
@@ -789,10 +793,10 @@ function createPgTrainerRepository() {
         try {
           const { rows: cpRows } = await client.query(
             `INSERT INTO public.client_profiles
-               (tenant_id, user_id, home_branch_id, assigned_trainer_id, national_id, primary_goal, onboarding_state)
-             VALUES ($1, $2, $3, $4, $5, $6, 'day_zero')
+               (tenant_id, user_id, home_branch_id, assigned_trainer_id, national_id, primary_goal, age, biological_sex, emergency_phone, onboarding_state)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'day_zero')
              RETURNING id, tenant_id, user_id, home_branch_id, assigned_trainer_id, national_id,
-                       primary_goal, onboarding_state, created_at`,
+                       primary_goal, age, biological_sex, emergency_phone, onboarding_state, created_at`,
             [
               ctx.tenantId,
               userRecord.id,
@@ -800,6 +804,9 @@ function createPgTrainerRepository() {
               ctx.userId,
               data.nationalId || null,
               data.primaryGoal || 'Acondicionamiento general',
+              data.age ?? null,
+              data.biologicalSex || null,
+              data.emergencyPhone || null,
             ]
           );
           profile = cpRows[0];

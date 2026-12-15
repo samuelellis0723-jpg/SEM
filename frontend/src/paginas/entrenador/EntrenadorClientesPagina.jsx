@@ -113,6 +113,9 @@ export function EntrenadorClientesPagina() {
   const [nuevoCorreo, setNuevoCorreo] = useState('');
   const [nuevoTelefono, setNuevoTelefono] = useState('');
   const [nuevaMeta, setNuevaMeta] = useState('');
+  const [nuevaEdad, setNuevaEdad] = useState('');
+  const [nuevoSexo, setNuevoSexo] = useState('');
+  const [nuevoTelEmergencia, setNuevoTelEmergencia] = useState('');
   const [nuevaPassword, setNuevaPassword] = useState('');
   const [creando, setCreando] = useState(false);
   const [avisoNuevo, setAvisoNuevo] = useState('');
@@ -254,6 +257,9 @@ export function EntrenadorClientesPagina() {
       fullName: nuevoNombre.trim(),
       email: nuevoCorreo.trim() || undefined,
       phone: nuevoTelefono.trim() || undefined,
+      ...(nuevaEdad !== '' ? { age: Number(nuevaEdad) } : {}),
+      ...(nuevoSexo ? { biologicalSex: nuevoSexo } : {}),
+      ...(nuevoTelEmergencia.trim() ? { emergencyPhone: nuevoTelEmergencia.trim() } : {}),
       primaryGoal: nuevaMeta.trim() || 'Fuerza y salud articular',
       ...(nuevaPassword.trim() ? { temporaryPassword: nuevaPassword.trim() } : {}),
     };
@@ -279,6 +285,9 @@ export function EntrenadorClientesPagina() {
       setNuevoCorreo('');
       setNuevoTelefono('');
       setNuevaMeta('');
+      setNuevaEdad('');
+      setNuevoSexo('');
+      setNuevoTelEmergencia('');
       setNuevaPassword('');
       setModalLocalAbierto(false);
       setClienteQr(creado);
@@ -306,6 +315,9 @@ export function EntrenadorClientesPagina() {
         ...(clienteEditando.nationalId.trim() ? { nationalId: clienteEditando.nationalId.trim() } : {}),
         phone: clienteEditando.phone.trim() || null,
         ...(clienteEditando.email.trim() ? { email: clienteEditando.email.trim() } : {}),
+        age: clienteEditando.age !== '' && clienteEditando.age !== null ? Number(clienteEditando.age) : null,
+        biologicalSex: clienteEditando.biologicalSex || null,
+        emergencyPhone: clienteEditando.emergencyPhone.trim() || null,
         primaryGoal: clienteEditando.primaryGoal.trim() || null,
       });
       const actualizado = resp?.dato || {};
@@ -319,6 +331,9 @@ export function EntrenadorClientesPagina() {
                 email: actualizado.email || clienteEditando.email.trim() || item.email,
                 phone: actualizado.phone ?? clienteEditando.phone.trim(),
                 nationalId: actualizado.nationalId || clienteEditando.nationalId.trim() || item.nationalId,
+                age: actualizado.age ?? clienteEditando.age,
+                biologicalSex: actualizado.biologicalSex ?? clienteEditando.biologicalSex,
+                emergencyPhone: actualizado.emergencyPhone ?? clienteEditando.emergencyPhone.trim(),
                 primaryGoal: actualizado.primaryGoal ?? clienteEditando.primaryGoal.trim(),
               }
             : item,
@@ -654,6 +669,9 @@ export function EntrenadorClientesPagina() {
                               email: cliente.email || '',
                               phone: cliente.phone || cliente.telefono || '',
                               nationalId: cliente.nationalId || cliente.cedula || '',
+                              age: cliente.age ?? '',
+                              biologicalSex: cliente.biologicalSex || '',
+                              emergencyPhone: cliente.emergencyPhone || '',
                               primaryGoal: cliente.primaryGoal || '',
                             });
                           }}
@@ -729,6 +747,52 @@ export function EntrenadorClientesPagina() {
                 onChange={(e) => setNuevoTelefono(e.target.value)}
                 placeholder="8812-3456"
                 className="sem-tabular mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label htmlFor="trainer-cli-edad" className="block text-xs font-semibold text-ink">
+                Edad
+              </label>
+              <input
+                id="trainer-cli-edad"
+                type="number"
+                min={1}
+                max={120}
+                value={nuevaEdad}
+                onChange={(e) => setNuevaEdad(e.target.value)}
+                placeholder="Ej. 28"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+              />
+            </div>
+            <div>
+              <label htmlFor="trainer-cli-sexo" className="block text-xs font-semibold text-ink">
+                Sexo
+              </label>
+              <select
+                id="trainer-cli-sexo"
+                value={nuevoSexo}
+                onChange={(e) => setNuevoSexo(e.target.value)}
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
+              >
+                <option value="">Seleccionar...</option>
+                <option value="male">Hombre</option>
+                <option value="female">Mujer</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="trainer-cli-emergencia" className="block text-xs font-semibold text-ink">
+                Tel. de emergencia
+              </label>
+              <input
+                id="trainer-cli-emergencia"
+                type="tel"
+                value={nuevoTelEmergencia}
+                onChange={(e) => setNuevoTelEmergencia(e.target.value)}
+                placeholder="8800-0000"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink"
               />
             </div>
           </div>
@@ -851,6 +915,49 @@ export function EntrenadorClientesPagina() {
                 onChange={(e) => setClienteEditando((p) => ({ ...p, email: e.target.value }))}
                 className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
               />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="tr-edit-edad" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Age' : 'Edad'}
+                </label>
+                <input
+                  id="tr-edit-edad"
+                  type="number"
+                  min={1}
+                  max={120}
+                  value={clienteEditando.age}
+                  onChange={(e) => setClienteEditando((p) => ({ ...p, age: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+                />
+              </div>
+              <div>
+                <label htmlFor="tr-edit-sexo" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Sex' : 'Sexo'}
+                </label>
+                <select
+                  id="tr-edit-sexo"
+                  value={clienteEditando.biologicalSex}
+                  onChange={(e) => setClienteEditando((p) => ({ ...p, biologicalSex: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+                >
+                  <option value="">{esEn ? 'Select...' : 'Seleccionar...'}</option>
+                  <option value="male">{esEn ? 'Male' : 'Hombre'}</option>
+                  <option value="female">{esEn ? 'Female' : 'Mujer'}</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="tr-edit-emergencia" className="block text-xs font-semibold text-ink">
+                  {esEn ? 'Emergency phone' : 'Tel. de emergencia'}
+                </label>
+                <input
+                  id="tr-edit-emergencia"
+                  type="tel"
+                  value={clienteEditando.emergencyPhone}
+                  onChange={(e) => setClienteEditando((p) => ({ ...p, emergencyPhone: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+                />
+              </div>
             </div>
             <div>
               <label htmlFor="tr-edit-meta" className="block text-xs font-semibold text-ink">

@@ -31,6 +31,23 @@ const optionalDateOnly = z
   .optional()
   .nullable();
 
+const optionalSex = z.preprocess(
+  (val) => {
+    if (val === undefined || val === null) return undefined;
+    const norm = String(val).trim().toLowerCase();
+    if (!norm) return null;
+    if (norm === 'hombre' || norm === 'male' || norm === 'm') return 'male';
+    if (norm === 'mujer' || norm === 'female' || norm === 'f') return 'female';
+    return val;
+  },
+  z.enum(['male', 'female'], { message: 'El sexo solo puede ser Hombre o Mujer.' }).optional().nullable()
+);
+
+const optionalAge = z.preprocess(
+  (val) => (val === '' || val === undefined || val === null ? null : val),
+  z.coerce.number().int('La edad debe ser un número entero.').min(1, 'Edad inválida.').max(120, 'Edad inválida.').optional().nullable()
+);
+
 const createMemberSchema = z
   .object({
     fullName: z.string().trim().min(2).max(160),
@@ -38,6 +55,9 @@ const createMemberSchema = z
     cedula: z.string().trim().min(3).max(40).optional(),
     phone: z.string().trim().max(40).optional().nullable(),
     email: z.string().trim().email('Correo electrónico inválido').max(200),
+    age: optionalAge,
+    biologicalSex: optionalSex,
+    emergencyPhone: z.string().trim().max(40).optional().nullable(),
     branchId: uuidLike.optional().nullable(),
     assignedTrainerId: uuidLike.optional().nullable(),
     membershipEndsAt: optionalDateOnly,
@@ -336,6 +356,9 @@ function createCompanyRouter({ companyService, extendedOpsService = defaultExten
         nationalId: z.string().trim().min(3, 'La cédula debe tener al menos 3 caracteres.').max(40).optional(),
         phone: z.string().trim().max(40).optional().nullable(),
         email: z.string().trim().email('Ingresa un correo electrónico válido.').max(200).optional(),
+        age: optionalAge,
+        biologicalSex: optionalSex,
+        emergencyPhone: z.string().trim().max(40).optional().nullable(),
         assignedTrainerId: z.preprocess(
           (val) => (typeof val === 'string' && val.trim() === '' ? null : val),
           uuidLike.optional().nullable()

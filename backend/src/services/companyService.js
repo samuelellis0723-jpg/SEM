@@ -183,6 +183,9 @@ function formatCompanyMember(row, tenantGraceDays = 3) {
     nationalId: row.national_id,
     phone: row.phone || null,
     email: row.email,
+    age: row.age !== undefined && row.age !== null ? Number(row.age) : null,
+    biologicalSex: row.biological_sex || null,
+    emergencyPhone: row.emergency_phone || null,
     paymentStatus,
     membershipEndsAt,
     validUntil: membershipEndsAt,
@@ -239,6 +242,9 @@ function createCompanyService({
     periodEnd,
     paymentStatus = 'up_to_date',
     temporaryPassword,
+    age,
+    biologicalSex,
+    emergencyPhone,
   }) {
     const ctx = getTenantDbContext(auth);
     const resolvedNationalId = String(nationalId || cedula || '').trim();
@@ -270,6 +276,9 @@ function createCompanyService({
       assignedTrainerId: assignedTrainerId || null,
       membershipEndsAt: resolvedMembershipEndsAt,
       paymentStatus,
+      age: age !== undefined && age !== null && age !== '' ? Number(age) : null,
+      biologicalSex: biologicalSex || null,
+      emergencyPhone: emergencyPhone ? String(emergencyPhone).trim() : null,
     });
 
     let activationLink = null;

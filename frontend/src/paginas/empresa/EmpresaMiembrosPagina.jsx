@@ -40,6 +40,9 @@ function mapearMiembro(raw) {
     plan: vencimiento ? `${estadoPlan} · Vence ${String(vencimiento).slice(0, 10)}` : estadoPlan,
     email: raw.email || '—',
     telefono: raw.phone || '—',
+    age: raw.age ?? '',
+    biologicalSex: raw.biologicalSex || raw.biological_sex || '',
+    emergencyPhone: raw.emergencyPhone || raw.emergency_phone || '',
     assignedTrainerId: raw.assignedTrainerId || raw.assigned_trainer_id || '',
   };
 }
@@ -69,6 +72,9 @@ export function EmpresaMiembrosPagina({
     nationalId: '',
     email: '',
     phone: '',
+    age: '',
+    biologicalSex: '',
+    emergencyPhone: '',
     assignedTrainerId: '',
     membershipEndsAt: '',
     temporaryPassword: '',
@@ -242,6 +248,9 @@ export function EmpresaMiembrosPagina({
         nationalId: formMiembro.nationalId.trim() || undefined,
         email: formMiembro.email.trim(),
         phone: formMiembro.phone.trim() || undefined,
+        ...(formMiembro.age !== '' ? { age: Number(formMiembro.age) } : {}),
+        ...(formMiembro.biologicalSex ? { biologicalSex: formMiembro.biologicalSex } : {}),
+        ...(formMiembro.emergencyPhone.trim() ? { emergencyPhone: formMiembro.emergencyPhone.trim() } : {}),
         ...(ES_UUID_RE.test(String(formMiembro.assignedTrainerId || ''))
           ? { assignedTrainerId: formMiembro.assignedTrainerId }
           : {}),
@@ -263,6 +272,9 @@ export function EmpresaMiembrosPagina({
         nationalId: '',
         email: '',
         phone: '',
+        age: '',
+        biologicalSex: '',
+        emergencyPhone: '',
         assignedTrainerId: '',
         membershipEndsAt: '',
         temporaryPassword: '',
@@ -301,6 +313,9 @@ export function EmpresaMiembrosPagina({
         nationalId: miembroEditando.nationalId.trim(),
         phone: miembroEditando.phone.trim() || null,
         email: miembroEditando.email.trim(),
+        age: miembroEditando.age !== '' && miembroEditando.age !== null ? Number(miembroEditando.age) : null,
+        biologicalSex: miembroEditando.biologicalSex || null,
+        emergencyPhone: miembroEditando.emergencyPhone.trim() || null,
         assignedTrainerId: miembroEditando.assignedTrainerId || null,
       });
       setAvisoManual(`Datos de "${miembroEditando.fullName.trim()}" actualizados.`);
@@ -320,8 +335,9 @@ export function EmpresaMiembrosPagina({
     try {
       await eliminarMiembro(miembroEliminando.id);
       setMiembros((prev) => prev.filter((m) => m.id !== miembroEliminando.id));
-      setAvisoManual(`Cliente "${miembroEliminando.nombre}" eliminado del gimnasio.`);
+      setAvisoManual(`Cliente "${miembroEliminando.nombre}" eliminado permanentemente de la base de datos.`);
       setMiembroEliminando(null);
+      await cargarMiembros();
     } catch (err) {
       setAvisoManual(err?.mensaje || 'No se pudo eliminar el cliente.');
       setMiembroEliminando(null);
@@ -456,6 +472,9 @@ export function EmpresaMiembrosPagina({
                                 nationalId: miembro.cedula === '—' ? '' : miembro.cedula,
                                 phone: miembro.telefono === '—' ? '' : miembro.telefono,
                                 email: miembro.email === '—' ? '' : miembro.email,
+                                age: miembro.age ?? '',
+                                biologicalSex: miembro.biologicalSex || '',
+                                emergencyPhone: miembro.emergencyPhone || '',
                                 assignedTrainerId: miembro.assignedTrainerId || '',
                               });
                             }}
@@ -624,6 +643,51 @@ export function EmpresaMiembrosPagina({
               />
             </div>
           </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label htmlFor="miembro-manual-edad" className="block text-xs font-semibold text-ink">
+                Edad
+              </label>
+              <input
+                id="miembro-manual-edad"
+                type="number"
+                min={1}
+                max={120}
+                value={formMiembro.age}
+                onChange={(e) => setFormMiembro((f) => ({ ...f, age: e.target.value }))}
+                placeholder="Ej. 28"
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+            <div>
+              <label htmlFor="miembro-manual-sexo" className="block text-xs font-semibold text-ink">
+                Sexo
+              </label>
+              <select
+                id="miembro-manual-sexo"
+                value={formMiembro.biologicalSex}
+                onChange={(e) => setFormMiembro((f) => ({ ...f, biologicalSex: e.target.value }))}
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              >
+                <option value="">Seleccionar...</option>
+                <option value="male">Hombre</option>
+                <option value="female">Mujer</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="miembro-manual-emergencia" className="block text-xs font-semibold text-ink">
+                Tel. de emergencia
+              </label>
+              <input
+                id="miembro-manual-emergencia"
+                type="tel"
+                value={formMiembro.emergencyPhone}
+                onChange={(e) => setFormMiembro((f) => ({ ...f, emergencyPhone: e.target.value }))}
+                placeholder="+506 8800-0000"
+                className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              />
+            </div>
+          </div>
           <div>
             <label htmlFor="miembro-manual-email" className="block text-xs font-semibold text-ink">
               Correo electrónico <span className="text-accent">*</span>
@@ -762,6 +826,49 @@ export function EmpresaMiembrosPagina({
                 onChange={(e) => setMiembroEditando((prev) => ({ ...prev, email: e.target.value }))}
                 className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
               />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="edit-miembro-edad" className="block text-xs font-semibold text-ink">
+                  Edad
+                </label>
+                <input
+                  id="edit-miembro-edad"
+                  type="number"
+                  min={1}
+                  max={120}
+                  value={miembroEditando.age}
+                  onChange={(e) => setMiembroEditando((prev) => ({ ...prev, age: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-miembro-sexo" className="block text-xs font-semibold text-ink">
+                  Sexo
+                </label>
+                <select
+                  id="edit-miembro-sexo"
+                  value={miembroEditando.biologicalSex}
+                  onChange={(e) => setMiembroEditando((prev) => ({ ...prev, biologicalSex: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+                >
+                  <option value="">Seleccionar...</option>
+                  <option value="male">Hombre</option>
+                  <option value="female">Mujer</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="edit-miembro-emergencia" className="block text-xs font-semibold text-ink">
+                  Tel. de emergencia
+                </label>
+                <input
+                  id="edit-miembro-emergencia"
+                  type="tel"
+                  value={miembroEditando.emergencyPhone}
+                  onChange={(e) => setMiembroEditando((prev) => ({ ...prev, emergencyPhone: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+                />
+              </div>
             </div>
             <div>
               <label htmlFor="edit-miembro-trainer" className="block text-xs font-semibold text-ink">

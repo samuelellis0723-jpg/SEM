@@ -164,6 +164,9 @@ function createExtendedOpsService() {
     nationalId,
     phone,
     email,
+    age,
+    biologicalSex,
+    emergencyPhone,
     assignedTrainerId,
     primaryGoal,
     requireIndependentForTrainer = false,
@@ -172,6 +175,7 @@ function createExtendedOpsService() {
     const verified = await withTenantTransaction(ctx, async (client) => {
       const { rows } = await client.query(
         `SELECT cp.id, cp.user_id, cp.national_id, cp.assigned_trainer_id, cp.primary_goal,
+                cp.age, cp.biological_sex, cp.emergency_phone,
                 u.full_name, u.email, u.phone, t.tenant_type
            FROM public.client_profiles cp
            JOIN public.users u ON u.id = cp.user_id
@@ -224,15 +228,35 @@ function createExtendedOpsService() {
       const nextTrainerId =
         assignedTrainerId !== undefined ? assignedTrainerId || null : verified.assigned_trainer_id;
       const nextGoal = primaryGoal !== undefined ? (primaryGoal ? String(primaryGoal).trim() : null) : verified.primary_goal;
+      const nextAge = age !== undefined ? (age === null || age === '' ? null : Number(age)) : verified.age;
+      const nextSex = biologicalSex !== undefined ? (biologicalSex || null) : verified.biological_sex;
+      const nextEmergencyPhone =
+        emergencyPhone !== undefined
+          ? emergencyPhone
+            ? String(emergencyPhone).trim()
+            : null
+          : verified.emergency_phone;
 
       await client.query(
         `UPDATE public.client_profiles
             SET national_id = $3,
                 assigned_trainer_id = $4,
                 primary_goal = $5,
+                age = $6,
+                biological_sex = $7,
+                emergency_phone = $8,
                 updated_at = now()
           WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
-        [verified.id, ctx.tenantId, nextNationalId, nextTrainerId, nextGoal]
+        [
+          verified.id,
+          ctx.tenantId,
+          nextNationalId,
+          nextTrainerId,
+          nextGoal,
+          nextAge,
+          nextSex,
+          nextEmergencyPhone,
+        ]
       );
 
       await client.query('COMMIT');
@@ -245,6 +269,9 @@ function createExtendedOpsService() {
         phone: nextPhone,
         nationalId: nextNationalId,
         cedula: nextNationalId,
+        age: nextAge,
+        biologicalSex: nextSex,
+        emergencyPhone: nextEmergencyPhone,
         assignedTrainerId: nextTrainerId,
         primaryGoal: nextGoal,
       };
@@ -299,20 +326,52 @@ function createExtendedOpsService() {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+
+      // Eliminar registros dependientes del perfil del cliente en este tenant
       await client.query(
-        `UPDATE public.client_profiles
-            SET deleted_at = now(),
-                updated_at = now()
-          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        `DELETE FROM public.memberships_payments WHERE client_profile_id = $1 AND tenant_id = $2`,
         [verified.id, ctx.tenantId]
       );
       await client.query(
-        `UPDATE public.tenant_memberships
-            SET status = 'revoked',
-                updated_at = now()
-          WHERE tenant_id = $1 AND user_id = $2 AND role = 'client'`,
+        `DELETE FROM public.attendance_logs WHERE client_profile_id = $1 AND tenant_id = $2`,
+        [verified.id, ctx.tenantId]
+      );
+      await client.query(
+        `DELETE FROM public.post_session_feedback WHERE client_profile_id = $1 AND tenant_id = $2`,
+        [verified.id, ctx.tenantId]
+      );
+      await client.query(
+        `DELETE FROM public.client_profiles WHERE id = $1 AND tenant_id = $2`,
+        [verified.id, ctx.tenantId]
+      );
+      await client.query(
+        `DELETE FROM public.tenant_memberships WHERE tenant_id = $1 AND user_id = $2 AND role = 'client'`,
         [ctx.tenantId, verified.user_id]
       );
+
+      // Si el usuario no tiene otras membresías ni es superadmin, eliminar su cuenta y trazas de acceso
+      const { rows: otherRoles } = await client.query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM public.tenant_memberships WHERE user_id = $1) AS memberships_count,
+           (SELECT COUNT(*)::int FROM public.client_profiles WHERE user_id = $1) AS profiles_count,
+           (SELECT is_platform_super_admin FROM public.users WHERE id = $1) AS is_super_admin`,
+        [verified.user_id]
+      );
+
+      const info = otherRoles[0];
+      if (
+        info &&
+        Number(info.memberships_count) === 0 &&
+        Number(info.profiles_count) === 0 &&
+        !info.is_super_admin
+      ) {
+        await client.query(`DELETE FROM public.attendance_logs WHERE user_id = $1`, [verified.user_id]);
+        await client.query(`DELETE FROM public.chat_messages WHERE sender_user_id = $1`, [verified.user_id]);
+        await client.query(`DELETE FROM public.data_deletion_requests WHERE user_id = $1`, [verified.user_id]);
+        await client.query(`DELETE FROM public.pwa_invite_tokens WHERE target_user_id = $1`, [verified.user_id]);
+        await client.query(`DELETE FROM public.users WHERE id = $1`, [verified.user_id]);
+      }
+
       await client.query('COMMIT');
       return { id: verified.id, deleted: true };
     } catch (err) {
