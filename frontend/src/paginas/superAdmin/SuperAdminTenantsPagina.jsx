@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
 import { EstadoVista } from '../../componentes/ui/EstadoVista.jsx';
@@ -10,6 +10,7 @@ import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { useConsultaApi } from '../../hooks/useConsultaApi.js';
 import { extraerListaRespuesta } from '../../servicios/apiCliente.js';
 import {
+  actualizarCuotaIaTenant,
   archivarTenantSuperAdmin,
   crearTenantSuperAdmin,
   listarTenantsSuperAdmin,
@@ -17,6 +18,24 @@ import {
   reenviarInvitacionTenant,
   suspenderTenant,
 } from '../../servicios/tenantServicio.js';
+
+function formatearTokensCorto(valor) {
+  const n = Number(valor || 0);
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(Math.round(n));
+}
+
+function obtenerMetricasTokens(tenant) {
+  const inputTokens = Number(tenant?.aiUsage?.inputTokens ?? 0);
+  const outputTokens = Number(tenant?.aiUsage?.outputTokens ?? 0);
+  const totalTokens = Number(tenant?.aiUsage?.totalTokens ?? tenant?.aiQuota?.usedTokens ?? inputTokens + outputTokens);
+  const limitTokens = Math.max(1000, Number(tenant?.aiQuota?.monthlyTokenLimit ?? tenant?.brandTokens?.aiMonthlyTokenLimit ?? 500000));
+  const pct = Math.min(100, Math.round((totalTokens / limitTokens) * 100));
+  const costUsd = Number(tenant?.aiUsage?.estimatedCostUsd ?? 0);
+  const requests = Number(tenant?.aiUsage?.totalRequests ?? tenant?.aiQuota?.usedRequests ?? 0);
+  return { inputTokens, outputTokens, totalTokens, limitTokens, pct, costUsd, requests };
+}
 
 function generarSlugPreview(texto) {
   return String(texto || '')
@@ -67,6 +86,11 @@ export function SuperAdminTenantsPagina() {
   const [formTenant, setFormTenant] = useState(FORM_INICIAL);
   const [resultadoCreacion, setResultadoCreacion] = useState(null);
   const [copiadoCampo, setCopiadoCampo] = useState('');
+  const [sedeSeleccionadaId, setSedeSeleccionadaId] = useState('');
+  const [limiteInput, setLimiteInput] = useState('');
+  const [guardandoLimite, setGuardandoLimite] = useState(false);
+  const [editandoTarjetaId, setEditandoTarjetaId] = useState(null);
+  const [limiteTarjetaInput, setLimiteTarjetaInput] = useState('');
 
   useEffect(() => {
     const prefill = location.state?.prefill;
@@ -99,6 +123,108 @@ export function SuperAdminTenantsPagina() {
   );
 
   const tenants = Array.isArray(datos) ? datos : [];
+
+  const resumenTokensGlobal = useMemo(() => {
+    let totalInput = 0;
+    let totalOutput = 0;
+    let totalTokens = 0;
+    let totalLimit = 0;
+    let totalCostUsd = 0;
+    let totalRequests = 0;
+    let maxSedeTokens = 1;
+
+    const porSede = tenants.map((tItem) => {
+      const m = obtenerMetricasTokens(tItem);
+      totalInput += m.inputTokens;
+      totalOutput += m.outputTokens;
+      totalTokens += m.totalTokens;
+      totalLimit += m.limitTokens;
+      totalCostUsd += m.costUsd;
+      totalRequests += m.requests;
+      if (m.totalTokens > maxSedeTokens) maxSedeTokens = m.totalTokens;
+      return {
+        id: tItem.id,
+        name: tItem.name,
+        slug: tItem.slug,
+        status: tItem.status,
+        ...m,
+      };
+    });
+
+    porSede.sort((a, b) => b.totalTokens - a.totalTokens);
+    const pctGlobal = totalLimit > 0 ? Math.min(100, Math.round((totalTokens / totalLimit) * 100)) : 0;
+
+    return {
+      totalInput,
+      totalOutput,
+      totalTokens,
+      totalLimit,
+      totalCostUsd,
+      totalRequests,
+      pctGlobal,
+      maxSedeTokens,
+      porSede,
+    };
+  }, [tenants]);
+
+  const sedeActiva = useMemo(() => {
+    if (!tenants.length) return null;
+    const encontrada = tenants.find((item) => item.id === sedeSeleccionadaId);
+    return encontrada || tenants[0];
+  }, [tenants, sedeSeleccionadaId]);
+
+  useEffect(() => {
+    if (!sedeActiva) return;
+    if (!sedeSeleccionadaId) {
+      setSedeSeleccionadaId(sedeActiva.id);
+    }
+    const m = obtenerMetricasTokens(sedeActiva);
+    setLimiteInput(String(m.limitTokens));
+  }, [sedeActiva, sedeSeleccionadaId]);
+
+  async function guardarLimiteTokens(tenantObj, nuevoValorRaw) {
+    if (!tenantObj) return;
+    const valorNumerico = Math.round(Number(nuevoValorRaw));
+    if (!Number.isFinite(valorNumerico) || valorNumerico < 1000) {
+      setAvisoTenant(
+        idioma === 'en'
+          ? 'Token limit must be at least 1,000 tokens.'
+          : 'El límite máximo de tokens debe ser al menos 1,000.',
+      );
+      return;
+    }
+    setGuardandoLimite(true);
+    setAvisoTenant('');
+    try {
+      await actualizarCuotaIaTenant(tenantObj.id, { monthlyTokenLimit: valorNumerico });
+      setDatos((prev) =>
+        (prev || []).map((item) =>
+          item.id === tenantObj.id
+            ? {
+                ...item,
+                aiQuota: { ...(item.aiQuota || {}), monthlyTokenLimit: valorNumerico },
+                brandTokens: { ...(item.brandTokens || {}), aiMonthlyTokenLimit: valorNumerico },
+              }
+            : item,
+        ),
+      );
+      setEditandoTarjetaId(null);
+      setAvisoTenant(
+        idioma === 'en'
+          ? `Max token limit for "${tenantObj.name}" updated to ${valorNumerico.toLocaleString()} tokens.`
+          : `Consumo máximo de tokens para "${tenantObj.name}" actualizado a ${valorNumerico.toLocaleString()} tokens.`,
+      );
+    } catch (err) {
+      setAvisoTenant(
+        err?.mensaje ||
+          (idioma === 'en'
+            ? 'Could not update token limit.'
+            : 'No se pudo actualizar el límite máximo de tokens.'),
+      );
+    } finally {
+      setGuardandoLimite(false);
+    }
+  }
   const tenantsFiltrados = tenants.filter((tenant) => {
     const tipoTenant =
       tenant.tenantType || tenant.tenant_type || (tenant.isFlagship ? 'flagship' : 'gym_b2b');
@@ -288,6 +414,292 @@ export function SuperAdminTenantsPagina() {
         </p>
       ) : null}
 
+      {tenants.length > 0 ? (
+        <section
+          aria-label={idioma === 'en' ? 'AI Token Consumption by Branch' : 'Consumo de tokens IA por sede'}
+          className="space-y-4"
+        >
+          {/* KPIs globales de tokens */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <TarjetaWashi className="p-4">
+              <p className="sem-meta text-[11px] text-muted">
+                {idioma === 'en' ? 'TOTAL TOKENS (ALL BRANCHES)' : 'CONSUMO TOTAL (TODAS LAS SEDES)'}
+              </p>
+              <p className="sem-serif sem-tabular mt-1 text-2xl text-ink">
+                {resumenTokensGlobal.totalTokens.toLocaleString()}
+              </p>
+              <p className="mt-1 text-[11px] text-muted">
+                In {formatearTokensCorto(resumenTokensGlobal.totalInput)} · Out{' '}
+                {formatearTokensCorto(resumenTokensGlobal.totalOutput)}
+              </p>
+            </TarjetaWashi>
+
+            <TarjetaWashi className="p-4">
+              <p className="sem-meta text-[11px] text-muted">
+                {idioma === 'en' ? 'COMBINED TOKEN CAP' : 'LÍMITE GLOBAL ACUMULADO'}
+              </p>
+              <p className="sem-serif sem-tabular mt-1 text-2xl text-ink">
+                {formatearTokensCorto(resumenTokensGlobal.totalLimit)}
+              </p>
+              <p className="mt-1 text-[11px] text-muted">
+                {tenants.length} {idioma === 'en' ? 'active tenants/branches' : 'tenants / sedes'}
+              </p>
+            </TarjetaWashi>
+
+            <TarjetaWashi className="p-4">
+              <p className="sem-meta text-[11px] text-muted">
+                {idioma === 'en' ? 'GLOBAL UTILIZATION' : 'USO GLOBAL DEL LÍMITE'}
+              </p>
+              <p className="sem-serif sem-tabular mt-1 text-2xl text-ink">
+                {resumenTokensGlobal.pctGlobal}%
+              </p>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-paper">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    resumenTokensGlobal.pctGlobal >= 90
+                      ? 'bg-[#A52D23]'
+                      : resumenTokensGlobal.pctGlobal >= 70
+                        ? 'bg-[#B45309]'
+                        : 'bg-[#45624A]'
+                  }`}
+                  style={{ width: `${Math.max(resumenTokensGlobal.pctGlobal, 2)}%` }}
+                />
+              </div>
+            </TarjetaWashi>
+
+            <TarjetaWashi className="p-4">
+              <p className="sem-meta text-[11px] text-muted">
+                {idioma === 'en' ? 'AI REQUESTS · EST. COST' : 'SOLICITUDES IA · COSTO EST.'}
+              </p>
+              <p className="sem-serif sem-tabular mt-1 text-2xl text-ink">
+                {resumenTokensGlobal.totalRequests.toLocaleString()}
+              </p>
+              <p className="mt-1 text-[11px] text-olive">
+                ${resumenTokensGlobal.totalCostUsd.toFixed(4)} USD
+              </p>
+            </TarjetaWashi>
+          </div>
+
+          {/* Grid de 2 Charts: Comparativo de todas las sedes + Detalle individual + Límite */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            {/* Chart 1: Todas las sedes */}
+            <TarjetaWashi className="lg:col-span-7 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                <div>
+                  <p className="sem-meta text-[11px] text-accent">
+                    {idioma === 'en' ? 'MULTI-BRANCH CONSUMPTION' : 'CONSUMO COMPARATIVO'}
+                  </p>
+                  <h2 className="sem-serif text-xl text-ink">
+                    {idioma === 'en' ? 'Token usage across all branches' : 'Consumo de tokens de todas las sedes'}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-3 text-[11px] text-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-xs bg-[#252520]" />
+                    Input
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-xs bg-[#A52D23]" />
+                    Output
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+                {resumenTokensGlobal.porSede.map((sede) => {
+                  const seleccionada = sedeActiva?.id === sede.id;
+                  const anchoRelativo = Math.max(
+                    sede.totalTokens > 0 ? 4 : 0,
+                    Math.round((sede.totalTokens / Math.max(1, resumenTokensGlobal.maxSedeTokens)) * 100),
+                  );
+                  const ratioInput =
+                    sede.totalTokens > 0 ? Math.round((sede.inputTokens / sede.totalTokens) * 100) : 50;
+                  return (
+                    <button
+                      key={sede.id}
+                      type="button"
+                      onClick={() => setSedeSeleccionadaId(sede.id)}
+                      className={`w-full cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+                        seleccionada
+                          ? 'border-ink bg-paper'
+                          : 'border-line bg-surface hover:border-ink/40'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-ink truncate">{sede.name}</span>
+                        <span className="sem-tabular shrink-0 font-mono text-[11px] text-muted">
+                          {formatearTokensCorto(sede.totalTokens)} / {formatearTokensCorto(sede.limitTokens)}{' '}
+                          <strong className={sede.pct >= 90 ? 'text-[#A52D23]' : 'text-ink'}>
+                            ({sede.pct}%)
+                          </strong>
+                        </span>
+                      </div>
+                      <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-line/50">
+                        <div
+                          className="flex h-full overflow-hidden rounded-full transition-all"
+                          style={{ width: `${anchoRelativo}%` }}
+                        >
+                          <div className="h-full bg-[#252520]" style={{ width: `${ratioInput}%` }} />
+                          <div className="h-full bg-[#A52D23]" style={{ width: `${100 - ratioInput}%` }} />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </TarjetaWashi>
+
+            {/* Chart 2: Consumo individual + Control de consumo máximo */}
+            {sedeActiva ? (() => {
+              const m = obtenerMetricasTokens(sedeActiva);
+              const radio = 46;
+              const circunferencia = 2 * Math.PI * radio;
+              const offset = circunferencia - (m.pct / 100) * circunferencia;
+              const colorAnillo =
+                m.pct >= 90 ? '#A52D23' : m.pct >= 70 ? '#B45309' : '#45624A';
+              const restante = Math.max(0, m.limitTokens - m.totalTokens);
+
+              return (
+                <TarjetaWashi className="lg:col-span-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
+                      <div>
+                        <p className="sem-meta text-[11px] text-accent">
+                          {idioma === 'en' ? 'INDIVIDUAL BRANCH DETAIL' : 'CONSUMO INDIVIDUAL'}
+                        </p>
+                        <h2 className="sem-serif text-xl text-ink">
+                          {idioma === 'en' ? 'Branch Token Quota' : 'Detalle y límite por sede'}
+                        </h2>
+                      </div>
+                    </div>
+
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-semibold text-muted">
+                        {idioma === 'en' ? 'Select branch / tenant' : 'Seleccionar sede / tenant'}
+                      </span>
+                      <select
+                        value={sedeActiva.id}
+                        onChange={(e) => setSedeSeleccionadaId(e.target.value)}
+                        className="min-h-[40px] w-full rounded-xl border border-line bg-paper px-3 text-sm font-medium text-ink"
+                      >
+                        {tenants.map((tOpt) => (
+                          <option key={tOpt.id} value={tOpt.id}>
+                            {tOpt.name} ({formatearTokensCorto(obtenerMetricasTokens(tOpt).totalTokens)} tokens)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <div className="flex items-center gap-4 pt-1">
+                      <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
+                        <svg viewBox="0 0 120 120" className="h-28 w-28 -rotate-90" aria-hidden="true">
+                          <circle
+                            cx="60"
+                            cy="60"
+                            r={radio}
+                            fill="none"
+                            stroke="#DEDDD3"
+                            strokeWidth="10"
+                          />
+                          <circle
+                            cx="60"
+                            cy="60"
+                            r={radio}
+                            fill="none"
+                            stroke={colorAnillo}
+                            strokeWidth="10"
+                            strokeDasharray={circunferencia}
+                            strokeDashoffset={offset}
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                          <span className="sem-serif text-xl font-bold text-ink">{m.pct}%</span>
+                          <span className="text-[10px] uppercase tracking-wider text-muted">
+                            {idioma === 'en' ? 'used' : 'usado'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid flex-1 grid-cols-2 gap-2 text-xs">
+                        <div className="rounded-lg border border-line bg-paper p-2">
+                          <p className="text-[10px] uppercase text-muted">Input</p>
+                          <p className="sem-tabular font-semibold text-ink">
+                            {m.inputTokens.toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-line bg-paper p-2">
+                          <p className="text-[10px] uppercase text-muted">Output</p>
+                          <p className="sem-tabular font-semibold text-[#A52D23]">
+                            {m.outputTokens.toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-line bg-paper p-2">
+                          <p className="text-[10px] uppercase text-muted">
+                            {idioma === 'en' ? 'Remaining' : 'Disponible'}
+                          </p>
+                          <p className="sem-tabular font-semibold text-[#45624A]">
+                            {formatearTokensCorto(restante)}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-line bg-paper p-2">
+                          <p className="text-[10px] uppercase text-muted">
+                            {idioma === 'en' ? 'Est. cost' : 'Costo est.'}
+                          </p>
+                          <p className="sem-tabular font-semibold text-ink">
+                            ${m.costUsd.toFixed(4)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Configurar consumo máximo de tokens */}
+                  <div className="space-y-2 rounded-xl border border-line bg-paper p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-ink">
+                        {idioma === 'en' ? 'Max token limit (monthly)' : 'Consumo máximo de tokens'}
+                      </span>
+                      <div className="flex gap-1">
+                        {[100000, 500000, 1000000, 5000000].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setLimiteInput(String(preset))}
+                            className="cursor-pointer rounded border border-line bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-muted hover:border-ink hover:text-ink"
+                          >
+                            {formatearTokensCorto(preset)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min={1000}
+                        step={10000}
+                        value={limiteInput}
+                        onChange={(e) => setLimiteInput(e.target.value)}
+                        aria-label={idioma === 'en' ? 'Max token limit' : 'Consumo máximo de tokens'}
+                        className="min-h-[40px] flex-1 rounded-xl border border-line bg-surface px-3 text-sm font-mono text-ink"
+                      />
+                      <Boton
+                        variante="primario"
+                        tamano="sm"
+                        cargando={guardandoLimite}
+                        onClick={() => guardarLimiteTokens(sedeActiva, limiteInput)}
+                      >
+                        {idioma === 'en' ? 'Save cap' : 'Guardar límite'}
+                      </Boton>
+                    </div>
+                  </div>
+                </TarjetaWashi>
+              );
+            })() : null}
+          </div>
+        </section>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-3">
         <input
           type="search"
@@ -458,15 +870,75 @@ export function SuperAdminTenantsPagina() {
                       </p>
                     </div>
                     <div className="rounded-xl border border-line bg-paper p-3">
-                      <p className="sem-meta text-[11px] text-muted">
-                        {t('superAdmin.tenants.cuotaIa')}
-                      </p>
-                      <p className="sem-tabular mt-1 text-sm font-semibold text-ink">
-                        {usados} / {limite} ({porcentaje}%)
-                      </p>
-                      <p className="mt-1 text-[11px] text-olive">
-                        {t('superAdmin.tenants.pagosSinIa')}
-                      </p>
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="sem-meta text-[11px] text-muted">
+                          {idioma === 'en' ? 'AI TOKENS / CAP' : 'TOKENS IA / LÍMITE'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const m = obtenerMetricasTokens(tenant);
+                            setSedeSeleccionadaId(tenant.id);
+                            setEditandoTarjetaId((prev) => (prev === tenant.id ? null : tenant.id));
+                            setLimiteTarjetaInput(String(m.limitTokens));
+                          }}
+                          className="cursor-pointer text-[11px] font-semibold text-accent hover:underline"
+                        >
+                          {editandoTarjetaId === tenant.id
+                            ? idioma === 'en'
+                              ? 'Close'
+                              : 'Cerrar'
+                            : idioma === 'en'
+                              ? 'Set cap'
+                              : 'Ajustar límite'}
+                        </button>
+                      </div>
+                      {(() => {
+                        const m = obtenerMetricasTokens(tenant);
+                        return (
+                          <>
+                            <p className="sem-tabular mt-1 text-sm font-semibold text-ink">
+                              {formatearTokensCorto(m.totalTokens)} / {formatearTokensCorto(m.limitTokens)} ({m.pct}%)
+                            </p>
+                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-line/60">
+                              <div
+                                className={`h-full rounded-full ${
+                                  m.pct >= 90
+                                    ? 'bg-[#A52D23]'
+                                    : m.pct >= 70
+                                      ? 'bg-[#B45309]'
+                                      : 'bg-[#45624A]'
+                                }`}
+                                style={{ width: `${Math.max(m.pct, m.totalTokens > 0 ? 3 : 0)}%` }}
+                              />
+                            </div>
+                            <p className="mt-1 text-[11px] text-muted">
+                              {usados} req · In {formatearTokensCorto(m.inputTokens)} · Out{' '}
+                              {formatearTokensCorto(m.outputTokens)}
+                            </p>
+                            {editandoTarjetaId === tenant.id ? (
+                              <div className="mt-2 flex gap-1.5">
+                                <input
+                                  type="number"
+                                  min={1000}
+                                  step={10000}
+                                  value={limiteTarjetaInput}
+                                  onChange={(e) => setLimiteTarjetaInput(e.target.value)}
+                                  className="min-h-[34px] w-full rounded-lg border border-line bg-surface px-2 text-xs font-mono text-ink"
+                                />
+                                <Boton
+                                  variante="primario"
+                                  tamano="sm"
+                                  cargando={guardandoLimite}
+                                  onClick={() => guardarLimiteTokens(tenant, limiteTarjetaInput)}
+                                >
+                                  OK
+                                </Boton>
+                              </div>
+                            ) : null}
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 </TarjetaWashi>

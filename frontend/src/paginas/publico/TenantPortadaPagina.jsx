@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { BotonDescargarAppPwa } from '../../componentes/ui/BotonDescargarAppPwa.jsx';
 import { InsigniaPoweredBySem } from '../../componentes/ui/InsigniaPoweredBySem.jsx';
 import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
@@ -12,6 +12,17 @@ export function TenantPortadaPagina() {
   const { slug } = useParams();
   const { idioma, t } = useI18n();
   const { tema } = useTemaTenant();
+
+  const esPwaInstalada =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.matchMedia?.('(display-mode: fullscreen)')?.matches ||
+      window.matchMedia?.('(display-mode: minimal-ui)')?.matches ||
+      window.navigator?.standalone === true);
+
+  if (esPwaInstalada) {
+    return <Navigate to="/login" replace />;
+  }
 
   const nombreTenant = tema?.name || slug || 'SEM';
   const bienvenida =

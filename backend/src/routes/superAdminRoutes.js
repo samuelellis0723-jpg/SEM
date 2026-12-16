@@ -504,12 +504,24 @@ function createSuperAdminRouter({ superAdminService, extendedOpsService = defaul
 
   router.patch(
     '/tenants/:id/ai-quota',
-    validate({ params: tenantParamSchema, body: z.object({ dailyLimit: z.coerce.number().int().min(1).max(100000) }) }),
+    validate({
+      params: tenantParamSchema,
+      body: z
+        .object({
+          dailyLimit: z.coerce.number().int().min(1).max(100000).optional(),
+          monthlyTokenLimit: z.coerce.number().int().min(1000).max(500_000_000).optional(),
+        })
+        .refine(
+          (val) => val.dailyLimit !== undefined || val.monthlyTokenLimit !== undefined,
+          'Debes indicar dailyLimit o monthlyTokenLimit.'
+        ),
+    }),
     async (req, res, next) => {
       try {
         const dato = await extendedOpsService.updateSuperAdminTenantAiQuota({
           idOrSlug: req.params.id,
           dailyLimit: req.body.dailyLimit,
+          monthlyTokenLimit: req.body.monthlyTokenLimit,
         });
         res.status(200).json({ dato });
       } catch (err) {

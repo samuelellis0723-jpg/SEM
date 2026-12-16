@@ -246,6 +246,7 @@ export function EntrenadorHoyPagina() {
 
   const hoy = useMemo(() => new Date(), []);
   const claveHoy = useMemo(() => claveFechaLocal(hoy), [hoy]);
+  const [diaSeleccionadoClave, setDiaSeleccionadoClave] = useState(() => claveFechaLocal(new Date()));
   const semanaActual = useMemo(() => construirSemanaActual(hoy), [hoy]);
   const fechasConCitas = useMemo(() => {
     const set = new Set();
@@ -258,6 +259,25 @@ export function EntrenadorHoyPagina() {
   const citasHoy = useMemo(
     () => citas.filter((c) => extraerClaveFechaCita(c) === claveHoy),
     [citas, claveHoy],
+  );
+  const citasPorDiaSemana = useMemo(() => {
+    const conteo = new Map();
+    for (const c of citas) {
+      const k = extraerClaveFechaCita(c);
+      if (k) conteo.set(k, (conteo.get(k) || 0) + 1);
+    }
+    return semanaActual.map((d) => ({
+      ...d,
+      cantidad: conteo.get(d.clave) || 0,
+    }));
+  }, [citas, semanaActual]);
+  const maxCitasSemana = useMemo(
+    () => Math.max(1, ...citasPorDiaSemana.map((d) => d.cantidad)),
+    [citasPorDiaSemana],
+  );
+  const citasDiaSeleccionado = useMemo(
+    () => citas.filter((c) => extraerClaveFechaCita(c) === diaSeleccionadoClave),
+    [citas, diaSeleccionadoClave],
   );
 
   useEffect(() => {
@@ -920,6 +940,298 @@ export function EntrenadorHoyPagina() {
       ) : null}
 
       <EstadoVista estado={estado} mensajeError={error?.mensaje} onReintentar={recargar}>
+        {/* Mini calendario semanal + Charts de actividad */}
+        <section
+          aria-label={esEn ? 'Weekly mini calendar and activity charts' : 'Mini calendario semanal y gráficos de actividad'}
+          className="mb-8 grid gap-5 lg:grid-cols-12"
+        >
+          {/* Mini calendario estilo PWA */}
+          <TarjetaWashi className="lg:col-span-5 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <svg
+                    className="h-4 w-4 text-[#A52D23] shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="4" width="18" height="17" rx="2" />
+                    <path d="M16 2v4M8 2v4M3 10h18" />
+                  </svg>
+                  <span className="meta-label text-ink">
+                    {esEn ? 'This week · Schedule' : 'Esta semana · Agenda'}
+                  </span>
+                </div>
+                <span className="text-xs font-semibold text-[#45624A]">
+                  {(esEn ? MESES_CORTOS_EN : MESES_CORTOS_ES)[hoy.getMonth()]} {hoy.getFullYear()}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1.5 text-center">
+                {citasPorDiaSemana.map((d) => {
+                  const seleccionado = d.clave === diaSeleccionadoClave;
+                  const tieneCita = d.cantidad > 0;
+                  return (
+                    <button
+                      key={d.clave}
+                      type="button"
+                      onClick={() => setDiaSeleccionadoClave(d.clave)}
+                      className="group flex flex-col items-center gap-1 cursor-pointer"
+                    >
+                      <span
+                        className={`text-[10px] font-semibold ${
+                          d.esHoy
+                            ? 'font-bold text-[#A52D23]'
+                            : seleccionado
+                              ? 'font-bold text-ink'
+                              : 'text-muted'
+                        }`}
+                      >
+                        {esEn ? d.letraEn : d.letraEs}
+                      </span>
+                      <span
+                        className={`flex h-9 w-9 items-center justify-center rounded-full text-xs transition-all ${
+                          d.esHoy
+                            ? 'border-2 border-[#A52D23] bg-[#A52D23] font-bold text-[#FAF9F5]'
+                            : seleccionado
+                              ? 'border-2 border-ink bg-ink font-bold text-surface'
+                              : tieneCita
+                                ? 'border border-[#45624A]/60 bg-[#45624A]/10 font-semibold text-[#45624A] group-hover:border-[#45624A]'
+                                : 'border border-line bg-paper font-semibold text-ink group-hover:border-ink/40'
+                        }`}
+                      >
+                        {d.numero}
+                      </span>
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          tieneCita ? 'bg-[#45624A]' : 'bg-transparent'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-xl border border-line bg-paper p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-ink">
+                    {diaSeleccionadoClave === claveHoy
+                      ? esEn
+                        ? "Today's appointments"
+                        : 'Citas de hoy'
+                      : `${esEn ? 'Day' : 'Día'} ${diaSeleccionadoClave.slice(8)}/${diaSeleccionadoClave.slice(5, 7)}`}
+                  </span>
+                  <span className="font-semibold text-[#A52D23]">
+                    {citasDiaSeleccionado.length}{' '}
+                    {esEn
+                      ? citasDiaSeleccionado.length === 1
+                        ? 'session'
+                        : 'sessions'
+                      : citasDiaSeleccionado.length === 1
+                        ? 'cita'
+                        : 'citas'}
+                  </span>
+                </div>
+                {citasDiaSeleccionado.length > 0 ? (
+                  <ul className="space-y-1.5">
+                    {citasDiaSeleccionado.slice(0, 3).map((c, idx) => (
+                      <li
+                        key={c.id || `mini-cal-${idx}`}
+                        className="flex items-center justify-between gap-2 text-xs text-ink"
+                      >
+                        <span className="truncate font-medium">
+                          {c.title || c.clientName || c.sessionType || (esEn ? 'Session' : 'Cita')}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] text-muted">
+                          {formatearHoraCita(c)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-muted">
+                    {esEn ? 'No appointments scheduled for this day.' : 'Sin citas programadas para este día.'}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <span className="text-muted">
+                {citas.length} {esEn ? 'total this week' : 'citas esta semana'}
+              </span>
+              <Link
+                to={`${base}/agenda`}
+                className="font-semibold text-[#A52D23] hover:underline"
+              >
+                {esEn ? 'Open full schedule ›' : 'Ver agenda completa ›'}
+              </Link>
+            </div>
+          </TarjetaWashi>
+
+          {/* Chart 1: Carga de citas por día (L–D) */}
+          <TarjetaWashi className="lg:col-span-4 flex flex-col justify-between gap-4">
+            <div>
+              <p className="meta-label text-accent">
+                {esEn ? 'WEEKLY LOAD' : 'CARGA SEMANAL'}
+              </p>
+              <h2 className="h2-editorial text-ink mt-0.5 text-xl">
+                {esEn ? 'Sessions by day' : 'Citas por día'}
+              </h2>
+            </div>
+
+            <div className="flex h-36 items-end justify-between gap-2 pt-2">
+              {citasPorDiaSemana.map((d) => {
+                const alturaPct = d.cantidad > 0 ? Math.max(18, Math.round((d.cantidad / maxCitasSemana) * 100)) : 8;
+                return (
+                  <button
+                    key={`bar-${d.clave}`}
+                    type="button"
+                    onClick={() => setDiaSeleccionadoClave(d.clave)}
+                    className="flex flex-1 flex-col items-center gap-1.5 cursor-pointer"
+                  >
+                    <span className="sem-tabular text-[11px] font-semibold text-ink">
+                      {d.cantidad}
+                    </span>
+                    <div className="flex h-24 w-full items-end justify-center rounded-md bg-paper px-1 py-1">
+                      <div
+                        className={`w-full max-w-[22px] rounded-sm transition-all ${
+                          d.esHoy
+                            ? 'bg-[#A52D23]'
+                            : d.cantidad > 0
+                              ? 'bg-[#45624A]'
+                              : 'bg-line'
+                        }`}
+                        style={{ height: `${alturaPct}%` }}
+                      />
+                    </div>
+                    <span
+                      className={`text-[10px] font-semibold ${
+                        d.esHoy ? 'text-[#A52D23]' : 'text-muted'
+                      }`}
+                    >
+                      {esEn ? d.letraEn : d.letraEs}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-[11px] text-muted">
+              {esEn
+                ? 'Click any bar to inspect that day in the mini calendar.'
+                : 'Toca una barra para ver el detalle de ese día en el mini calendario.'}
+            </p>
+          </TarjetaWashi>
+
+          {/* Chart 2: Pulso operativo de hoy (Donut SVG) */}
+          {(() => {
+            const enCamino = cola.filter((c) => c.status === 'claimed').length;
+            const enEspera = Math.max(0, cola.length - enCamino);
+            const enSala = presentes.length;
+            const sesionesHoy = citasHoy.length;
+            const totalActividad = Math.max(1, enSala + cola.length + sesionesHoy);
+            const r = 38;
+            const circ = 2 * Math.PI * r;
+            const lenSala = (enSala / totalActividad) * circ;
+            const lenCola = (cola.length / totalActividad) * circ;
+            const lenCitas = (sesionesHoy / totalActividad) * circ;
+
+            return (
+              <TarjetaWashi className="lg:col-span-3 flex flex-col justify-between gap-4">
+                <div>
+                  <p className="meta-label text-accent">
+                    {esEn ? 'LIVE PULSE' : 'PULSO DE HOY'}
+                  </p>
+                  <h2 className="h2-editorial text-ink mt-0.5 text-xl">
+                    {esEn ? 'Floor & queue' : 'Actividad en vivo'}
+                  </h2>
+                </div>
+
+                <div className="flex items-center justify-center py-1">
+                  <div className="relative flex h-28 w-28 items-center justify-center">
+                    <svg viewBox="0 0 100 100" className="h-28 w-28 -rotate-90" aria-hidden="true">
+                      <circle cx="50" cy="50" r={r} fill="none" stroke="#DEDDD3" strokeWidth="10" />
+                      {enSala > 0 ? (
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r={r}
+                          fill="none"
+                          stroke="#45624A"
+                          strokeWidth="10"
+                          strokeDasharray={`${lenSala} ${circ}`}
+                          strokeDashoffset={0}
+                        />
+                      ) : null}
+                      {cola.length > 0 ? (
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r={r}
+                          fill="none"
+                          stroke="#A52D23"
+                          strokeWidth="10"
+                          strokeDasharray={`${lenCola} ${circ}`}
+                          strokeDashoffset={-lenSala}
+                        />
+                      ) : null}
+                      {sesionesHoy > 0 ? (
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r={r}
+                          fill="none"
+                          stroke="#252520"
+                          strokeWidth="10"
+                          strokeDasharray={`${lenCitas} ${circ}`}
+                          strokeDashoffset={-(lenSala + lenCola)}
+                        />
+                      ) : null}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                      <span className="sem-serif text-xl font-bold text-ink">
+                        {enSala + cola.length + sesionesHoy}
+                      </span>
+                      <span className="text-[10px] uppercase tracking-wider text-muted">
+                        {esEn ? 'active' : 'activos'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-muted">
+                      <span className="h-2.5 w-2.5 rounded-xs bg-[#45624A]" />
+                      {esEn ? 'On floor (QR)' : 'En sala (QR)'}
+                    </span>
+                    <span className="sem-tabular font-semibold text-ink">{enSala}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-muted">
+                      <span className="h-2.5 w-2.5 rounded-xs bg-[#A52D23]" />
+                      {esEn ? 'FIFO Queue' : 'Cola FIFO'} ({enEspera}/{enCamino})
+                    </span>
+                    <span className="sem-tabular font-semibold text-ink">{cola.length}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-muted">
+                      <span className="h-2.5 w-2.5 rounded-xs bg-[#252520]" />
+                      {esEn ? 'Today sessions' : 'Citas hoy'}
+                    </span>
+                    <span className="sem-tabular font-semibold text-ink">{sesionesHoy}</span>
+                  </div>
+                </div>
+              </TarjetaWashi>
+            );
+          })()}
+        </section>
+
         {/* Cola en Vivo FIFO */}
         <section className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">

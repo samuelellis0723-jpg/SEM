@@ -1493,17 +1493,25 @@ function createExtendedOpsService() {
     return rows[0];
   }
 
-  async function updateSuperAdminTenantAiQuota({ idOrSlug, dailyLimit }) {
+  async function updateSuperAdminTenantAiQuota({ idOrSlug, dailyLimit, monthlyTokenLimit }) {
     const tenant = await getSuperAdminTenantById(idOrSlug);
     const pool = getPool();
+    const patch = {};
+    if (dailyLimit !== undefined) patch.aiDailyLimit = Number(dailyLimit);
+    if (monthlyTokenLimit !== undefined) patch.aiMonthlyTokenLimit = Number(monthlyTokenLimit);
     const { rows } = await pool.query(
       `UPDATE public.tenants
-          SET brand_tokens_json = jsonb_set(COALESCE(brand_tokens_json, '{}'::jsonb), '{aiDailyLimit}', to_jsonb($2::int), true)
+          SET brand_tokens_json = COALESCE(brand_tokens_json, '{}'::jsonb) || $2::jsonb
         WHERE id = $1
         RETURNING id, slug, brand_tokens_json`,
-      [tenant.id, dailyLimit]
+      [tenant.id, JSON.stringify(patch)]
     );
-    return { tenantId: rows[0].id, aiDailyLimit: dailyLimit };
+    const updatedTokens = rows[0]?.brand_tokens_json || {};
+    return {
+      tenantId: rows[0].id,
+      aiDailyLimit: Number(updatedTokens.aiDailyLimit ?? 100),
+      monthlyTokenLimit: Number(updatedTokens.aiMonthlyTokenLimit ?? 500000),
+    };
   }
 
   return {

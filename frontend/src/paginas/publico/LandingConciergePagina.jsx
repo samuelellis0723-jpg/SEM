@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
 import { BotonDescargarAppPwa } from '../../componentes/ui/BotonDescargarAppPwa.jsx';
 import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
@@ -28,6 +28,17 @@ export function LandingConciergePagina() {
   const [enviando, setEnviando] = useState(false);
   const [errorForm, setErrorForm] = useState(null);
   const [solicitudCreada, setSolicitudCreada] = useState(null);
+
+  const esPwaInstalada =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.matchMedia?.('(display-mode: fullscreen)')?.matches ||
+      window.matchMedia?.('(display-mode: minimal-ui)')?.matches ||
+      window.navigator?.standalone === true);
+
+  if (esPwaInstalada) {
+    return <Navigate to="/login" replace />;
+  }
 
   function actualizarCampo(campo, valor) {
     setFormulario((prev) => ({ ...prev, [campo]: valor }));

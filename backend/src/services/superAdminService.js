@@ -102,24 +102,30 @@ function createSuperAdminService({
       tokens['--accent-brand'] ||
       (theme.brand_theme_mode === 'dark' ? '#F2F0EA' : '#252520');
 
+    const customLogo =
+      theme.logoStoragePath && !String(theme.logoStoragePath).includes('sem-icon.svg')
+        ? theme.logoStoragePath
+        : null;
+
     return {
       name: `${theme.name} — SEM`,
       short_name: theme.name.slice(0, 24),
-      start_url: `/g/${theme.slug}`,
-      scope: `/g/${theme.slug}`,
+      start_url: '/login',
+      scope: '/',
       display: 'standalone',
       orientation: 'portrait',
       background_color: backgroundColor,
       theme_color: themeColor,
-      icons: theme.logoStoragePath
+      icons: customLogo
         ? [
-            { src: theme.logoStoragePath, sizes: '192x192', type: 'image/png' },
-            { src: theme.logoStoragePath, sizes: '512x512', type: 'image/png' },
+            { src: customLogo, sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: customLogo, sizes: '512x512', type: 'image/png', purpose: 'any' },
           ]
         : [
-            { src: '/icons/sem-icon-192.png', sizes: '192x192', type: 'image/png' },
-            { src: '/icons/sem-icon-512.png', sizes: '512x512', type: 'image/png' },
-            { src: '/icons/sem-icon.svg', sizes: 'any', type: 'image/svg+xml' },
+            { src: '/icons/sem-icon-192.png?v=20261216', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/icons/sem-icon-192.png?v=20261216', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+            { src: '/icons/sem-icon-512.png?v=20261216', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: '/icons/sem-icon-512.png?v=20261216', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
     };
   }
@@ -340,6 +346,12 @@ function createSuperAdminService({
     const rows = await repo.listTenantsWithAiUsage(superAdminCtx(auth), { status, tenantType });
     return rows.map((row) => {
       const totalRequests = Number(row.ai_total_requests ?? row.aiUsage?.totalRequests ?? 0);
+      const inputTokens = Number(row.ai_input_tokens ?? row.aiUsage?.inputTokens ?? 0);
+      const outputTokens = Number(row.ai_output_tokens ?? row.aiUsage?.outputTokens ?? 0);
+      const totalTokens = inputTokens + outputTokens;
+      const brandTokensJson = row.brand_tokens_json || row.brandTokens || null;
+      const monthlyRequestLimit = Number(brandTokensJson?.aiDailyLimit ?? 100);
+      const monthlyTokenLimit = Number(brandTokensJson?.aiMonthlyTokenLimit ?? 500000);
       const branchesCount = Number(row.branches_count ?? row.branchesCount ?? row.branch_quota ?? 1);
       const trainersCount = Number(row.trainers_count ?? row.trainersCount ?? 0);
       const clientsCount = Number(row.clients_count ?? row.clientsCount ?? 0);
@@ -358,19 +370,22 @@ function createSuperAdminService({
         trainersCount,
         clientsCount,
         isFlagship,
-        customBrandEnabled: !isFlagship && Boolean(row.brand_tokens_json),
-        brandTokens: row.brand_tokens_json || row.brandTokens || null,
+        customBrandEnabled: !isFlagship && Boolean(brandTokensJson),
+        brandTokens: brandTokensJson,
         wcagContrastRatio: Number(row.wcag_contrast_ratio ?? row.wcagContrastRatio ?? 4.5),
         brandThemeMode: row.brand_theme_mode || row.brandThemeMode || 'light',
         brandLocked: Boolean(row.brand_locked ?? true),
         aiQuota: {
           usedRequests: totalRequests,
-          monthlyRequestLimit: 100,
+          monthlyRequestLimit,
+          usedTokens: totalTokens,
+          monthlyTokenLimit,
         },
         aiUsage: {
           totalRequests,
-          inputTokens: Number(row.ai_input_tokens ?? row.aiUsage?.inputTokens ?? 0),
-          outputTokens: Number(row.ai_output_tokens ?? row.aiUsage?.outputTokens ?? 0),
+          inputTokens,
+          outputTokens,
+          totalTokens,
           estimatedCostUsd: Number(row.ai_estimated_cost_usd ?? row.aiUsage?.estimatedCostUsd ?? 0),
           paymentsAiCostUsd: 0,
         },
