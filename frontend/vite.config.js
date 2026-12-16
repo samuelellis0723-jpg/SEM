@@ -85,6 +85,7 @@ export default defineConfig({
         type: 'module',
       },
       manifest: {
+        id: '/',
         name: 'SEM · Tu proceso, con propósito',
         short_name: 'SEM',
         description: 'Plataforma biomecánica inteligente y gestión operativa para entrenamiento.',
@@ -96,25 +97,25 @@ export default defineConfig({
         background_color: '#F5F3ED',
         icons: [
           {
-            src: '/icons/sem-icon-192.png?v=20261216',
+            src: '/icons/sem-icon-192.png?v=20261216-2',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icons/sem-icon-192.png?v=20261216',
+            src: '/icons/sem-icon-192.png?v=20261216-2',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'maskable',
           },
           {
-            src: '/icons/sem-icon-512.png?v=20261216',
+            src: '/icons/sem-icon-512.png?v=20261216-2',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icons/sem-icon-512.png?v=20261216',
+            src: '/icons/sem-icon-512.png?v=20261216-2',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
@@ -123,6 +124,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globIgnores: ['**/manifest.webmanifest'],
       },
     }),
   ],

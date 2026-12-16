@@ -233,20 +233,22 @@ describe('Fase 3 — Public Theme/Manifest PWA y Consola Super-Admin ("Nosotros"
     expect(manifestRes.status).toBe(200);
     expect(manifestRes.headers['content-type']).toContain('application/manifest+json');
     const manifest = JSON.parse(manifestRes.text);
-    expect(manifest.start_url).toBe('/g/atelier-fit');
+    expect(manifest.start_url).toBe('/g/atelier-fit/login');
+    expect(manifest.scope).toBe('/');
     expect(manifest.display).toBe('standalone');
     expect(manifest.background_color).toBe('#F5F3ED');
     expect(manifest.theme_color).toBe('#2C4A3E');
 
-    // QA LOW: cuando logo_storage_path es null, manifest incluye iconos fallback oficiales de SEM
+    // QA LOW: cuando logo_storage_path es null, manifest incluye iconos PNG oficiales de SEM actualizados
     tenantStore.get(IDS.tenantId).logo_storage_path = null;
     const fallbackManifestRes = await request(app).get('/g/atelier-fit/manifest.webmanifest');
     expect(fallbackManifestRes.status).toBe(200);
     const fallbackManifest = JSON.parse(fallbackManifestRes.text);
     expect(fallbackManifest.icons).toEqual([
-      { src: '/icons/sem-icon-192.png', sizes: '192x192', type: 'image/png' },
-      { src: '/icons/sem-icon-512.png', sizes: '512x512', type: 'image/png' },
-      { src: '/icons/sem-icon.svg', sizes: 'any', type: 'image/svg+xml' },
+      { src: '/icons/sem-icon-192.png?v=20261216-2', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/sem-icon-192.png?v=20261216-2', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+      { src: '/icons/sem-icon-512.png?v=20261216-2', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/sem-icon-512.png?v=20261216-2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ]);
   });
 

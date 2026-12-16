@@ -64,15 +64,15 @@ const RETARDO_AGRUPAR_RECARGA_MS = 150;
 function inicioSemanaIso(hoy = new Date()) {
   const lunes = new Date(hoy);
   lunes.setHours(0, 0, 0, 0);
-  lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
+  lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7) - 14);
   return lunes.toISOString();
 }
 
-function construirSemanaActual(hoy) {
+function construirSemanaPorOffset(hoy, offsetSemanas = 0) {
   const offsetLunes = (hoy.getDay() + 6) % 7;
   const lunes = new Date(hoy);
   lunes.setHours(0, 0, 0, 0);
-  lunes.setDate(hoy.getDate() - offsetLunes);
+  lunes.setDate(hoy.getDate() - offsetLunes + offsetSemanas * 7);
   const claveHoy = claveFechaLocal(hoy);
 
   return Array.from({ length: 7 }, (_, i) => {
@@ -84,6 +84,8 @@ function construirSemanaActual(hoy) {
       letraEs: LETRAS_SEMANA_ES[i],
       letraEn: LETRAS_SEMANA_EN[i],
       numero: fecha.getDate(),
+      mesIdx: fecha.getMonth(),
+      anio: fecha.getFullYear(),
       clave,
       esHoy: clave === claveHoy,
     };
@@ -246,8 +248,13 @@ export function EntrenadorHoyPagina() {
 
   const hoy = useMemo(() => new Date(), []);
   const claveHoy = useMemo(() => claveFechaLocal(hoy), [hoy]);
+  const [offsetSemana, setOffsetSemana] = useState(0);
   const [diaSeleccionadoClave, setDiaSeleccionadoClave] = useState(() => claveFechaLocal(new Date()));
-  const semanaActual = useMemo(() => construirSemanaActual(hoy), [hoy]);
+  const semanaActual = useMemo(() => construirSemanaPorOffset(hoy, 0), [hoy]);
+  const semanaMiniCalendario = useMemo(
+    () => construirSemanaPorOffset(hoy, offsetSemana),
+    [hoy, offsetSemana],
+  );
   const fechasConCitas = useMemo(() => {
     const set = new Set();
     for (const c of citas) {
@@ -266,11 +273,15 @@ export function EntrenadorHoyPagina() {
       const k = extraerClaveFechaCita(c);
       if (k) conteo.set(k, (conteo.get(k) || 0) + 1);
     }
-    return semanaActual.map((d) => ({
+    return semanaMiniCalendario.map((d) => ({
       ...d,
       cantidad: conteo.get(d.clave) || 0,
     }));
-  }, [citas, semanaActual]);
+  }, [citas, semanaMiniCalendario]);
+  const totalCitasSemanaVista = useMemo(
+    () => citasPorDiaSemana.reduce((acc, d) => acc + d.cantidad, 0),
+    [citasPorDiaSemana],
+  );
   const maxCitasSemana = useMemo(
     () => Math.max(1, ...citasPorDiaSemana.map((d) => d.cantidad)),
     [citasPorDiaSemana],
@@ -661,6 +672,72 @@ export function EntrenadorHoyPagina() {
             </button>
           </div>
 
+          {/* Mini Charts en Modo Piso PWA */}
+          <div className="grid grid-cols-2 gap-3 pt-4">
+            <div className="bg-surface border border-line rounded-2xl p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="meta-label text-accent">
+                  {esEn ? 'Weekly load' : 'Carga semanal'}
+                </span>
+                <span className="text-[11px] font-semibold text-ink">
+                  {totalCitasSemanaVista}
+                </span>
+              </div>
+              <div className="flex h-16 items-end justify-between gap-1">
+                {citasPorDiaSemana.map((d) => {
+                  const pct =
+                    d.cantidad > 0
+                      ? Math.max(22, Math.round((d.cantidad / maxCitasSemana) * 100))
+                      : 10;
+                  return (
+                    <div key={`pwa-bar-${d.clave}`} className="flex flex-1 flex-col items-center gap-1">
+                      <div className="flex h-12 w-full items-end justify-center rounded-xs bg-paper px-0.5 py-0.5">
+                        <div
+                          className={`w-full rounded-xs ${
+                            d.esHoy ? 'bg-[#A52D23]' : d.cantidad > 0 ? 'bg-[#45624A]' : 'bg-line'
+                          }`}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[9px] font-semibold text-muted">
+                        {esEn ? d.letraEn : d.letraEs}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-surface border border-line rounded-2xl p-3.5 flex flex-col justify-between">
+              <span className="meta-label text-accent">
+                {esEn ? 'Live pulse' : 'Pulso hoy'}
+              </span>
+              <div className="space-y-1.5 text-[11px] pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-muted">
+                    <span className="h-2 w-2 rounded-full bg-[#45624A]" />
+                    {esEn ? 'Floor QR' : 'En sala'}
+                  </span>
+                  <span className="font-bold text-ink">{presentes.length}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-muted">
+                    <span className="h-2 w-2 rounded-full bg-[#A52D23]" />
+                    {esEn ? 'Alerts' : 'Cola FIFO'}
+                  </span>
+                  <span className="font-bold text-ink">{cola.length}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-muted">
+                    <span className="h-2 w-2 rounded-full bg-[#252520]" />
+                    {esEn ? 'Sessions' : 'Citas hoy'}
+                  </span>
+                  <span className="font-bold text-ink">{citasHoy.length}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
           {/* Sección Entrenando */}
           <div className="space-y-2 pt-4">
             <div className="flex items-center justify-between gap-2">
@@ -949,25 +1026,67 @@ export function EntrenadorHoyPagina() {
           <TarjetaWashi className="lg:col-span-5 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <svg
-                    className="h-4 w-4 text-[#A52D23] shrink-0"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <rect x="3" y="4" width="18" height="17" rx="2" />
-                    <path d="M16 2v4M8 2v4M3 10h18" />
-                  </svg>
-                  <span className="meta-label text-ink">
-                    {esEn ? 'This week · Schedule' : 'Esta semana · Agenda'}
-                  </span>
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl border border-line bg-paper leading-none">
+                    <span className="text-[9px] font-bold uppercase text-[#A52D23]">
+                      {(esEn ? DIAS_CORTOS_EN : DIAS_CORTOS_ES)[hoy.getDay()]}
+                    </span>
+                    <span className="sem-serif text-base font-bold text-ink">{hoy.getDate()}</span>
+                  </div>
+                  <div>
+                    <span className="meta-label block text-ink">
+                      {esEn ? 'This week · Schedule' : 'Esta semana · Agenda'}
+                    </span>
+                    <span className="text-xs font-semibold text-[#45624A]">
+                      {
+                        (esEn ? MESES_CORTOS_EN : MESES_CORTOS_ES)[
+                          semanaMiniCalendario[0]?.mesIdx ?? hoy.getMonth()
+                        ]
+                      }{' '}
+                      {semanaMiniCalendario[0]?.anio ?? hoy.getFullYear()}
+                    </span>
+                  </div>
                 </div>
-                <span className="text-xs font-semibold text-[#45624A]">
-                  {(esEn ? MESES_CORTOS_EN : MESES_CORTOS_ES)[hoy.getMonth()]} {hoy.getFullYear()}
-                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label={esEn ? 'Previous week' : 'Semana anterior'}
+                    onClick={() => {
+                      const nuevoOffset = offsetSemana - 1;
+                      setOffsetSemana(nuevoOffset);
+                      const sem = construirSemanaPorOffset(hoy, nuevoOffset);
+                      if (sem[0]) setDiaSeleccionadoClave(sem[0].clave);
+                    }}
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-line bg-paper text-xs font-bold text-ink hover:border-ink"
+                  >
+                    ‹
+                  </button>
+                  {offsetSemana !== 0 || diaSeleccionadoClave !== claveHoy ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOffsetSemana(0);
+                        setDiaSeleccionadoClave(claveHoy);
+                      }}
+                      className="cursor-pointer rounded-lg border border-line bg-paper px-2 py-1 text-[10px] font-semibold text-[#A52D23] hover:border-ink"
+                    >
+                      {esEn ? 'Today' : 'Hoy'}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-label={esEn ? 'Next week' : 'Semana siguiente'}
+                    onClick={() => {
+                      const nuevoOffset = offsetSemana + 1;
+                      setOffsetSemana(nuevoOffset);
+                      const sem = construirSemanaPorOffset(hoy, nuevoOffset);
+                      if (sem[0]) setDiaSeleccionadoClave(sem[0].clave);
+                    }}
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-line bg-paper text-xs font-bold text-ink hover:border-ink"
+                  >
+                    ›
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-7 gap-1.5 text-center">
@@ -978,6 +1097,8 @@ export function EntrenadorHoyPagina() {
                     <button
                       key={d.clave}
                       type="button"
+                      aria-pressed={seleccionado}
+                      aria-label={`${esEn ? d.letraEn : d.letraEs} ${d.numero}`}
                       onClick={() => setDiaSeleccionadoClave(d.clave)}
                       className="group flex flex-col items-center gap-1 cursor-pointer"
                     >
@@ -994,13 +1115,15 @@ export function EntrenadorHoyPagina() {
                       </span>
                       <span
                         className={`flex h-9 w-9 items-center justify-center rounded-full text-xs transition-all ${
-                          d.esHoy
+                          d.esHoy && seleccionado
                             ? 'border-2 border-[#A52D23] bg-[#A52D23] font-bold text-[#FAF9F5]'
-                            : seleccionado
-                              ? 'border-2 border-ink bg-ink font-bold text-surface'
-                              : tieneCita
-                                ? 'border border-[#45624A]/60 bg-[#45624A]/10 font-semibold text-[#45624A] group-hover:border-[#45624A]'
-                                : 'border border-line bg-paper font-semibold text-ink group-hover:border-ink/40'
+                            : d.esHoy
+                              ? 'border-2 border-[#A52D23] bg-paper font-bold text-[#A52D23]'
+                              : seleccionado
+                                ? 'border-2 border-ink bg-ink font-bold text-surface'
+                                : tieneCita
+                                  ? 'border border-[#45624A]/60 bg-[#45624A]/10 font-semibold text-[#45624A] group-hover:border-[#45624A]'
+                                  : 'border border-line bg-paper font-semibold text-ink group-hover:border-ink/40'
                         }`}
                       >
                         {d.numero}
@@ -1062,7 +1185,7 @@ export function EntrenadorHoyPagina() {
 
             <div className="flex items-center justify-between pt-1 text-xs">
               <span className="text-muted">
-                {citas.length} {esEn ? 'total this week' : 'citas esta semana'}
+                {totalCitasSemanaVista} {esEn ? 'total this week' : 'citas esta semana'}
               </span>
               <Link
                 to={`${base}/agenda`}

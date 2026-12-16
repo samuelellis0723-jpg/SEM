@@ -13,7 +13,7 @@ export const TEMA_OFICIAL_SEM = Object.freeze({
   tenantId: 'sem-official',
   slug: null,
   name: 'SEM',
-  logoUrl: '/icons/sem-icon.svg',
+  logoUrl: '/icons/sem-icon-512.png?v=20261216-2',
   poweredBySem: true,
   esOficialSem: true,
   mode: 'light',
@@ -101,7 +101,10 @@ export function TemaTenantProveedor({ children, temaInicial = TEMA_OFICIAL_SEM }
       tenantId: nuevoTema.tenantId || null,
       slug: nuevoTema.slug || null,
       name: nuevoTema.name || 'SEM',
-      logoUrl: nuevoTema.logoUrl || '/icons/sem-icon.svg',
+      logoUrl:
+        nuevoTema.logoUrl && !String(nuevoTema.logoUrl).includes('sem-icon.svg')
+          ? nuevoTema.logoUrl
+          : '/icons/sem-icon-512.png?v=20261216-2',
       poweredBySem: true,
       esOficialSem: !nuevoTema.slug || nuevoTema.slug === 'sem-flagship',
       mode: modo,

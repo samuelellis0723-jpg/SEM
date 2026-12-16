@@ -878,4 +878,52 @@ describe('Fase 4 — Suites A (IA-01..05) y B (PRIV-01..05): Privacidad, Expedie
     expect(serialized).not.toContain('measurements_cm');
     expect(serialized).not.toContain('derived_lever_tags');
   });
+
+  test('Bloquea solicitudes IA con 429 CUOTA_IA_EXCEDIDA al alcanzar el consumo máximo de tokens por tenant o por sede', async () => {
+    const quotaState = {
+      aiDailyLimit: 100,
+      monthlyTokenLimit: 50000,
+      usedMonthlyTokens: 50000,
+      branchTokenLimit: null,
+      usedBranchMonthlyTokens: 0,
+    };
+    const tokenCapService = createRoutineService({
+      repo: {
+        async getTenantAiQuotaSummary() {
+          return quotaState;
+        },
+        async countDailyAiUsage() {
+          return 1;
+        },
+        async logAiUsage(_ctx, entry) {
+          return entry;
+        },
+      },
+    });
+
+    await expect(
+      tokenCapService.assertAiDailyQuota(
+        { tenantId: IDS.tenantId, userId: IDS.trainerOwner, role: 'trainer' },
+        { feature: 'copilot_chat' }
+      )
+    ).rejects.toMatchObject({
+      statusCode: 429,
+      codigo: ERROR_CODES.CUOTA_IA_EXCEDIDA,
+    });
+
+    // También bloquea si la sede individual alcanzó su propio tope aunque el tenant tenga saldo
+    quotaState.usedMonthlyTokens = 10000;
+    quotaState.branchTokenLimit = 15000;
+    quotaState.usedBranchMonthlyTokens = 15000;
+
+    await expect(
+      tokenCapService.assertAiDailyQuota(
+        { tenantId: IDS.tenantId, branchId: 'branch-norte', userId: IDS.trainerOwner, role: 'trainer' },
+        { feature: 'copilot_chat' }
+      )
+    ).rejects.toMatchObject({
+      statusCode: 429,
+      codigo: ERROR_CODES.CUOTA_IA_EXCEDIDA,
+    });
+  });
 });

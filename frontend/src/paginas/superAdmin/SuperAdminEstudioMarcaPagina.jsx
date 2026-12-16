@@ -140,7 +140,6 @@ export function SuperAdminEstudioMarcaPagina() {
         primaryHex: hexValido,
         themeMode: mode,
         autoAdjust: false,
-        logoStoragePath: '/icons/sem-icon.svg',
       });
       const urlActivacion =
         respuesta?.dato?.activationUrl ||

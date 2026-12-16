@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -155,7 +155,17 @@ describe('SEM Frontend — Consola Super-Admin ("Nosotros")', () => {
 
   test('Listado Maestro de Tenants destaca Gimnasio Oficial SEM #1 y Pagos: $0 / Sin IA, y Cola de Animaciones aprueba solicitudes', async () => {
     const user = userEvent.setup();
-    global.fetch.mockImplementation((url, opciones) => {
+    global.fetch.mockImplementation((url, opciones = {}) => {
+      if (String(url).includes('/ai-quota') && opciones.method === 'PATCH') {
+        const body = JSON.parse(opciones.body || '{}');
+        return crearRespuestaJson({
+          dato: {
+            tenantId: 'gym-multi',
+            branchId: body.branchId || null,
+            monthlyTokenLimit: body.monthlyTokenLimit,
+          },
+        });
+      }
       if (String(url).includes('/api/v1/super-admin/tenants')) {
         return crearRespuestaJson({
           datos: [
@@ -168,7 +178,21 @@ describe('SEM Frontend — Consola Super-Admin ("Nosotros")', () => {
               branchesCount: 1,
               trainersCount: 6,
               clientsCount: 240,
-              aiQuota: { usedRequests: 42, monthlyRequestLimit: 500 },
+              aiUsage: { inputTokens: 12000, outputTokens: 8000, totalTokens: 20000, totalRequests: 42, estimatedCostUsd: 0.045 },
+              aiQuota: { usedRequests: 42, monthlyRequestLimit: 500, usedTokens: 20000, monthlyTokenLimit: 500000 },
+            },
+            {
+              id: 'gym-multi',
+              slug: 'kinetix',
+              name: 'Kinetix Multi-Sede',
+              status: 'active',
+              branchesCount: 2,
+              branches: [
+                { id: 'br-norte', name: 'Sede Norte', inputTokens: 30000, outputTokens: 15000, totalTokens: 45000, monthlyTokenLimit: 250000 },
+                { id: 'br-sur', name: 'Sede Sur', inputTokens: 10000, outputTokens: 5000, totalTokens: 15000, monthlyTokenLimit: 250000 },
+              ],
+              aiUsage: { inputTokens: 40000, outputTokens: 20000, totalTokens: 60000, totalRequests: 95, estimatedCostUsd: 0.12 },
+              aiQuota: { usedRequests: 95, monthlyRequestLimit: 200, usedTokens: 60000, monthlyTokenLimit: 500000, branchTokenLimits: {} },
             },
           ],
         });
@@ -200,9 +224,27 @@ describe('SEM Frontend — Consola Super-Admin ("Nosotros")', () => {
       </I18nProveedor>,
     );
 
-    expect(await screen.findByText(/Gimnasio Oficial SEM #1/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /Gimnasio Oficial SEM #1/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Consumo de tokens de todas las sedes/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Kinetix Multi-Sede · Sede Norte/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Tenant Insignia Real — Aislado de Super-Admin/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Pagos: \$0 \/ Sin IA/i).length).toBeGreaterThan(0);
+
+    // Configurar consumo máximo de tokens para la sede seleccionada (Sede Norte tiene mayor consumo y queda seleccionada por defecto)
+    const inputLimite = screen.getByLabelText(/Consumo máximo de tokens/i);
+    fireEvent.change(inputLimite, { target: { value: '300000' } });
+    await user.click(screen.getByRole('button', { name: /Guardar límite/i }));
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/super-admin/tenants/gym-multi/ai-quota'),
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ monthlyTokenLimit: 300000, branchId: 'br-norte' }),
+        }),
+      );
+    });
 
     render(
       <I18nProveedor idiomaInicial="es">

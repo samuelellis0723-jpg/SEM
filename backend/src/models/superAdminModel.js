@@ -134,7 +134,18 @@ function createPgSuperAdminRepository() {
       return withTenantTransaction(ctx, async (client) => {
         const { rows } = await client.query(
           `UPDATE public.tenants
-              SET brand_tokens_json = $2::jsonb,
+              SET brand_tokens_json = (
+                    CASE
+                      WHEN brand_tokens_json IS NULL THEN '{}'::jsonb
+                      ELSE jsonb_strip_nulls(
+                        jsonb_build_object(
+                          'aiDailyLimit', brand_tokens_json->'aiDailyLimit',
+                          'aiMonthlyTokenLimit', brand_tokens_json->'aiMonthlyTokenLimit',
+                          'aiBranchTokenLimits', brand_tokens_json->'aiBranchTokenLimits'
+                        )
+                      )
+                    END
+                  ) || $2::jsonb,
                   svg_color_matrix = $3,
                   wcag_contrast_ratio = $4,
                   brand_theme_mode = $5,
@@ -249,6 +260,7 @@ function createPgSuperAdminRepository() {
                   t.client_quota, t.branch_quota, t.brand_tokens_json, t.wcag_contrast_ratio,
                   t.brand_theme_mode, t.brand_locked, t.created_at,
                   COALESCE(br.cnt, 0)::int AS branches_count,
+                  COALESCE(br_list.branches_json, '[]'::jsonb) AS branches_json,
                   COALESCE(tr.cnt, 0)::int AS trainers_count,
                   COALESCE(cl.cnt, 0)::int AS clients_count,
                   COALESCE(ai.total_requests, 0)::int AS ai_total_requests,
@@ -262,6 +274,47 @@ function createPgSuperAdminRepository() {
                 WHERE deleted_at IS NULL
                 GROUP BY tenant_id
              ) br ON br.tenant_id = t.id
+             LEFT JOIN LATERAL (
+               SELECT jsonb_agg(
+                        jsonb_build_object(
+                          'id', b.id,
+                          'name', b.name,
+                          'code', b.code,
+                          'isPrimary', b.is_primary,
+                          'isActive', b.is_active,
+                          'totalRequests', COALESCE(bai.total_requests, 0),
+                          'inputTokens', COALESCE(bai.input_tokens, 0),
+                          'outputTokens', COALESCE(bai.output_tokens, 0),
+                          'estimatedCostUsd', COALESCE(bai.cost_usd, 0)
+                        )
+                        ORDER BY b.is_primary DESC, b.created_at ASC
+                      ) AS branches_json
+                 FROM public.branches b
+                 LEFT JOIN (
+                   SELECT COALESCE(
+                            tm.active_branch_id,
+                            tm.default_branch_id,
+                            (
+                              SELECT bp.id
+                                FROM public.branches bp
+                               WHERE bp.tenant_id = l.tenant_id
+                                 AND bp.deleted_at IS NULL
+                               ORDER BY bp.is_primary DESC, bp.created_at ASC
+                               LIMIT 1
+                            )
+                          ) AS resolved_branch_id,
+                          COUNT(*)::int AS total_requests,
+                          COALESCE(SUM(l.input_tokens), 0)::bigint AS input_tokens,
+                          COALESCE(SUM(l.output_tokens), 0)::bigint AS output_tokens,
+                          COALESCE(SUM(l.estimated_cost_usd), 0)::numeric(10,6) AS cost_usd
+                     FROM public.ai_usage_logs l
+                     LEFT JOIN public.tenant_memberships tm
+                       ON tm.tenant_id = l.tenant_id AND tm.user_id = l.user_id
+                    WHERE l.tenant_id = t.id
+                    GROUP BY 1
+                 ) bai ON bai.resolved_branch_id = b.id
+                WHERE b.tenant_id = t.id AND b.deleted_at IS NULL
+             ) br_list ON true
              LEFT JOIN (
                SELECT tenant_id, COUNT(*) AS cnt
                  FROM public.tenant_memberships

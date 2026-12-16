@@ -9,6 +9,7 @@ import { SelectorMoneda } from '../../componentes/ui/SelectorMoneda.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { enviarSolicitudConcierge } from '../../servicios/tenantServicio.js';
+import { esEjecucionPwa } from '../../utilidades/modoPwa.js';
 
 const FORMULARIO_INICIAL = {
   applicantType: 'gym',
@@ -29,14 +30,7 @@ export function LandingConciergePagina() {
   const [errorForm, setErrorForm] = useState(null);
   const [solicitudCreada, setSolicitudCreada] = useState(null);
 
-  const esPwaInstalada =
-    typeof window !== 'undefined' &&
-    (window.matchMedia?.('(display-mode: standalone)')?.matches ||
-      window.matchMedia?.('(display-mode: fullscreen)')?.matches ||
-      window.matchMedia?.('(display-mode: minimal-ui)')?.matches ||
-      window.navigator?.standalone === true);
-
-  if (esPwaInstalada) {
+  if (esEjecucionPwa()) {
     return <Navigate to="/login" replace />;
   }
 

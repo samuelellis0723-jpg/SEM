@@ -1,11 +1,25 @@
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
-import { CacheFirst } from 'workbox-strategies';
+import { CacheFirst, NetworkFirst } from 'workbox-strategies';
 import { filtrarUrlsPrecargaSeguras } from './servicios/swUrlValidador.js';
 
 const CACHE_ANIMACIONES = 'sem-animaciones-v1';
+const CACHE_PWA_IDENTIDAD = 'sem-pwa-identidad-v2';
 
 cleanupOutdatedCaches();
+
+registerRoute(
+  ({ url }) =>
+    url.pathname.endsWith('/manifest.webmanifest') ||
+    url.pathname === '/manifest.webmanifest' ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname === '/favicon.ico',
+  new NetworkFirst({
+    cacheName: CACHE_PWA_IDENTIDAD,
+    networkTimeoutSeconds: 4,
+  }),
+);
+
 precacheAndRoute(self.__WB_MANIFEST);
 
 self.addEventListener('activate', (event) => {
@@ -78,8 +92,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(datos.title, {
       body: datos.body,
-      icon: '/icons/sem-icon-192.png',
-      badge: '/icons/sem-icon-192.png',
+      icon: '/icons/sem-icon-192.png?v=20261216-2',
+      badge: '/icons/sem-icon-192.png?v=20261216-2',
       vibrate: [120, 60, 120],
       data: { url: datos.url },
     }),

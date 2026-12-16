@@ -121,6 +121,20 @@ export function BotonDescargarAppPwa({
         }
       >
         <div className="space-y-4">
+          <div className="flex items-center gap-3 rounded-2xl border border-line bg-paper p-3.5">
+            <img
+              src="/icons/sem-icon-512.png?v=20261216-2"
+              alt={`Icono ${nombreApp}`}
+              className="h-14 w-14 shrink-0 rounded-2xl border border-line bg-surface object-cover shadow-xs"
+            />
+            <div className="min-w-0">
+              <p className="sem-serif text-base font-semibold text-ink">{nombreApp}</p>
+              <p className="text-xs text-muted">
+                Aplicación oficial SEM · Acceso directo sin landing
+              </p>
+            </div>
+          </div>
+
           {puedeInstalarNativo ? (
             <div className="rounded-2xl border border-olive/40 bg-olive/10 p-4 text-center">
               <p className="text-xs font-medium text-ink">

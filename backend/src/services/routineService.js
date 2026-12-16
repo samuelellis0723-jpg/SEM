@@ -253,15 +253,18 @@ function createRoutineService({
     return `${tenantId}:${day}`;
   }
 
-  async function resolveTenantDailyLimit(ctx, dailyLimitOverride) {
-    if (typeof dailyLimitOverride === 'number' && dailyLimitOverride > 0) {
-      return dailyLimitOverride;
+  async function resolveTenantDailyLimit(ctx, dailyLimitOverride, quotaSummary = null) {
+    if (quotaSummary && typeof quotaSummary.aiDailyLimit === 'number' && quotaSummary.aiDailyLimit > 0) {
+      return quotaSummary.aiDailyLimit;
     }
     if (typeof repo.findTenantAiDailyLimit === 'function') {
       const dbLimit = await repo.findTenantAiDailyLimit(ctx);
       if (typeof dbLimit === 'number' && dbLimit > 0) {
         return dbLimit;
       }
+    }
+    if (typeof dailyLimitOverride === 'number' && dailyLimitOverride > 0) {
+      return dailyLimitOverride;
     }
     return Number(config?.AI_DAILY_TENANT_LIMIT ?? env.AI_DAILY_TENANT_LIMIT ?? 50);
   }
@@ -271,7 +274,60 @@ function createRoutineService({
       return;
     }
     const ctx = getTenantDbContext(auth);
-    const limit = await resolveTenantDailyLimit(ctx, dailyLimitOverride);
+    const quotaSummary =
+      typeof repo.getTenantAiQuotaSummary === 'function'
+        ? await repo.getTenantAiQuotaSummary(ctx)
+        : null;
+
+    if (quotaSummary) {
+      if (
+        typeof quotaSummary.branchTokenLimit === 'number' &&
+        quotaSummary.usedBranchMonthlyTokens >= quotaSummary.branchTokenLimit
+      ) {
+        if (feature && typeof repo.logAiUsage === 'function') {
+          await repo.logAiUsage(ctx, {
+            feature,
+            provider: 'mock',
+            model: 'quota_guard',
+            inputTokens: 0,
+            outputTokens: 0,
+            estimatedCostUsd: 0,
+            latencyMs: 0,
+            status: 'rate_limited',
+          });
+        }
+        throw new ErrorAplicacion({
+          statusCode: 429,
+          codigo: ERROR_CODES.CUOTA_IA_EXCEDIDA,
+          mensaje: `Consumo máximo de tokens de IA alcanzado en esta sede (${quotaSummary.usedBranchMonthlyTokens.toLocaleString()}/${quotaSummary.branchTokenLimit.toLocaleString()} tokens).`,
+        });
+      }
+
+      if (
+        typeof quotaSummary.monthlyTokenLimit === 'number' &&
+        quotaSummary.usedMonthlyTokens >= quotaSummary.monthlyTokenLimit
+      ) {
+        if (feature && typeof repo.logAiUsage === 'function') {
+          await repo.logAiUsage(ctx, {
+            feature,
+            provider: 'mock',
+            model: 'quota_guard',
+            inputTokens: 0,
+            outputTokens: 0,
+            estimatedCostUsd: 0,
+            latencyMs: 0,
+            status: 'rate_limited',
+          });
+        }
+        throw new ErrorAplicacion({
+          statusCode: 429,
+          codigo: ERROR_CODES.CUOTA_IA_EXCEDIDA,
+          mensaje: `Consumo máximo de tokens de IA alcanzado (${quotaSummary.usedMonthlyTokens.toLocaleString()}/${quotaSummary.monthlyTokenLimit.toLocaleString()} tokens este mes).`,
+        });
+      }
+    }
+
+    const limit = await resolveTenantDailyLimit(ctx, dailyLimitOverride, quotaSummary);
     const used =
       typeof repo.countDailyAiUsage === 'function'
         ? await repo.countDailyAiUsage(ctx)

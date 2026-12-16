@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Boton } from '../../componentes/ui/Boton.jsx';
 import { LogoSem } from '../../componentes/ui/LogoSem.jsx';
 import { SelloHanko } from '../../componentes/ui/SelloHanko.jsx';
@@ -8,13 +8,16 @@ import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { resolverRutaInicialSesion, useSesion } from '../../contextos/SesionContexto.jsx';
 import { consumirAvisoSesionExpirada } from '../../servicios/apiCliente.js';
+import { esEjecucionPwa } from '../../utilidades/modoPwa.js';
 
 export function LoginPagina() {
   const { t, idioma } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { iniciarSesionCuenta, avisoSesion: avisoContexto, limpiarAvisoSesion } = useSesion();
+  const sesion = useSesion();
+  const { iniciarSesionCuenta, avisoSesion: avisoContexto, limpiarAvisoSesion } = sesion;
+  const esPwa = esEjecucionPwa();
 
   const [identifier, setIdentifier] = useState(() => searchParams.get('correo') || '');
   const [password, setPassword] = useState('');
@@ -29,6 +32,10 @@ export function LoginPagina() {
       setAvisoSesion(avisoContexto);
     }
   }, [avisoContexto, avisoSesion]);
+
+  if (esPwa && sesion?.estaAutenticado) {
+    return <Navigate to={resolverRutaInicialSesion(sesion)} replace />;
+  }
 
   async function manejarSubmit(evento) {
     evento.preventDefault();
@@ -58,9 +65,15 @@ export function LoginPagina() {
     <div className="flex min-h-[100dvh] flex-col bg-paper text-ink">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link to="/" aria-label={t('marca.nombre')} className="inline-flex items-center gap-3">
-            <LogoSem className="h-7 w-auto object-contain" />
-          </Link>
+          {esPwa ? (
+            <span aria-label={t('marca.nombre')} className="inline-flex items-center gap-3">
+              <LogoSem className="h-7 w-auto object-contain" />
+            </span>
+          ) : (
+            <Link to="/" aria-label={t('marca.nombre')} className="inline-flex items-center gap-3">
+              <LogoSem className="h-7 w-auto object-contain" />
+            </Link>
+          )}
           <SelectorIdioma />
         </div>
       </header>
@@ -172,9 +185,11 @@ export function LoginPagina() {
                   {idioma === 'en' ? 'Terms & Conditions' : 'Términos y Condiciones'}
                 </Link>
               </div>
-              <Link to="/" className="inline-block text-xs font-medium text-muted underline hover:text-ink">
-                {t('auth.login.volverLanding')}
-              </Link>
+              {!esPwa ? (
+                <Link to="/" className="inline-block text-xs font-medium text-muted underline hover:text-ink">
+                  {t('auth.login.volverLanding')}
+                </Link>
+              ) : null}
             </div>
           </TarjetaWashi>
         </div>

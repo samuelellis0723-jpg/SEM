@@ -1908,4 +1908,44 @@ describe('SEM Frontend — Entrenador Adaptativo (Modo Estudio / Piso, Notas �
     await user.click(screen.getByRole('button', { name: /Modo Piso PWA/i }));
     expect(window.sessionStorage.getItem('sem_modo_entrenador')).toBe('piso');
   });
+
+  test('EntrenadorHoyPagina en Modo Estudio muestra mini calendario semanal estilo PWA y charts de Citas por día y Actividad en vivo', async () => {
+    const hoyIso = new Date().toISOString();
+    global.fetch.mockImplementation((url) => {
+      const u = String(url);
+      if (u.includes('/api/v1/trainer/appointments')) {
+        return crearRespuestaJson({
+          datos: [
+            { id: 'cita-1', title: 'Evaluación Biomecánica', scheduledAt: hoyIso },
+          ],
+        });
+      }
+      if (u.includes('/api/v1/trainer/floor')) {
+        return crearRespuestaJson({
+          dato: { activeInFloor: [{ clientProfileId: 'cli-1', clientName: 'Marco Brenes' }] },
+        });
+      }
+      return crearRespuestaJson({ datos: [] });
+    });
+
+    const { container } = render(
+      <I18nProveedor idiomaInicial="es">
+        <OfflineProveedor>
+          <MemoryRouter initialEntries={['/entrenador/hoy']}>
+            <Routes>
+              <Route path="/entrenador" element={<EntrenadorLayout modoInicial="estudio" />}>
+                <Route path="hoy" element={<EntrenadorHoyPagina />} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </OfflineProveedor>
+      </I18nProveedor>,
+    );
+
+    expect(await screen.findByText(/Esta semana · Agenda/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Citas por día/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Actividad en vivo/i })).toBeInTheDocument();
+    expect(screen.getByText(/Evaluación Biomecánica/i)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });

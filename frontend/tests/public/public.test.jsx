@@ -310,4 +310,38 @@ describe('SEM Frontend — Vistas Públicas, VisorAnatomico y TemaTenantContexto
 
     expect(screen.getByLabelText(/Correo o usuario/i)).toHaveValue('samuel@sem.fit');
   });
+
+  test('Modo PWA instalada omite la landing en / y abre directamente el Login sin enlace de retorno a portada', async () => {
+    const matchMediaOriginal = window.matchMedia;
+    window.matchMedia = jest.fn().mockImplementation((query) => ({
+      matches: query.includes('display-mode: standalone'),
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+
+    try {
+      render(
+        <I18nProveedor idiomaInicial="es">
+          <SesionProveedor omitirRestauracion>
+            <MemoryRouter initialEntries={['/']}>
+              <Routes>
+                <Route path="/" element={<LandingConciergePagina />} />
+                <Route path="/login" element={<LoginPagina />} />
+              </Routes>
+            </MemoryRouter>
+          </SesionProveedor>
+        </I18nProveedor>,
+      );
+
+      expect(await screen.findByLabelText(/Correo o usuario/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Volver a la portada/i)).not.toBeInTheDocument();
+    } finally {
+      window.matchMedia = matchMediaOriginal;
+    }
+  });
 });

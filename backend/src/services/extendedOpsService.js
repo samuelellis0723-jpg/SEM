@@ -1493,12 +1493,29 @@ function createExtendedOpsService() {
     return rows[0];
   }
 
-  async function updateSuperAdminTenantAiQuota({ idOrSlug, dailyLimit, monthlyTokenLimit }) {
+  async function updateSuperAdminTenantAiQuota({ idOrSlug, dailyLimit, monthlyTokenLimit, branchId }) {
     const tenant = await getSuperAdminTenantById(idOrSlug);
     const pool = getPool();
+    const currentTokens =
+      tenant.brand_tokens_json && typeof tenant.brand_tokens_json === 'object'
+        ? tenant.brand_tokens_json
+        : {};
     const patch = {};
     if (dailyLimit !== undefined) patch.aiDailyLimit = Number(dailyLimit);
-    if (monthlyTokenLimit !== undefined) patch.aiMonthlyTokenLimit = Number(monthlyTokenLimit);
+    if (monthlyTokenLimit !== undefined) {
+      if (branchId && branchId !== tenant.id) {
+        const prevBranchLimits =
+          currentTokens.aiBranchTokenLimits && typeof currentTokens.aiBranchTokenLimits === 'object'
+            ? currentTokens.aiBranchTokenLimits
+            : {};
+        patch.aiBranchTokenLimits = {
+          ...prevBranchLimits,
+          [branchId]: Number(monthlyTokenLimit),
+        };
+      } else {
+        patch.aiMonthlyTokenLimit = Number(monthlyTokenLimit);
+      }
+    }
     const { rows } = await pool.query(
       `UPDATE public.tenants
           SET brand_tokens_json = COALESCE(brand_tokens_json, '{}'::jsonb) || $2::jsonb
@@ -1509,8 +1526,10 @@ function createExtendedOpsService() {
     const updatedTokens = rows[0]?.brand_tokens_json || {};
     return {
       tenantId: rows[0].id,
+      branchId: branchId || null,
       aiDailyLimit: Number(updatedTokens.aiDailyLimit ?? 100),
       monthlyTokenLimit: Number(updatedTokens.aiMonthlyTokenLimit ?? 500000),
+      branchTokenLimits: updatedTokens.aiBranchTokenLimits || {},
     };
   }
 

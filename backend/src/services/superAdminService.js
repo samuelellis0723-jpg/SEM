@@ -110,7 +110,7 @@ function createSuperAdminService({
     return {
       name: `${theme.name} — SEM`,
       short_name: theme.name.slice(0, 24),
-      start_url: '/login',
+      start_url: `/g/${theme.slug}/login`,
       scope: '/',
       display: 'standalone',
       orientation: 'portrait',
@@ -122,10 +122,10 @@ function createSuperAdminService({
             { src: customLogo, sizes: '512x512', type: 'image/png', purpose: 'any' },
           ]
         : [
-            { src: '/icons/sem-icon-192.png?v=20261216', sizes: '192x192', type: 'image/png', purpose: 'any' },
-            { src: '/icons/sem-icon-192.png?v=20261216', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
-            { src: '/icons/sem-icon-512.png?v=20261216', sizes: '512x512', type: 'image/png', purpose: 'any' },
-            { src: '/icons/sem-icon-512.png?v=20261216', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            { src: '/icons/sem-icon-192.png?v=20261216-2', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/icons/sem-icon-192.png?v=20261216-2', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+            { src: '/icons/sem-icon-512.png?v=20261216-2', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: '/icons/sem-icon-512.png?v=20261216-2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
     };
   }
@@ -352,7 +352,59 @@ function createSuperAdminService({
       const brandTokensJson = row.brand_tokens_json || row.brandTokens || null;
       const monthlyRequestLimit = Number(brandTokensJson?.aiDailyLimit ?? 100);
       const monthlyTokenLimit = Number(brandTokensJson?.aiMonthlyTokenLimit ?? 500000);
-      const branchesCount = Number(row.branches_count ?? row.branchesCount ?? row.branch_quota ?? 1);
+      const branchTokenLimits =
+        brandTokensJson?.aiBranchTokenLimits && typeof brandTokensJson.aiBranchTokenLimits === 'object'
+          ? brandTokensJson.aiBranchTokenLimits
+          : {};
+      const rawBranches = Array.isArray(row.branches_json)
+        ? row.branches_json
+        : Array.isArray(row.branches)
+          ? row.branches
+          : [];
+      const estimatedCostUsd = Number(
+        row.ai_estimated_cost_usd ?? row.aiUsage?.estimatedCostUsd ?? 0
+      );
+      const branches =
+        rawBranches.length > 0
+          ? rawBranches.map((b) => {
+              const bIn = Number(b.inputTokens ?? 0);
+              const bOut = Number(b.outputTokens ?? 0);
+              const bLimit = Number(branchTokenLimits[b.id] ?? monthlyTokenLimit);
+              return {
+                id: b.id,
+                name: b.name,
+                code: b.code || 'MAIN',
+                isPrimary: Boolean(b.isPrimary),
+                isActive: b.isActive !== false,
+                totalRequests: Number(b.totalRequests ?? 0),
+                inputTokens: bIn,
+                outputTokens: bOut,
+                totalTokens: bIn + bOut,
+                estimatedCostUsd: Number(b.estimatedCostUsd ?? 0),
+                monthlyTokenLimit: bLimit,
+                hasCustomLimit: branchTokenLimits[b.id] !== undefined,
+              };
+            })
+          : [
+              {
+                id: row.id,
+                name: 'Sede Principal',
+                code: 'MAIN',
+                isPrimary: true,
+                isActive: row.status === 'active',
+                totalRequests,
+                inputTokens,
+                outputTokens,
+                totalTokens,
+                estimatedCostUsd,
+                monthlyTokenLimit,
+                hasCustomLimit: false,
+                isSyntheticPrimary: true,
+              },
+            ];
+      const branchesCount = Number(
+        row.branches_count ?? row.branchesCount ?? (rawBranches.length || row.branch_quota || 1)
+      );
       const trainersCount = Number(row.trainers_count ?? row.trainersCount ?? 0);
       const clientsCount = Number(row.clients_count ?? row.clientsCount ?? 0);
       const isFlagship = Boolean(row.slug === 'sem-flagship' || row.isFlagship);
@@ -367,6 +419,7 @@ function createSuperAdminService({
         clientQuota: row.client_quota ?? row.clientQuota ?? null,
         branchQuota: row.branch_quota ?? row.branchQuota ?? 1,
         branchesCount,
+        branches,
         trainersCount,
         clientsCount,
         isFlagship,
@@ -380,13 +433,14 @@ function createSuperAdminService({
           monthlyRequestLimit,
           usedTokens: totalTokens,
           monthlyTokenLimit,
+          branchTokenLimits,
         },
         aiUsage: {
           totalRequests,
           inputTokens,
           outputTokens,
           totalTokens,
-          estimatedCostUsd: Number(row.ai_estimated_cost_usd ?? row.aiUsage?.estimatedCostUsd ?? 0),
+          estimatedCostUsd,
           paymentsAiCostUsd: 0,
         },
         paymentsAiCostUsd: 0,

@@ -510,6 +510,7 @@ function createSuperAdminRouter({ superAdminService, extendedOpsService = defaul
         .object({
           dailyLimit: z.coerce.number().int().min(1).max(100000).optional(),
           monthlyTokenLimit: z.coerce.number().int().min(1000).max(500_000_000).optional(),
+          branchId: z.string().trim().min(1).max(80).optional(),
         })
         .refine(
           (val) => val.dailyLimit !== undefined || val.monthlyTokenLimit !== undefined,
@@ -522,6 +523,7 @@ function createSuperAdminRouter({ superAdminService, extendedOpsService = defaul
           idOrSlug: req.params.id,
           dailyLimit: req.body.dailyLimit,
           monthlyTokenLimit: req.body.monthlyTokenLimit,
+          branchId: req.body.branchId,
         });
         res.status(200).json({ dato });
       } catch (err) {

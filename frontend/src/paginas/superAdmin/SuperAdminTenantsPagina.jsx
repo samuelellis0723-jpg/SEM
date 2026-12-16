@@ -37,6 +37,67 @@ function obtenerMetricasTokens(tenant) {
   return { inputTokens, outputTokens, totalTokens, limitTokens, pct, costUsd, requests };
 }
 
+function construirUnidadesSedes(tenants, modoVista = 'sedes') {
+  const items = [];
+  for (const tItem of tenants) {
+    const mTenant = obtenerMetricasTokens(tItem);
+    const branches = Array.isArray(tItem.branches) ? tItem.branches : [];
+    const tieneMultiSedeReal =
+      modoVista === 'sedes' &&
+      branches.length > 0 &&
+      !(branches.length === 1 && branches[0].isSyntheticPrimary);
+
+    if (tieneMultiSedeReal) {
+      for (const br of branches) {
+        const inputTokens = Number(br.inputTokens ?? 0);
+        const outputTokens = Number(br.outputTokens ?? 0);
+        const totalTokens = Number(br.totalTokens ?? inputTokens + outputTokens);
+        const limitTokens = Math.max(
+          1000,
+          Number(
+            tItem?.aiQuota?.branchTokenLimits?.[br.id] ??
+              br.monthlyTokenLimit ??
+              mTenant.limitTokens,
+          ),
+        );
+        const pct = Math.min(100, Math.round((totalTokens / limitTokens) * 100));
+        const etiqueta =
+          branches.length > 1 ? `${tItem.name} · ${br.name}` : `${tItem.name} (${br.name})`;
+        items.push({
+          key: `${tItem.id}::${br.id}`,
+          tenantId: tItem.id,
+          tenantName: tItem.name,
+          branchId: branches.length > 1 || br.id !== tItem.id ? br.id : null,
+          branchName: br.name,
+          name: etiqueta,
+          slug: tItem.slug,
+          status: tItem.status,
+          inputTokens,
+          outputTokens,
+          totalTokens,
+          limitTokens,
+          pct,
+          costUsd: Number(br.estimatedCostUsd ?? 0),
+          requests: Number(br.totalRequests ?? 0),
+        });
+      }
+    } else {
+      items.push({
+        key: tItem.id,
+        tenantId: tItem.id,
+        tenantName: tItem.name,
+        branchId: null,
+        branchName: null,
+        name: tItem.name,
+        slug: tItem.slug,
+        status: tItem.status,
+        ...mTenant,
+      });
+    }
+  }
+  return items;
+}
+
 function generarSlugPreview(texto) {
   return String(texto || '')
     .normalize('NFD')
@@ -86,6 +147,7 @@ export function SuperAdminTenantsPagina() {
   const [formTenant, setFormTenant] = useState(FORM_INICIAL);
   const [resultadoCreacion, setResultadoCreacion] = useState(null);
   const [copiadoCampo, setCopiadoCampo] = useState('');
+  const [modoVistaTokens, setModoVistaTokens] = useState('sedes');
   const [sedeSeleccionadaId, setSedeSeleccionadaId] = useState('');
   const [limiteInput, setLimiteInput] = useState('');
   const [guardandoLimite, setGuardandoLimite] = useState(false);
@@ -133,7 +195,7 @@ export function SuperAdminTenantsPagina() {
     let totalRequests = 0;
     let maxSedeTokens = 1;
 
-    const porSede = tenants.map((tItem) => {
+    for (const tItem of tenants) {
       const m = obtenerMetricasTokens(tItem);
       totalInput += m.inputTokens;
       totalOutput += m.outputTokens;
@@ -141,17 +203,14 @@ export function SuperAdminTenantsPagina() {
       totalLimit += m.limitTokens;
       totalCostUsd += m.costUsd;
       totalRequests += m.requests;
-      if (m.totalTokens > maxSedeTokens) maxSedeTokens = m.totalTokens;
-      return {
-        id: tItem.id,
-        name: tItem.name,
-        slug: tItem.slug,
-        status: tItem.status,
-        ...m,
-      };
-    });
+    }
 
-    porSede.sort((a, b) => b.totalTokens - a.totalTokens);
+    const unidades = construirUnidadesSedes(tenants, modoVistaTokens);
+    for (const u of unidades) {
+      if (u.totalTokens > maxSedeTokens) maxSedeTokens = u.totalTokens;
+    }
+    unidades.sort((a, b) => b.totalTokens - a.totalTokens);
+
     const pctGlobal = totalLimit > 0 ? Math.min(100, Math.round((totalTokens / totalLimit) * 100)) : 0;
 
     return {
@@ -163,27 +222,34 @@ export function SuperAdminTenantsPagina() {
       totalRequests,
       pctGlobal,
       maxSedeTokens,
-      porSede,
+      totalSedes: unidades.length,
+      porSede: unidades,
     };
-  }, [tenants]);
+  }, [tenants, modoVistaTokens]);
 
   const sedeActiva = useMemo(() => {
-    if (!tenants.length) return null;
-    const encontrada = tenants.find((item) => item.id === sedeSeleccionadaId);
-    return encontrada || tenants[0];
-  }, [tenants, sedeSeleccionadaId]);
+    const lista = resumenTokensGlobal.porSede;
+    if (!lista.length) return null;
+    const encontrada = lista.find(
+      (item) => item.key === sedeSeleccionadaId || item.tenantId === sedeSeleccionadaId,
+    );
+    return encontrada || lista[0];
+  }, [resumenTokensGlobal.porSede, sedeSeleccionadaId]);
+
+  const claveSedeActiva = sedeActiva?.key || '';
+  const limiteSedeActiva = sedeActiva?.limitTokens ?? 500000;
 
   useEffect(() => {
-    if (!sedeActiva) return;
-    if (!sedeSeleccionadaId) {
-      setSedeSeleccionadaId(sedeActiva.id);
-    }
-    const m = obtenerMetricasTokens(sedeActiva);
-    setLimiteInput(String(m.limitTokens));
-  }, [sedeActiva, sedeSeleccionadaId]);
+    if (!claveSedeActiva) return;
+    setSedeSeleccionadaId((prev) => (prev === claveSedeActiva ? prev : claveSedeActiva));
+    setLimiteInput(String(limiteSedeActiva));
+  }, [claveSedeActiva, limiteSedeActiva]);
 
-  async function guardarLimiteTokens(tenantObj, nuevoValorRaw) {
-    if (!tenantObj) return;
+  async function guardarLimiteTokens(objetivo, nuevoValorRaw, branchIdExplicito = null) {
+    if (!objetivo) return;
+    const tenantIdDestino = objetivo.tenantId || objetivo.id;
+    const branchIdDestino = branchIdExplicito ?? objetivo.branchId ?? null;
+    const nombreDestino = objetivo.name || objetivo.tenantName || 'Sede';
     const valorNumerico = Math.round(Number(nuevoValorRaw));
     if (!Number.isFinite(valorNumerico) || valorNumerico < 1000) {
       setAvisoTenant(
@@ -196,23 +262,47 @@ export function SuperAdminTenantsPagina() {
     setGuardandoLimite(true);
     setAvisoTenant('');
     try {
-      await actualizarCuotaIaTenant(tenantObj.id, { monthlyTokenLimit: valorNumerico });
+      const payload = branchIdDestino
+        ? { monthlyTokenLimit: valorNumerico, branchId: branchIdDestino }
+        : { monthlyTokenLimit: valorNumerico };
+      await actualizarCuotaIaTenant(tenantIdDestino, payload);
       setDatos((prev) =>
-        (prev || []).map((item) =>
-          item.id === tenantObj.id
-            ? {
-                ...item,
-                aiQuota: { ...(item.aiQuota || {}), monthlyTokenLimit: valorNumerico },
-                brandTokens: { ...(item.brandTokens || {}), aiMonthlyTokenLimit: valorNumerico },
-              }
-            : item,
-        ),
+        (prev || []).map((item) => {
+          if (item.id !== tenantIdDestino) return item;
+          if (branchIdDestino) {
+            const nuevosBranchLimits = {
+              ...(item.aiQuota?.branchTokenLimits || {}),
+              [branchIdDestino]: valorNumerico,
+            };
+            const nuevasBranches = Array.isArray(item.branches)
+              ? item.branches.map((b) =>
+                  b.id === branchIdDestino
+                    ? { ...b, monthlyTokenLimit: valorNumerico, hasCustomLimit: true }
+                    : b,
+                )
+              : item.branches;
+            return {
+              ...item,
+              branches: nuevasBranches,
+              aiQuota: { ...(item.aiQuota || {}), branchTokenLimits: nuevosBranchLimits },
+              brandTokens: {
+                ...(item.brandTokens || {}),
+                aiBranchTokenLimits: nuevosBranchLimits,
+              },
+            };
+          }
+          return {
+            ...item,
+            aiQuota: { ...(item.aiQuota || {}), monthlyTokenLimit: valorNumerico },
+            brandTokens: { ...(item.brandTokens || {}), aiMonthlyTokenLimit: valorNumerico },
+          };
+        }),
       );
       setEditandoTarjetaId(null);
       setAvisoTenant(
         idioma === 'en'
-          ? `Max token limit for "${tenantObj.name}" updated to ${valorNumerico.toLocaleString()} tokens.`
-          : `Consumo máximo de tokens para "${tenantObj.name}" actualizado a ${valorNumerico.toLocaleString()} tokens.`,
+          ? `Max token limit for "${nombreDestino}" updated to ${valorNumerico.toLocaleString()} tokens.`
+          : `Consumo máximo de tokens para "${nombreDestino}" actualizado a ${valorNumerico.toLocaleString()} tokens.`,
       );
     } catch (err) {
       setAvisoTenant(
@@ -493,7 +583,29 @@ export function SuperAdminTenantsPagina() {
                     {idioma === 'en' ? 'Token usage across all branches' : 'Consumo de tokens de todas las sedes'}
                   </h2>
                 </div>
-                <div className="flex items-center gap-3 text-[11px] text-muted">
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted">
+                  <div className="inline-flex rounded-lg border border-line bg-paper p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setModoVistaTokens('sedes')}
+                      aria-pressed={modoVistaTokens === 'sedes'}
+                      className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold transition-colors ${
+                        modoVistaTokens === 'sedes' ? 'bg-ink text-surface' : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      {idioma === 'en' ? 'By branch' : 'Por sede'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModoVistaTokens('tenants')}
+                      aria-pressed={modoVistaTokens === 'tenants'}
+                      className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold transition-colors ${
+                        modoVistaTokens === 'tenants' ? 'bg-ink text-surface' : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      {idioma === 'en' ? 'By tenant' : 'Por tenant'}
+                    </button>
+                  </div>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-xs bg-[#252520]" />
                     Input
@@ -507,7 +619,7 @@ export function SuperAdminTenantsPagina() {
 
               <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
                 {resumenTokensGlobal.porSede.map((sede) => {
-                  const seleccionada = sedeActiva?.id === sede.id;
+                  const seleccionada = sedeActiva?.key === sede.key;
                   const anchoRelativo = Math.max(
                     sede.totalTokens > 0 ? 4 : 0,
                     Math.round((sede.totalTokens / Math.max(1, resumenTokensGlobal.maxSedeTokens)) * 100),
@@ -516,9 +628,9 @@ export function SuperAdminTenantsPagina() {
                     sede.totalTokens > 0 ? Math.round((sede.inputTokens / sede.totalTokens) * 100) : 50;
                   return (
                     <button
-                      key={sede.id}
+                      key={sede.key}
                       type="button"
-                      onClick={() => setSedeSeleccionadaId(sede.id)}
+                      onClick={() => setSedeSeleccionadaId(sede.key)}
                       className={`w-full cursor-pointer rounded-xl border p-3 text-left transition-colors ${
                         seleccionada
                           ? 'border-ink bg-paper'
@@ -551,7 +663,7 @@ export function SuperAdminTenantsPagina() {
 
             {/* Chart 2: Consumo individual + Control de consumo máximo */}
             {sedeActiva ? (() => {
-              const m = obtenerMetricasTokens(sedeActiva);
+              const m = sedeActiva;
               const radio = 46;
               const circunferencia = 2 * Math.PI * radio;
               const offset = circunferencia - (m.pct / 100) * circunferencia;
@@ -578,13 +690,13 @@ export function SuperAdminTenantsPagina() {
                         {idioma === 'en' ? 'Select branch / tenant' : 'Seleccionar sede / tenant'}
                       </span>
                       <select
-                        value={sedeActiva.id}
+                        value={sedeActiva.key}
                         onChange={(e) => setSedeSeleccionadaId(e.target.value)}
                         className="min-h-[40px] w-full rounded-xl border border-line bg-paper px-3 text-sm font-medium text-ink"
                       >
-                        {tenants.map((tOpt) => (
-                          <option key={tOpt.id} value={tOpt.id}>
-                            {tOpt.name} ({formatearTokensCorto(obtenerMetricasTokens(tOpt).totalTokens)} tokens)
+                        {resumenTokensGlobal.porSede.map((sOpt) => (
+                          <option key={sOpt.key} value={sOpt.key}>
+                            {sOpt.name} ({formatearTokensCorto(sOpt.totalTokens)} tokens)
                           </option>
                         ))}
                       </select>
@@ -941,6 +1053,58 @@ export function SuperAdminTenantsPagina() {
                       })()}
                     </div>
                   </div>
+
+                  {Array.isArray(tenant.branches) &&
+                  tenant.branches.length > 1 ? (
+                    <div className="mt-3 rounded-xl border border-line bg-paper p-3">
+                      <p className="sem-meta mb-2 text-[11px] text-muted">
+                        {idioma === 'en'
+                          ? 'INDIVIDUAL BRANCH TOKEN USAGE'
+                          : 'DESGLOSE DE TOKENS POR SEDE INDIVIDUAL'}
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {tenant.branches.map((br) => {
+                          const brTotal = Number(br.totalTokens ?? Number(br.inputTokens || 0) + Number(br.outputTokens || 0));
+                          const brLim = Math.max(
+                            1000,
+                            Number(
+                              tenant.aiQuota?.branchTokenLimits?.[br.id] ??
+                                br.monthlyTokenLimit ??
+                                obtenerMetricasTokens(tenant).limitTokens,
+                            ),
+                          );
+                          const brPct = Math.min(100, Math.round((brTotal / brLim) * 100));
+                          const claveUnidad = `${tenant.id}::${br.id}`;
+                          return (
+                            <button
+                              key={br.id}
+                              type="button"
+                              onClick={() => {
+                                setModoVistaTokens('sedes');
+                                setSedeSeleccionadaId(claveUnidad);
+                              }}
+                              className="cursor-pointer rounded-lg border border-line bg-surface p-2.5 text-left transition-colors hover:border-ink"
+                            >
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="truncate font-semibold text-ink">{br.name}</span>
+                                <span className="sem-tabular font-mono text-[11px] text-muted">
+                                  {formatearTokensCorto(brTotal)} / {formatearTokensCorto(brLim)} ({brPct}%)
+                                </span>
+                              </div>
+                              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-line/60">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    brPct >= 90 ? 'bg-[#A52D23]' : brPct >= 70 ? 'bg-[#B45309]' : 'bg-[#45624A]'
+                                  }`}
+                                  style={{ width: `${Math.max(brPct, brTotal > 0 ? 3 : 0)}%` }}
+                                />
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
                 </TarjetaWashi>
               );
             })}

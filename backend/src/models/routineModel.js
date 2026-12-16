@@ -522,7 +522,7 @@ function createPgRoutineRepository() {
 
     async countDailyAiUsage(ctx) {
       if (!ctx.tenantId) return 0;
-      return withTenantTransaction(ctx, async (client) => {
+      return withTenantTransaction({ ...ctx, role: 'company_admin' }, async (client) => {
         const { rows } = await client.query(
           `SELECT COUNT(*)::int AS total
              FROM public.ai_usage_logs
@@ -532,6 +532,66 @@ function createPgRoutineRepository() {
           [ctx.tenantId]
         );
         return rows[0]?.total ?? 0;
+      });
+    },
+
+    async getTenantAiQuotaSummary(ctx) {
+      if (!ctx.tenantId) return null;
+      return withTenantTransaction({ ...ctx, role: 'company_admin' }, async (client) => {
+        const { rows: tRows } = await client.query(
+          `SELECT brand_tokens_json
+             FROM public.tenants
+            WHERE id = $1 AND deleted_at IS NULL
+            LIMIT 1`,
+          [ctx.tenantId]
+        );
+        const tokens = tRows[0]?.brand_tokens_json || {};
+        const aiDailyLimit =
+          tokens.aiDailyLimit !== undefined && Number(tokens.aiDailyLimit) > 0
+            ? Number(tokens.aiDailyLimit)
+            : null;
+        const monthlyTokenLimit = Math.max(
+          1000,
+          Number(tokens.aiMonthlyTokenLimit ?? 500000) || 500000
+        );
+        const branchLimits =
+          tokens.aiBranchTokenLimits && typeof tokens.aiBranchTokenLimits === 'object'
+            ? tokens.aiBranchTokenLimits
+            : {};
+
+        const { rows: uRows } = await client.query(
+          `SELECT COALESCE(SUM(input_tokens + output_tokens), 0)::bigint AS monthly_tokens
+             FROM public.ai_usage_logs
+            WHERE tenant_id = $1
+              AND created_at >= date_trunc('month', now() AT TIME ZONE 'UTC')`,
+          [ctx.tenantId]
+        );
+        const usedMonthlyTokens = Number(uRows[0]?.monthly_tokens ?? 0);
+
+        let branchTokenLimit = null;
+        let usedBranchMonthlyTokens = 0;
+        if (ctx.branchId && branchLimits[ctx.branchId] !== undefined) {
+          branchTokenLimit = Math.max(1000, Number(branchLimits[ctx.branchId]) || monthlyTokenLimit);
+          const { rows: bRows } = await client.query(
+            `SELECT COALESCE(SUM(l.input_tokens + l.output_tokens), 0)::bigint AS branch_tokens
+               FROM public.ai_usage_logs l
+               LEFT JOIN public.tenant_memberships tm
+                 ON tm.tenant_id = l.tenant_id AND tm.user_id = l.user_id
+              WHERE l.tenant_id = $1
+                AND l.created_at >= date_trunc('month', now() AT TIME ZONE 'UTC')
+                AND COALESCE(tm.active_branch_id, tm.default_branch_id) = $2`,
+            [ctx.tenantId, ctx.branchId]
+          );
+          usedBranchMonthlyTokens = Number(bRows[0]?.branch_tokens ?? 0);
+        }
+
+        return {
+          aiDailyLimit,
+          monthlyTokenLimit,
+          usedMonthlyTokens,
+          branchTokenLimit,
+          usedBranchMonthlyTokens,
+        };
       });
     },
 

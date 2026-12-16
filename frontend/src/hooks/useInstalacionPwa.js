@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { esEjecucionPwa } from '../utilidades/modoPwa.js';
 
 let eventoInstalacionGlobal = null;
 const suscriptores = new Set();
@@ -23,12 +24,7 @@ if (typeof window !== 'undefined' && !window.__semPwaListenerRegistrado) {
 }
 
 function detectarModoStandalone() {
-  if (typeof window === 'undefined') return false;
-  const matchStandalone =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(display-mode: standalone)').matches;
-  const iosStandalone = Boolean(window.navigator?.standalone);
-  return Boolean(matchStandalone || iosStandalone);
+  return esEjecucionPwa();
 }
 
 function detectarDispositivo() {

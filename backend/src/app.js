@@ -128,8 +128,11 @@ function createApp(config = env, deps = {}) {
   app.use(
     '/icons',
     express.static(iconsDir, {
-      maxAge: '1d',
-      immutable: false,
+      maxAge: 0,
+      etag: true,
+      setHeaders(res) {
+        res.setHeader('Cache-Control', 'no-cache');
+      },
     })
   );
 

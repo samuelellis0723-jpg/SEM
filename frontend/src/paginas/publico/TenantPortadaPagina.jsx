@@ -7,21 +7,16 @@ import { SelectorIdioma } from '../../componentes/ui/SelectorIdioma.jsx';
 import { TarjetaWashi } from '../../componentes/ui/TarjetaWashi.jsx';
 import { useI18n } from '../../contextos/I18nContexto.jsx';
 import { useTemaTenant } from '../../contextos/TemaTenantContexto.jsx';
+import { esEjecucionPwa } from '../../utilidades/modoPwa.js';
 
 export function TenantPortadaPagina() {
   const { slug } = useParams();
   const { idioma, t } = useI18n();
   const { tema } = useTemaTenant();
 
-  const esPwaInstalada =
-    typeof window !== 'undefined' &&
-    (window.matchMedia?.('(display-mode: standalone)')?.matches ||
-      window.matchMedia?.('(display-mode: fullscreen)')?.matches ||
-      window.matchMedia?.('(display-mode: minimal-ui)')?.matches ||
-      window.navigator?.standalone === true);
-
-  if (esPwaInstalada) {
-    return <Navigate to="/login" replace />;
+  if (esEjecucionPwa()) {
+    const rutaLogin = slug ? `/g/${encodeURIComponent(slug)}/login` : '/login';
+    return <Navigate to={rutaLogin} replace />;
   }
 
   const nombreTenant = tema?.name || slug || 'SEM';
