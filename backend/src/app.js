@@ -171,7 +171,13 @@ function createApp(config = env, deps = {}) {
           if (base.endsWith('.webmanifest')) {
             res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
             res.setHeader('Cache-Control', 'no-cache');
-          } else if (base === 'sw.js' || base === 'registerSW.js' || base === 'index.html') {
+          } else if (
+            base === 'sw.js' ||
+            base === 'registerSW.js' ||
+            base === 'index.html' ||
+            base === 'favicon.ico' ||
+            base.startsWith('apple-touch-icon')
+          ) {
             res.setHeader('Cache-Control', 'no-cache');
           } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

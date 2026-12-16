@@ -122,10 +122,10 @@ function createSuperAdminService({
             { src: customLogo, sizes: '512x512', type: 'image/png', purpose: 'any' },
           ]
         : [
-            { src: '/icons/sem-icon-192.png?v=20261216-2', sizes: '192x192', type: 'image/png', purpose: 'any' },
-            { src: '/icons/sem-icon-192.png?v=20261216-2', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
-            { src: '/icons/sem-icon-512.png?v=20261216-2', sizes: '512x512', type: 'image/png', purpose: 'any' },
-            { src: '/icons/sem-icon-512.png?v=20261216-2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            { src: '/icons/sem-icon-192.png?v=20261216-3', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/icons/sem-icon-maskable-192.png?v=20261216-3', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+            { src: '/icons/sem-icon-512.png?v=20261216-3', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: '/icons/sem-icon-maskable-512.png?v=20261216-3', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
     };
   }

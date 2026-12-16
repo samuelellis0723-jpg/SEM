@@ -13,6 +13,8 @@ registerRoute(
     url.pathname.endsWith('/manifest.webmanifest') ||
     url.pathname === '/manifest.webmanifest' ||
     url.pathname.startsWith('/icons/') ||
+    url.pathname === '/apple-touch-icon.png' ||
+    url.pathname === '/apple-touch-icon-precomposed.png' ||
     url.pathname === '/favicon.ico',
   new NetworkFirst({
     cacheName: CACHE_PWA_IDENTIDAD,
